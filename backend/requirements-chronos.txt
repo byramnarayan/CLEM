@@ -1,2 +1,0 @@
-# Optional. Without it, CLEM uses the simple time-of-day forecast.
-chronos-forecasting==3.0.0

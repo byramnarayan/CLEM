@@ -32,8 +32,8 @@ def explain(shot: Snapshot) -> tuple[str, list[dict]]:
             claims.append({"text": f"These receipts are late and all use {record['clearing_agent']}.",
                            "records": [r["id"] for r in shared]})
         for past in TOOLS["get_past_delays"].run(shot):
-            claims.append({"text": f"{past['more_than_90_minutes']} of {past['receipts_on_earlier_days']} past receipts from "
-                                   f"{past['bank']} came more than 90 minutes late.", "records": [past["id"]]})
+            claims.append({"text": f"{past['more_than_90_minutes']} of {past['receipts_on_earlier_days']} past "
+                                   f"receipts from {past['bank']} came more than 90 minutes late.", "records": [past["id"]]})
         silent = [f for f in TOOLS["get_feed_status"].run(shot) if f["state"] == "silent"]
         if silent and not shot.day.feed_ok(case.account_id):
             cause = "The bank feed is silent, so the money may have arrived without CLEM seeing it."

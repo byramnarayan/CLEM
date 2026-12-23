@@ -10,15 +10,14 @@ RUN npm run build
 FROM python:3.13-slim
 WORKDIR /clem/backend
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
-COPY backend/requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy PATH=/clem/backend/.venv/bin:$PATH
+RUN pip install --no-cache-dir uv==0.11.32
+COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./
 
-# To add Amazon Chronos (about 1 GB more): docker compose build --build-arg WITH_CHRONOS=1
+# To add Amazon Chronos (this makes the image much bigger): docker compose build --build-arg WITH_CHRONOS=1
 ARG WITH_CHRONOS=0
-COPY backend/requirements-chronos.txt ./
-RUN if [ "$WITH_CHRONOS" = "1" ]; then \
-      pip install --no-cache-dir -r requirements-chronos.txt --extra-index-url https://download.pytorch.org/whl/cpu; \
-    fi
+RUN if [ "$WITH_CHRONOS" = "1" ]; then uv sync --frozen --no-dev --no-cache --extra chronos; \
+    else uv sync --frozen --no-dev --no-cache; fi
 
 COPY backend/ ./
 COPY --from=screens /build/dist /clem/frontend/dist

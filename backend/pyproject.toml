@@ -1,3 +1,34 @@
+[project]
+name = "clem"
+version = "0.1.0"
+description = "Cash and liquidity exception management"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.168.4",
+    "uvicorn==0.58.0",
+    "sqlalchemy==2.1.10",
+    "psycopg[binary]==3.3.11",
+    "alembic==1.20.1",
+    "pydantic-settings==2.16.4",
+    "httpx==0.29.0",
+    "numpy==2.5.5",
+    "scikit-learn==1.10.0",
+    "scipy==1.18.1",
+    "itsdangerous==2.2.0",
+    "defusedxml==0.7.1",
+    "tzdata==2026.6",
+]
+
+[project.optional-dependencies]
+# Optional. Without it, CLEM uses the simple time-of-day forecast.
+chronos = ["chronos-forecasting==3.0.0"]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "ruff==0.17.8"]
+
+[tool.uv]
+package = false
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

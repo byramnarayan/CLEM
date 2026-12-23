@@ -1,4 +1,4 @@
-"""Forecast from Amazon Chronos. Optional: install requirements-chronos.txt to use it."""
+"""Forecast from Amazon Chronos. Optional: run "uv sync --extra chronos" to use it."""
 import importlib.util
 import logging
 import threading

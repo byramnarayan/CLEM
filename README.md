@@ -47,23 +47,23 @@ The first build takes a few minutes. Then open <http://localhost:8000>.
 
 ### Step 3, way B: run without Docker
 
-You need [Python 3.12 or newer](https://www.python.org/downloads/). You do not need Node.js, because the built
-screens are included.
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/), the Python package manager. It also gets
+the right Python version by itself. You do not need Node.js, because the built screens are included.
 
-**Windows, simplest:** double-click `scripts\start-windows.bat`.
-
-**Windows, by hand in PowerShell:**
+1. Install uv. On Windows, in PowerShell: `winget install --id=astral-sh.uv -e`. Then open a new PowerShell window.
+2. In the CLEM folder, run:
 
 ```
-py -3 -m venv .venv
-.venv\Scripts\python -m pip install -r backend\requirements.txt
 cd backend
-..\.venv\Scripts\python -m uvicorn app.main:app --port 8000
+uv sync
+uv run uvicorn app.main:app --port 8000
 ```
-
-**Mac or Linux:** run `bash scripts/start.sh`.
 
 Then open <http://localhost:8000>. Press Ctrl+C to stop.
+
+**Shortcut:** on Windows, double-click `scripts\start-windows.bat`. On Mac or Linux, run `bash scripts/start.sh`.
+
+**Add or update a package:** in `backend`, run `uv add <package>`. This changes `pyproject.toml` and `uv.lock`.
 
 ### What happens on the first start
 
@@ -147,11 +147,11 @@ The API list is at <http://localhost:8000/api/docs>.
 - **Costs and limits:** change them on the **Settings** screen. A second person approves.
 - **Other language model:** change `GROQ_MODEL`. `backend/app/agent/llm/` is the only place that calls it.
 - **New table or column:** change `models/`, then in `backend` run
-  `alembic revision --autogenerate -m "what changed"`. CLEM applies it at the next start.
+  `uv run alembic revision --autogenerate -m "what changed"`. CLEM applies it at the next start.
 - **Screens:** in `frontend` run `npm install`, then `npm run dev`. Run `npm run build` when finished.
 
-**Add Chronos.** It needs about 1 GB more space. With Python, run
-`.venv\Scripts\python -m pip install -r backend\requirements-chronos.txt`. With Docker, run
+**Add Chronos.** It needs a few GB more space. In `backend`, run `uv sync --extra chronos`, then
+`uv run --extra chronos uvicorn app.main:app --port 8000`. With Docker, run
 `docker compose build --build-arg WITH_CHRONOS=1`. The model downloads at the first start.
 
 ## 6. Tests
@@ -160,13 +160,12 @@ The tests **delete everything** in the database they use, so never point them at
 
 ```
 docker compose --profile test up -d test-db
-.venv\Scripts\python -m pip install -r backend\requirements-dev.txt
 cd backend
-..\.venv\Scripts\python -m pytest
+uv run pytest
 ```
 
 For the screens, run `npx vitest run` in `frontend`. To compare the two forecasts, run
-`python ../scripts/compare_forecasts.py` in `backend`.
+`uv run --extra chronos python ../scripts/compare_forecasts.py` in `backend`.
 
 ## 7. Limits to know
 
