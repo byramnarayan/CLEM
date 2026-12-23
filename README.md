@@ -65,6 +65,21 @@ Then open <http://localhost:8000>. Press Ctrl+C to stop.
 
 **Add or update a package:** in `backend`, run `uv add <package>`. This changes `pyproject.toml` and `uv.lock`.
 
+### Only if you want to change the screens (React)
+
+You can skip this to run CLEM. The built screens are already in `frontend/dist`, and FastAPI sends them to your browser.
+To edit the React code in `frontend/src`, install [Node.js](https://nodejs.org) 22.22 or newer. Keep CLEM running, then in a
+new window run:
+
+```
+cd frontend
+npm install
+npm run dev
+```
+
+Open the address it prints, usually <http://localhost:5173>. When you finish, run `npm run build` to update
+<http://localhost:8000>.
+
 ### What happens on the first start
 
 CLEM makes its own tables in a separate schema called `clem`, and adds the made-up bank. It does not touch other
