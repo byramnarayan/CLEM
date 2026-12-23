@@ -1,0 +1,77 @@
+"""The bank's costs, limits and times. Each change adds a version and needs two people."""
+from dataclasses import dataclass
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.orm import Session
+
+from app.models import Setting
+
+
+@dataclass(frozen=True)
+class SettingInfo:
+    key: str
+    label: str
+    unit: str
+    default: Decimal
+    low: Decimal
+    high: Decimal
+    help: str
+
+
+def _info(key, label, unit, default, low, high, help_text) -> SettingInfo:
+    return SettingInfo(key, label, unit, Decimal(default), Decimal(low), Decimal(high), help_text)
+
+
+CATALOGUE: dict[str, SettingInfo] = {
+    s.key: s
+    for s in (
+        _info("overnight_rate", "Overnight borrowing rate", "% a year", "5.3", "0", "30",
+              "Used to price borrowing."),
+        _info("late_fixed_cost", "Cost of missing a fixed deadline", "money", "25000", "0", "10000000",
+              "Penalty and repair cost when a payment with a fixed deadline fails."),
+        _info("late_interest_rate", "Late interest on the missing amount", "% a year", "10", "0", "50",
+              "Added to the cost of missing a deadline."),
+        _info("transfer_fee", "Fee to move our own cash", "money", "120", "0", "100000",
+              "Used when another of our accounts has enough spare cash."),
+        _info("hold_cost", "Cost of a short hold", "money", "250", "0", "1000000",
+              "Cost of holding a payment while someone checks the amount."),
+        _info("borrow_limit", "Borrowing available today", "money", "25000000", "0", "10000000000",
+              "The most the bank can borrow today."),
+        _info("funding_confirmed", "Funding confirmed as available", "yes or no", "1", "0", "1",
+              "If this is No, CLEM stops advising anyone to wait."),
+        _info("approval_minutes", "Time to approve", "minutes", "10", "0", "240",
+              "Taken away from the cut-off to get the decide-by time."),
+        _info("funding_minutes", "Time to fund", "minutes", "10", "0", "240",
+              "Taken away from the cut-off to get the decide-by time."),
+        _info("confirm_minutes", "Time to confirm", "minutes", "10", "0", "240",
+              "Taken away from the cut-off to get the decide-by time."),
+        _info("reminder_minutes", "Reminder before the clock ends", "minutes", "10", "1", "120",
+              "When CLEM reminds the case owner."),
+        _info("approval_limit", "Largest amount a checker can approve", "money", "10000000", "0",
+              "10000000000", "Above this, the on-call senior must approve."),
+        _info("cash_buffer", "Cash we keep on every account", "money", "500000", "0", "1000000000",
+              "Never offered as spare cash."),
+    )
+}
+
+# Without these, CLEM shows the shortfall but gives no advice.
+NEEDED_FOR_ADVICE = (
+    "overnight_rate", "late_fixed_cost", "late_interest_rate", "transfer_fee", "borrow_limit",
+    "funding_confirmed", "approval_minutes", "funding_minutes", "confirm_minutes",
+)
+
+
+def current_settings(session: Session) -> dict[str, Setting]:
+    latest = select(Setting).ext(distinct_on(Setting.key)).order_by(Setting.key, Setting.version.desc())
+    return {row.key: row for row in session.scalars(latest)}
+
+
+def setting_values(rows: dict[str, Setting]) -> dict[str, Decimal | None]:
+    return {key: rows[key].value if key in rows else None for key in CATALOGUE}
+
+
+def value_or_default(values: dict[str, Decimal | None], key: str) -> Decimal:
+    value = values.get(key)
+    return CATALOGUE[key].default if value is None else value

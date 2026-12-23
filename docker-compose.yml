@@ -1,0 +1,17 @@
+services:
+  clem:
+    build: .
+    env_file: .env
+    ports: ["127.0.0.1:8000:8000"]
+    restart: unless-stopped
+
+  # Optional: an empty database on your own computer, for the automatic tests.
+  # Start it with: docker compose --profile test up -d test-db
+  test-db:
+    image: postgres:16
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: clem
+      POSTGRES_DB: clem_test
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports: ["127.0.0.1:5433:5432"]

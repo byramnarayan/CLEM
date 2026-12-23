@@ -1,0 +1,50 @@
+"""First-time setup: tables, the made-up bank and today's demo day.
+
+Run it with:  python -m app.setup
+It is safe to run again. Add --reset to start a new demo day.
+"""
+import argparse
+import logging
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import select
+
+from app.core.clock import at_local, zone
+from app.core.logging import setup_logging
+from app.models import AppState
+from app.simulator.day_plan import START_CLOCK
+from app.simulator.seed import seed_reference, start_day
+from app.worker.engine import changing, move_clock, read_clock
+
+log = logging.getLogger("clem.setup")
+
+
+def upgrade_tables() -> None:
+    command.upgrade(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")), "head")
+
+
+def new_demo_day() -> None:
+    with changing() as session:
+        start_day(session)
+        day_start = read_clock(session)["now"]
+    move_clock(at_local(day_start.astimezone(zone()).date(), START_CLOCK))
+
+
+def prepare(reset: bool = False) -> None:
+    upgrade_tables()
+    with changing() as session:
+        if seed_reference(session):
+            log.info("The made-up bank was created")
+        started = session.scalar(select(AppState.key).where(AppState.key == "clock"))
+    if reset or not started:
+        new_demo_day()
+        log.info("The demo day is ready")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Set up the CLEM database")
+    parser.add_argument("--reset", action="store_true", help="start a new demo day")
+    setup_logging()
+    prepare(parser.parse_args().reset)

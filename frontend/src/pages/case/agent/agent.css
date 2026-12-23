@@ -1,0 +1,9 @@
+.agent-cause { font-size: 16.5px; font-weight: 600; }
+.claims { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
+.record { font-size: 11.5px; background: #edf1f5; color: #42505e; border-radius: 5px; padding: 1px 6px; margin-right: 4px; white-space: nowrap; }
+.draft { margin-top: 8px; }
+summary { cursor: pointer; font-weight: 600; }
+blockquote { margin: 12px 0 0; padding: 9px 13px; border-left: 4px solid var(--line); background: #f8fafb; }
+.proposal { border: 1px solid var(--line); border-radius: 8px; padding: 9px 13px; }
+.choice { display: flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 15px; cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--navy); background: #f1f6fb; }

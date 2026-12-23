@@ -1,0 +1,93 @@
+import pytest
+from sqlalchemy import select, text
+
+from app.cases.actions import decide, review
+from app.core.clock import at_local, zone
+from app.core.database import session_scope
+from app.models import Case, CaseEvent, DecisionCard, ExpectedFlow, Outcome, Proposal, User
+from app.setup import new_demo_day, upgrade_tables
+from app.simulator.scenarios import play
+from app.simulator.seed import seed_reference
+from app.worker.engine import change_bank_plan, change_now, changing, move_clock, read_clock
+
+
+class DemoDay:
+    """Short helpers, so each test reads like the story it checks."""
+
+    def __init__(self) -> None:
+        with session_scope() as session:
+            self.users = {u.username: u for u in session.scalars(select(User))}
+
+    def at(self, clock: str):
+        with session_scope() as session:
+            day = read_clock(session)["now"].astimezone(zone()).date()
+        return at_local(day, clock)
+
+    def go(self, clock: str) -> "DemoDay":
+        move_clock(self.at(clock))
+        return self
+
+    def play(self, name: str) -> "DemoDay":
+        change_bank_plan(lambda session, now: play(session, name, now))
+        return self
+
+    def rows(self, table, *where, order=None) -> list:
+        with session_scope() as session:
+            return list(session.scalars(select(table).where(*where).order_by(
+                table.id if order is None else order)))
+
+    def cases(self, kind: str) -> list[Case]:
+        return self.rows(Case, Case.type == kind)
+
+    def case(self, kind: str = "late_receipt") -> Case:
+        found = self.cases(kind)
+        assert len(found) == 1, [c.title for c in found]
+        return found[0]
+
+    def card(self, case: Case | None = None) -> DecisionCard:
+        case = case or self.case()
+        return self.rows(DecisionCard, DecisionCard.case_id == case.id)[-1]
+
+    def moves(self, case: Case) -> list[str]:
+        return [e.move for e in self.rows(CaseEvent, CaseEvent.case_id == case.id)]
+
+    def flow(self, reference: str) -> ExpectedFlow:
+        return self.rows(ExpectedFlow, ExpectedFlow.reference == reference)[0]
+
+    def outcome(self, case: Case) -> Outcome:
+        return self.rows(Outcome, Outcome.case_id == case.id)[0]
+
+    def propose(self, who: str, case: Case, option: str, reason: str = "", version: int | None = None) -> int:
+        version = version or self.card(case).version
+        return change_now(lambda p: decide.propose(
+            p.day, self.users[who], case.id, version, option, reason) and p.session.flush()
+            or p.day.pending_proposal(case).id)
+
+    def answer(self, who: str, case: Case, approve: bool = True, reason: str = "") -> None:
+        waiting = self.rows(Proposal, Proposal.case_id == case.id)[-1]
+        change_now(lambda p: decide.answer(p.day, self.users[who], case.id, waiting.id, approve, reason))
+
+    def accept(self, who: str, case: Case) -> None:
+        change_now(lambda p: review.accept(p, self.users[who], case.id, ""))
+
+    def dismiss(self, who: str, case: Case, code: str = "false_alarm") -> None:
+        change_now(lambda p: review.dismiss(p, self.users[who], case.id, code, "checked by phone"))
+
+
+@pytest.fixture(scope="session")
+def database():
+    with session_scope() as session:
+        session.execute(text("DROP SCHEMA IF EXISTS clem CASCADE"))
+    upgrade_tables()
+    with changing() as session:
+        seed_reference(session)
+
+
+@pytest.fixture
+def demo(database) -> DemoDay:
+    with changing() as session:
+        session.execute(text("TRUNCATE clem.feedback, clem.feedback_result, clem.model_version, "
+                             "clem.limit_suggestion, clem.setting_change RESTART IDENTITY CASCADE"))
+        session.execute(text("DELETE FROM clem.setting WHERE version > 1"))
+    new_demo_day()
+    return DemoDay()

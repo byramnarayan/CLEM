@@ -1,0 +1,27 @@
+"""All database tables. Import from here."""
+from app.core.database import Base
+from app.models.cases import Case, CaseEvent, DecisionCard, Investigation, Outcome, Proposal
+from app.models.estimates import Forecast, ReceiptHistory, UnscheduledDay
+from app.models.facts import (
+    BankMessage,
+    Event,
+    ExpectedFlow,
+    Match,
+    Movement,
+    PaymentInstruction,
+)
+from app.models.learning import Feedback, FeedbackResult, LimitSuggestion, ModelVersion
+from app.models.reference import Account, Counterparty, Feed, Setting, SettingChange, User
+from app.models.system import AppState, SimEvent
+
+__all__ = [
+    "Account", "AppState", "BankMessage", "Case", "CaseEvent", "Counterparty", "DecisionCard",
+    "Event", "ExpectedFlow", "Feed", "Feedback", "FeedbackResult", "Forecast", "Investigation",
+    "LimitSuggestion", "Match", "ModelVersion", "Movement", "Outcome", "PaymentInstruction",
+    "Proposal", "ReceiptHistory", "Setting", "SettingChange", "SimEvent", "UnscheduledDay", "User",
+]
+
+# Links between tables are checked once, when a change is saved. So rows can be written in any order.
+for _table in Base.metadata.tables.values():
+    for _link in _table.foreign_key_constraints:
+        _link.deferrable, _link.initially = True, "DEFERRED"

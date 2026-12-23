@@ -1,0 +1,72 @@
+"""Cash on every account: what is confirmed, what is expected, and what the balance may look like."""
+from datetime import datetime, timedelta
+
+from app.core.clock import at_local, zone
+from app.estimates.flows.service import SLOT
+from app.worker.day import Day
+
+
+def position_view(day: Day) -> dict:
+    return {"now": day.now, "accounts": [_account(day, a.id) for a in day.reference.accounts.values()]}
+
+
+def _account(day: Day, account_id: int) -> dict:
+    account = day.reference.accounts[account_id]
+    flows = [f for f in day.flows.values() if f.account_id == account_id]
+    flows = [f for f in flows if f.due_at.astimezone(zone()).date() == day.now.astimezone(zone()).date()]
+    return {
+        "id": account.id, "name": account.name, "code": account.code, "bank": account.correspondent,
+        "currency": account.currency, "balance": float(day.balance(account_id)),
+        "feed_ok": day.feed_ok(account_id), "past": _past(day, account_id), "planned": _planned(day, account_id),
+        "forecast": _forecast(day, account_id),
+        "flows": [{
+            "id": f.id, "reference": f.reference, "party": day.reference.parties[f.counterparty_id].name,
+            "direction": f.direction, "kind": f.kind, "amount": float(f.amount),
+            "settled": float(f.settled_amount), "due_at": f.due_at, "settled_at": f.settled_at,
+            "status": f.status, "hard_deadline": f.hard_deadline,
+            "late": f.direction == "in" and f.status == "open" and day.now >= f.due_at + timedelta(
+                minutes=day.reference.parties[f.counterparty_id].tolerance_minutes),
+        } for f in flows],
+    }
+
+
+def _past(day: Day, account_id: int) -> list[dict]:
+    """The real balance after each movement today."""
+    balance = float(day.reference.accounts[account_id].opening_balance)
+    points = [{"at": at_local(day.now.astimezone(zone()).date(), "08:00"), "balance": balance}]
+    for m in day.movements:
+        if m.account_id != account_id:
+            continue
+        if m.direction == "out":
+            balance -= float(m.amount)
+        elif m.status in ("matched", "unscheduled", "accepted"):
+            balance += float(m.amount)
+        else:
+            continue
+        points.append({"at": m.booked_at, "balance": round(balance, 2)})
+    points.append({"at": day.now, "balance": round(balance, 2)})
+    return points
+
+
+def _planned(day: Day, account_id: int) -> list[dict]:
+    """What happens next if late money does not arrive and everything else goes to plan."""
+    balance = float(day.balance(account_id))
+    steps: list[tuple[datetime, float]] = []
+    for f in [*day.open_flows(account_id, "in"), *day.open_flows(account_id, "out")]:
+        if f.due_at >= day.now:
+            steps.append((f.due_at, float(f.remaining) * (1 if f.direction == "in" else -1)))
+    forecast = day.forecasts.get(account_id)
+    for slot in forecast.slots if forecast else []:
+        end = datetime.fromisoformat(slot["start"]) + SLOT
+        if end > day.now:
+            steps.append((end, slot["middle"]))
+    points = [{"at": day.now, "balance": round(balance, 2)}]
+    for moment, change in sorted(steps, key=lambda s: s[0]):
+        balance += change
+        points.append({"at": moment, "balance": round(balance, 2)})
+    return points
+
+
+def _forecast(day: Day, account_id: int) -> dict | None:
+    forecast = day.forecasts.get(account_id)
+    return forecast and {"model": forecast.model, "made_at": forecast.made_at, "slots": forecast.slots}

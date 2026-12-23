@@ -1,0 +1,34 @@
+.chart { margin: 0; position: relative; }
+.chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.chart-grid { stroke: #e6ebf0; }
+.chart-zero { stroke: #8795a4; stroke-width: 1.2; }
+.chart-below { fill: #fdf0ee; }
+.chart-text { font-size: 11.5px; fill: var(--ink-soft); }
+.chart-strong { font-size: 13px; font-weight: 700; fill: var(--ink); }
+.chart-line { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linejoin: round; }
+.chart-plan { stroke-dasharray: 5 4; }
+.chart-now { stroke: #8795a4; stroke-dasharray: 2 3; }
+.chart-cross { stroke: #b8c4d0; }
+.chart-dot { fill: var(--blue); stroke: #fff; stroke-width: 2; }
+.chart-short { fill: var(--red); stroke: #fff; stroke-width: 2; }
+.chart-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--ink); color: #fff; border-radius: 6px; padding: 3px 9px; font-size: 13px; pointer-events: none; white-space: nowrap; }
+.chart-key { display: flex; gap: 18px; flex-wrap: wrap; padding: 4px 0 0 4px; }
+.key-line { display: inline-block; width: 20px; border-top: 2px solid var(--blue); vertical-align: middle; margin-right: 4px; }
+.key-plan { border-top-style: dashed; }
+
+.bars { display: grid; gap: 7px; }
+.bar-row { display: grid; grid-template-columns: 128px 1fr 26px; gap: 10px; align-items: center; }
+.bar-out { opacity: 0.38; }
+.bar-track { height: 14px; background: #eef2f6; border-radius: 0 4px 4px 0; }
+.bar { display: block; height: 100%; background: var(--blue); border-radius: 0 4px 4px 0; }
+
+.chance { display: grid; gap: 3px; }
+.chance-track { position: relative; height: 12px; background: #e6ebf0; border-radius: 6px; margin: 6px 0 2px; }
+.chance-range { position: absolute; top: 0; bottom: 0; background: #9cc3ee; border-radius: 6px; }
+.chance-dot { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--navy); border: 2px solid #fff; }
+.chance-even { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1px; background: var(--teal); border-radius: 2px; }
+.chance-key { gap: 16px; }
+.key-dot, .key-range, .key-even { display: inline-block; vertical-align: middle; margin-right: 5px; }
+.key-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--navy); }
+.key-range { width: 18px; height: 9px; border-radius: 5px; background: #9cc3ee; }
+.key-even { width: 3px; height: 14px; background: var(--teal); }

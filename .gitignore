@@ -1,0 +1,14 @@
+# Secrets. Never commit this file.
+.env
+
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+.env.*
+!.env.example
+*.log
+.vite/
+models-cache/
+# frontend/dist is kept on purpose, so CLEM runs without Node.

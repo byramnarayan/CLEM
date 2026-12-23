@@ -1,0 +1,101 @@
+"""Creates the made-up bank. Reference data is made once. The demo day can be reset at any time."""
+from datetime import timedelta
+
+import numpy as np
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
+
+from app.core.clock import at_local, local_today, real_now
+from app.core.config import get_settings
+from app.core.database import SCHEMA
+from app.core.security import hash_password
+from app.core.settings_store import CATALOGUE
+from app.facts.adapters.base import NormalEvent
+from app.facts.events.ids import load_ids
+from app.facts.events.store import save_events
+from app.models import (
+    Account,
+    AppState,
+    Counterparty,
+    Feed,
+    ReceiptHistory,
+    Setting,
+    UnscheduledDay,
+    User,
+)
+from app.reference_cache import reference_cache
+from app.simulator.bank_data import (
+    ACCOUNTS,
+    FEEDS,
+    PARTIES,
+    past_delays,
+    past_unscheduled,
+    today_unscheduled,
+)
+from app.simulator.day_plan import expected_events, planned_events
+from app.simulator.people import PEOPLE
+
+# Cleared by a reset. Users, settings, feedback and trained models are kept.
+DAY_TABLES = ("investigation", "outcome", "case_event", "proposal", "decision_card", "case", "match",
+              "bank_message", "payment_instruction", "movement", "expected_flow", "event",
+              "forecast", "sim_event", "app_state")
+
+
+def seed_reference(session: Session) -> bool:
+    """Returns False when the made-up bank already exists."""
+    if session.scalar(select(func.count(User.id))):
+        return False
+    random, today, now = np.random.default_rng(11), local_today(), real_now()
+    password = hash_password(get_settings().demo_password)
+    session.add_all(User(username=u, name=n, role=r, password_hash=password) for u, n, r in PEOPLE)
+    feeds = {code: Feed(code=code, name=name, limit_minutes=limit, last_heartbeat=now, state="healthy")
+             for code, name, limit in FEEDS}
+    session.add_all(feeds.values())
+    session.flush()
+    accounts = [Account(code=code, name=name, correspondent=bank, currency="USD", opening_balance=opening,
+                        has_unscheduled=unscheduled, feed_id=feeds[feed].id)
+                for code, name, bank, opening, unscheduled, feed in ACCOUNTS]
+    parties = [Counterparty(name=p.name, group_name=p.group, clearing_agent=p.agent,
+                            tolerance_minutes=p.tolerance) for p in PARTIES]
+    session.add_all(accounts + parties)
+    session.flush()
+    for party, row in zip(PARTIES, parties, strict=True):
+        for number, delay in enumerate(past_delays(party, random)):
+            due = at_local(today - timedelta(days=90 - number), "13:00")
+            session.add(ReceiptHistory(counterparty_id=row.id, due_at=due, delay_minutes=delay,
+                                       amount=int(random.integers(5, 80)) * 100_000, source="synthetic"))
+    for account in accounts:
+        if account.has_unscheduled:
+            session.add_all(UnscheduledDay(account_id=account.id, day=day, slots=slots)
+                            for day, slots in past_unscheduled(today, random))
+    session.add_all(Setting(key=s.key, version=1, value=s.default, set_by="Setup",
+                            approved_by="Setup", valid_from=now) for s in CATALOGUE.values())
+    session.flush()
+    return True
+
+
+def start_day(session: Session) -> None:
+    """Clear the last demo day and plan a new one. The caller then moves the clock."""
+    tables = ", ".join(f'{SCHEMA}."{name}"' for name in DAY_TABLES)
+    session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY"))
+    session.expire_all()
+    # What happened on an earlier demo day must not change today's worked example.
+    session.execute(text(f"DELETE FROM {SCHEMA}.receipt_history WHERE source = 'observed'"))
+    usual = {p.name: p.tolerance for p in PARTIES}
+    for party in session.scalars(select(Counterparty)):
+        party.tolerance_minutes = usual.get(party.name, party.tolerance_minutes)
+    reference_cache.clear()
+    reference = reference_cache.get(session)
+
+    day = local_today()
+    opening = at_local(day, "08:00")
+    for feed in session.scalars(select(Feed)):
+        feed.last_heartbeat, feed.state = opening, "healthy"
+    session.add_all(save_events(session, reference, load_ids(session), set(), [
+        NormalEvent("treasury plan", f"PLAN-{row['reference']}", "expected_flow", opening, row)
+        for row in expected_events(day)], opening))
+    session.add_all(planned_events(day, today_unscheduled(np.random.default_rng(5))))
+    session.add(AppState(key="clock", value={"now": opening.isoformat(), "running": False, "speed": 1,
+                                             "started": real_now().isoformat()}))
+    session.add(AppState(key="broken_feeds", value={"codes": []}))
+    session.flush()

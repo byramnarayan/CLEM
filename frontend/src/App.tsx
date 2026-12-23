@@ -1,0 +1,29 @@
+import { Navigate, Route, Routes } from "react-router";
+import { useAuth } from "./auth/AuthContext";
+import { Shell } from "./components/layout/Shell";
+import { CasePage } from "./pages/case/CasePage";
+import { ExceptionsPage } from "./pages/exceptions/ExceptionsPage";
+import { FeedsPage } from "./pages/feeds/FeedsPage";
+import { LearningPage } from "./pages/learning/LearningPage";
+import { LoginPage } from "./pages/login/LoginPage";
+import { PositionPage } from "./pages/position/PositionPage";
+import { SettingsPage } from "./pages/settings/SettingsPage";
+
+export function App() {
+  const { me, checked } = useAuth();
+  if (!checked) return null;
+  if (!me) return <LoginPage />;
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route index element={<ExceptionsPage />} />
+        <Route path="cases/:id" element={<CasePage />} />
+        <Route path="position" element={<PositionPage />} />
+        <Route path="feeds" element={<FeedsPage />} />
+        <Route path="learning" element={<LearningPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}

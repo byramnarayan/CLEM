@@ -1,0 +1,152 @@
+"""Builds what the case screens show."""
+from sqlalchemy import select
+
+from app.agent.jobs import agent_jobs
+from app.agent.replies import CATEGORIES
+from app.api.views.common import case_row, person
+from app.cases.actions.common import find_case
+from app.cases.actions.feedback import MARK_REASONS
+from app.cases.actions.review import DISMISS_REASONS
+from app.cases.lifecycle import ACCEPTING, OWNER_ROLE
+from app.cases.roles import may
+from app.core.database import read_together
+from app.estimates.learning.features import LABELS
+from app.estimates.learning.model import why
+from app.estimates.learning.similar import similar_correction
+from app.models import (
+    BankMessage,
+    CaseEvent,
+    DecisionCard,
+    Investigation,
+    Match,
+    Outcome,
+    Proposal,
+    User,
+)
+from app.worker.day import Day
+from app.worker.engine import active_model, read_clock
+
+FINISHED_LAST = {"closed": 1}
+
+
+def list_cases(day: Day) -> list[dict]:
+    rows = [case_row(day.reference, c, day.cards.get(c.id)) for c in day.cases.values()]
+    far = day.now.replace(year=9000)
+    # Critical first, then the most important, then the clock that ends first.
+    rows.sort(key=lambda r: (r["step"] == "closed", not r["critical"], -r["priority"], r["clock_ends_at"] or far,
+                             r["id"]))
+    return rows
+
+
+def case_detail(case_id: int, user: User) -> dict:
+    now = read_together(read_clock)[0]["now"]
+    day = Day(None, now)
+    case = find_case(day, case_id)
+    flow = day.flows.get(case.expected_id) if case.expected_id else None
+    party_id = flow.counterparty_id if flow else None
+
+    def rows(table, *where):
+        return lambda session: list(session.scalars(select(table).where(*where).order_by(table.id)))
+
+    cards, proposals, events, investigations, outcomes, messages, matches, similar, model = read_together(
+        rows(DecisionCard, DecisionCard.case_id == case_id),
+        rows(Proposal, Proposal.case_id == case_id),
+        rows(CaseEvent, CaseEvent.case_id == case_id),
+        rows(Investigation, Investigation.case_id == case_id),
+        rows(Outcome, Outcome.case_id == case_id),
+        rows(BankMessage, BankMessage.counterparty_id == party_id) if party_id else lambda s: [],
+        rows(Match, Match.expected_id == flow.id) if flow else lambda s: [],
+        lambda session: similar_correction(session, case, party_id),
+        active_model,
+    )
+    users = day.reference.users
+    card = cards[-1] if cards else None
+    return {
+        **case_row(day.reference, case, card),
+        "now": now,
+        "card": card and card_view(card),
+        "versions": [{"version": c.version, "made_at": c.made_at, "headline": c.headline, "advice": c.advice,
+                      "chance": c.result["chance"], "shortfall": c.result["shortfall"]} for c in cards],
+        "expected": flow and {
+            "id": flow.id, "reference": flow.reference, "party": day.reference.parties[party_id].name,
+            "clearing_agent": day.reference.parties[party_id].clearing_agent,
+            "amount": float(flow.amount), "settled": float(flow.settled_amount), "due_at": flow.due_at,
+            "tolerance": day.reference.parties[party_id].tolerance_minutes, "status": flow.status},
+        "past_delays": day.reference.delays.get(party_id, []) if party_id else [],
+        "proposals": [{
+            "id": p.id, "card_version": p.card_version, "option": p.option, "amount": float(p.amount),
+            "reason": p.reason, "status": p.status, "proposed_by": person(users[p.proposed_by_id]),
+            "proposed_at": p.proposed_at, "decided_by": person(users.get(p.decided_by_id)),
+            "decided_at": p.decided_at, "decision_reason": p.decision_reason} for p in proposals],
+        "timeline": [{"id": e.id, "move": e.move, "by": e.by, "at": e.at, "text": e.text,
+                      "evidence": e.evidence} for e in events],
+        "investigation": investigation_view(investigations[-1]) if investigations else None,
+        "investigating": agent_jobs.is_busy(case_id),
+        "messages": [{"id": m.id, "text": m.text, "received_at": m.received_at, "read_by": m.category_by,
+                      "category": CATEGORIES.get(m.category or "", "Not read yet")} for m in messages],
+        "suggested_matches": [{
+            "id": m.id, "rule": m.rule, "amount": float(m.amount),
+            "reference": next((v.reference for v in day.movements if v.id == m.movement_id), ""),
+        } for m in matches if m.status == "suggested"],
+        "outcome": {"predicted": outcomes[0].predicted and float(outcomes[0].predicted),
+                    "shortfall_happened": outcomes[0].shortfall_happened,
+                    "actual_cost": float(outcomes[0].actual_cost), "note": outcomes[0].note} if outcomes else None,
+        "similar": similar and {
+            "case": similar.case_ref, "old": similar.old_value, "new": similar.new_value,
+            "reason": similar.reason_text or MARK_REASONS.get(similar.reason_code, ""),
+            "by": similar.user_name, "at": similar.at},
+        "why_marked": _why_marked(case, model),
+        "can": _what_can_i_do(day, case, card, user),
+        "reasons": {"mark": MARK_REASONS, "dismiss": DISMISS_REASONS},
+    }
+
+
+def card_view(card: DecisionCard) -> dict:
+    inputs = card.inputs
+    return {
+        **card.result,
+        "version": card.version,
+        "made_at": card.made_at,
+        "kind": inputs["kind"],
+        "balance": inputs.get("balance"),
+        "payment": inputs.get("payment"),
+        "receipts": inputs.get("receipts", []),
+        "arrival_facts": inputs.get("arrival_facts", []),
+        "feed_ok": inputs.get("feed_ok", True),
+        "many_late": inputs.get("many_late", False),
+        "forecast_model": inputs.get("forecast_model"),
+    }
+
+
+def investigation_view(row: Investigation) -> dict:
+    return {"id": row.id, "made_at": row.made_at, "mode": row.mode, "model": row.model, "cause": row.cause,
+            "claims": row.claims, "rejected_claims": row.rejected_claims, "draft": row.draft,
+            "tool_calls": row.tool_calls, "seconds": float(row.seconds), "note": row.note}
+
+
+def _why_marked(case, model: dict | None) -> str:
+    if case.critical_by == "person":
+        return "A person set this mark."
+    if case.critical_by == "model" and model:
+        reasons = ", ".join(why(model, case.features)) or LABELS["amount_size"]
+        return f"Learned from past reviews. Main reasons: {reasons}."
+    if case.critical:
+        return "Fixed rule: a payment with a fixed deadline could fail."
+    return "Fixed rule: no payment with a fixed deadline is at risk."
+
+
+def _what_can_i_do(day: Day, case, card, user: User) -> dict:
+    is_open = case.step != "closed"
+    waiting, approved = day.pending_proposal(case), day.approved_proposal(case)
+    has_choice = bool(card and any(o["available"] for o in card.result["options"]))
+    owner = user.id == case.owner_id or user.role in (OWNER_ROLE[case.type], "senior")
+    return {
+        "propose": is_open and has_choice and not waiting and not approved and may(user, "propose")
+        and case.step != ACCEPTING,
+        "answer": waiting.id if waiting and may(user, "approve") and waiting.proposed_by_id != user.id else None,
+        "review": is_open and may(user, "review"),
+        "dismiss": is_open and may(user, "review") and not approved and (not case.critical or user.role == "senior"),
+        "finish": is_open and owner and case.type in ("duplicate", "unusual_cash") and case.step != ACCEPTING,
+        "accept": is_open and owner and case.step == ACCEPTING,
+        "match": is_open and may(user, "match"),
+    }

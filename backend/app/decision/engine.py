@@ -1,0 +1,155 @@
+"""
+Turns facts into one recommendation. There is no AI here: the same input gives the same card.
+
+Everything the engine uses is in `inputs`, which is saved with the card. That is how any past
+card can be rebuilt and checked.
+"""
+from datetime import datetime, timedelta
+from zlib import crc32
+
+from app.core.clock import show_time
+from app.core.money import show_money
+from app.core.settings_store import CATALOGUE, NEEDED_FOR_ADVICE
+from app.decision.costs import failing_cost, funding_options
+from app.estimates.position.projector import Receipt, project
+
+WAIT, ACT, ACCEPT = "wait", "act", "accept_risk"
+HOLD, NONE, NO_ADVICE = "hold", "no_action", "no_advice"
+
+
+def decide_funding(inputs: dict) -> dict:
+    """The card for a payment that may be short of cash."""
+    now = datetime.fromisoformat(inputs["now"])
+    currency, payment, settings = inputs["currency"], inputs["payment"], inputs["settings"]
+    if payment is None:
+        return _card(NONE, "No action needed. No payment is waiting on this account.")
+
+    strict = not inputs["feed_ok"] or inputs["many_late"]
+    receipts = [Receipt(**r) for r in inputs["receipts"]]
+    if strict:  # assume that missing money will not arrive
+        receipts = [Receipt(r.id, r.label, r.amount, r.late, 0, 0, 0) if r.late else r
+                    for r in receipts]
+    view = project(inputs["certain"], receipts, inputs["unscheduled"], crc32(payment["reference"].encode()))
+    amount = round(view.shortfall, 2)
+    due = datetime.fromisoformat(payment["due_at"])
+    figures = {
+        "shortfall": amount,
+        "causes": view.causes,
+        "chance": round(view.chance, 4),
+        "chance_low": round(view.low, 4),
+        "chance_high": round(view.high, 4),
+        "notes": _notes(inputs),
+    }
+    if amount <= 0:
+        return _card(NONE, f"No action needed. {payment['reference']} has enough cash.", **figures)
+
+    missing = [CATALOGUE[key].label for key in NEEDED_FOR_ADVICE if settings.get(key) is None]
+    if missing:
+        figures["notes"].insert(0, f"No advice, because this setting is missing: {', '.join(missing)}")
+        return _card(NO_ADVICE, f"{show_money(amount, currency)} short at {show_time(due)}. "
+                                "A person must decide.", **figures)
+
+    fail = failing_cost(amount, payment, settings)
+    options = funding_options(amount, inputs["spare_cash"], settings, currency)
+    best = options[0] if options[0]["available"] else None
+    needed_minutes = sum(settings[k] for k in ("approval_minutes", "funding_minutes", "confirm_minutes"))
+    decide_by = due - timedelta(minutes=needed_minutes)
+    if not inputs["feed_ok"]:
+        # We would not see the money land, so waiting has had no value since the feed stopped.
+        decide_by = min(decide_by, datetime.fromisoformat(inputs["feed_silent_at"]))
+
+    break_even = best["cost_if_needed"] / fail if best and fail > 0 else None
+    options.append({
+        "id": "wait",
+        "label": "Wait and accept the risk",
+        "cost_if_needed": fail,
+        "cost_if_not_needed": 0.0,
+        "available": True,
+        "why_not": None,
+    })
+    figures |= {
+        "options": [{**o, "cost_if_needed": round(o["cost_if_needed"], 2),
+                     "cost_if_not_needed": round(o["cost_if_not_needed"], 2)} for o in options],
+        "break_even": None if break_even is None else round(break_even, 6),
+        "cost_of_failing": round(fail, 2),
+        "decide_by": decide_by.isoformat(),
+        "confidence": _confidence(view.low, view.high, break_even),
+    }
+    if best is None:
+        figures["notes"].insert(0, "No option can cover this shortfall. Ask the on-call senior.")
+        return _card(NO_ADVICE, f"{show_money(amount, currency)} short at {show_time(due)}. "
+                                "No funding option is available.", **figures)
+
+    worth_acting = view.chance > break_even
+    can_wait = inputs["feed_ok"] and settings["funding_confirmed"] >= 1 and now < decide_by
+    if not worth_acting:
+        return _card(ACCEPT, "Wait and accept the risk", option="wait", amount=amount, **figures)
+    if can_wait:
+        return _card(WAIT, f"Wait. Decide by {show_time(decide_by)}", option=best["id"],
+                     amount=amount, **figures)
+    return _card(ACT, best["label"], option=best["id"], amount=amount, **figures)
+
+
+def decide_payment_amount(inputs: dict) -> dict:
+    """The card for an outgoing payment that does not match its schedule."""
+    currency, actual, planned = inputs["currency"], inputs["amount"], inputs["scheduled"]
+    release = datetime.fromisoformat(inputs["release_at"])
+    hold_cost = inputs["settings"].get("hold_cost")
+    if planned is None:
+        excess, notes = actual, ["No expected payment was found. A person must confirm it."]
+    else:
+        excess = round(actual - planned, 2)
+        notes = [f"The schedule says {show_money(planned, currency)}. "
+                 f"The payment says {show_money(actual, currency)}."]
+    if inputs["hard_deadline"]:
+        notes.append("This payment has a fixed deadline, so holding it can also cause harm. "
+                     "The on-call senior owns this case.")
+    if hold_cost is None:
+        return _card(NO_ADVICE, "Check this payment. The cost of holding it is not set.", notes=notes)
+
+    at_risk = abs(excess)
+    options = [
+        {"id": "hold", "label": "Hold the payment", "cost_if_needed": hold_cost,
+         "cost_if_not_needed": hold_cost, "available": True, "why_not": None},
+        {"id": "release", "label": f"Release {show_money(actual, currency)}",
+         "cost_if_needed": at_risk, "cost_if_not_needed": 0.0, "available": True, "why_not": None},
+    ]
+    return _card(HOLD, "Hold this payment and check the amount", option="hold", amount=at_risk,
+                 options=options, notes=notes, shortfall=at_risk, scheduled=planned, actual=actual,
+                 break_even=round(hold_cost / at_risk, 8) if at_risk else None,
+                 cost_of_failing=at_risk, decide_by=release.isoformat())
+
+
+def decide(inputs: dict) -> dict:
+    return decide_payment_amount(inputs) if inputs["kind"] == "amount" else decide_funding(inputs)
+
+
+def _card(advice: str, headline: str, **figures) -> dict:
+    empty = {"option": None, "amount": 0.0, "shortfall": 0.0, "causes": [], "options": [],
+             "break_even": None, "cost_of_failing": None, "decide_by": None, "confidence": None,
+             "chance": None, "chance_low": None, "chance_high": None, "notes": []}
+    return {**empty, **figures, "advice": advice, "headline": headline}
+
+
+def _confidence(low: float, high: float, break_even: float | None) -> str | None:
+    if break_even is None:
+        return None
+    return "solid" if low > break_even or high < break_even else "close call"
+
+
+def _notes(inputs: dict) -> list[str]:
+    notes = []
+    if not inputs["feed_ok"]:
+        notes.append("We cannot see arrivals. The feed is silent, so CLEM assumes the missing "
+                     "money will not come.")
+    elif inputs["many_late"]:
+        notes.append("Many receipts are late today, so history is not a safe guide. CLEM assumes "
+                     "the missing money will not come.")
+    for item in inputs["arrival_facts"]:
+        if item["based_on"] == "no history":
+            notes.append(f"No past cases for {item['party']}. CLEM assumes the money will not come.")
+        elif item["based_on"] == "similar banks":
+            notes.append(f"{item['party']} has few past cases, so similar banks were used.")
+    if inputs["unscheduled"]:
+        notes.append(f"Unscheduled cash was forecast with {inputs['forecast_model']}.")
+    return notes

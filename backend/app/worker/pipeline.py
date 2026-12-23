@@ -1,0 +1,340 @@
+"""
+The engine. For one moment in time it reads new facts, updates cases, cards and clocks.
+
+The order matters: match cash, check feeds, find problems, decide, then check the clocks.
+"""
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from sqlalchemy.orm import Session
+
+from app.cases.clocks import check_clock, set_clock
+from app.cases.history import SYSTEM, move_case, record
+from app.cases.lifecycle import ASSIGNED, DETECTED, INVESTIGATING, OWNER_ROLE, RESOLVING
+from app.cases.outcomes import save_outcome, settle_cases
+from app.cases.severity import is_critical
+from app.core.clock import show_time
+from app.core.money import show_money
+from app.decision.cards import update_card
+from app.decision.engine import decide
+from app.decision.inputs import amount_inputs, funding_inputs, is_late
+from app.estimates.flows.service import (
+    SLOT,
+    make_forecast,
+    slot_start,
+    slots_done,
+    sums_by_slot,
+    usual_range,
+)
+from app.estimates.learning.features import case_features
+from app.estimates.learning.model import mark, probability
+from app.facts.feeds.monitor import check_feeds
+from app.facts.matching.matcher import match_movements
+from app.models import Case, ExpectedFlow, Forecast, Match, Movement, ReceiptHistory
+from app.worker.day import Day
+
+
+class Pipeline:
+    def __init__(self, session: Session, now: datetime, model_params: dict | None) -> None:
+        self.session = session
+        self.day = Day(session, now)
+        self.model = model_params
+        self.history_changed = False
+
+    def step(self, now: datetime) -> None:
+        self.day.now = now
+        self._feeds(now)
+        self._match(now)
+        self._late_receipts(now)
+        self._outgoing_amounts(now)
+        self._unscheduled(now)
+        settle_cases(self.day, now)
+        self._decide(now)
+        for case in self.day.open_cases():
+            check_clock(self.day, case, now)
+
+    # --- facts ---
+
+    def _feeds(self, now: datetime) -> None:
+        for feed, state in check_feeds(list(self.day.feeds.values()), now):
+            key = f"feed:{feed.id}:{feed.last_heartbeat:%Y%m%d%H%M}"
+            if state == "silent":
+                self.open_case(key, "feed_silent", f"{feed.name} has gone silent", now,
+                               f"No signal since {show_time(feed.last_heartbeat)}. "
+                               f"The limit is {feed.limit_minutes} minutes.",
+                               [f"FD-{feed.id}"], feed_id=feed.id)
+                continue
+            for case in self.day.open_cases():
+                if case.feed_id == feed.id and case.step != "accepting":
+                    move_case(self.session, case, "accepting", SYSTEM, now,
+                              f"{feed.name} is sending signals again. Missed messages were read in order.",
+                              [f"FD-{feed.id}"])
+
+    def _match(self, now: datetime) -> None:
+        day = self.day
+        new = [m for m in day.movements if m.status == "new"]
+        if not new:
+            return
+        earlier = [m for m in day.movements if m.status == "matched"]
+        flows = [f for f in day.flows.values() if f.status in ("open", "settled")]
+        for link in match_movements(new, flows, earlier):
+            movement, flow = link.movement, link.expected
+            movement.status = {"confirmed": "matched"}.get(link.status, link.status)
+            if flow is not None and link.status in ("confirmed", "suggested"):
+                row = Match(expected_id=flow.id, movement_id=movement.id, rule=link.rule,
+                            amount=link.amount, status=link.status)
+                self.day.add([row])
+                if link.status == "confirmed":
+                    self.receive(flow, movement, link.amount, now)
+            if link.status == "duplicate":
+                word = "Credit" if movement.direction == "in" else "Payment"
+                self.open_case(
+                    f"duplicate:{movement.id}", "duplicate",
+                    f"{word} of {self._money(movement)} came twice ({movement.reference})", now,
+                    f"The same reference and amount were already booked. {self._money(movement)} "
+                    "is not counted as cash we can use." if movement.direction == "in"
+                    else "The same payment left the account twice.",
+                    [f"MV-{movement.id}", f"EV-{movement.event_id}"],
+                    account_id=movement.account_id, movement_id=movement.id)
+            elif link.status == "unexpected":
+                self.unexpected_cash(movement, now)
+
+    def unexpected_cash(self, movement: Movement, now: datetime) -> None:
+        self.open_case(
+            f"unexpected:{movement.id}", "unusual_cash",
+            f"{self._money(movement)} {'arrived' if movement.direction == 'in' else 'left'} "
+            "that nobody expected", now,
+            "No expected cash fits this movement."
+            + (" It is not counted as cash we can use." if movement.direction == "in" else ""),
+            [f"MV-{movement.id}", f"EV-{movement.event_id}"],
+            account_id=movement.account_id, movement_id=movement.id)
+
+    def receive(self, flow: ExpectedFlow, movement: Movement, amount: Decimal, now: datetime) -> None:
+        flow.settled_amount += amount
+        if flow.remaining == 0:
+            flow.status, flow.settled_at = "settled", movement.booked_at
+            if flow.direction == "in" and flow.kind != "funding":
+                delay = round((movement.booked_at - flow.due_at).total_seconds() / 60)
+                self.history_changed = True
+                self.session.add(ReceiptHistory(
+                    counterparty_id=flow.counterparty_id, due_at=flow.due_at, delay_minutes=delay,
+                    amount=flow.amount, source="observed"))
+        for case in self.day.open_cases():
+            if case.type != "late_receipt" or case.expected_id != flow.id:
+                continue
+            left = "Nothing is missing now." if flow.remaining == 0 else \
+                f"{show_money(flow.remaining, self._currency(flow.account_id))} is still missing."
+            record(self.session, case, "cash_arrived", SYSTEM, now,
+                   f"{self._money(movement)} arrived for {flow.reference}. {left}",
+                   [f"MV-{movement.id}", f"EV-{movement.event_id}"])
+
+    # --- problems ---
+
+    def _late_receipts(self, now: datetime) -> None:
+        for flow in list(self.day.flows.values()):
+            if flow.kind == "funding" or not is_late(self.day, flow, now):
+                continue
+            party = self.day.reference.parties[flow.counterparty_id]
+            amount = show_money(flow.remaining, self._currency(flow.account_id))
+            part = flow.settled_amount > 0
+            key = self._late_key(flow, now)
+            if key is None:
+                continue
+            self.open_case(
+                key, "late_receipt",
+                f"{amount} from {party.name} is {'short' if part else 'late'}", now,
+                f"{flow.reference} was due at {show_time(flow.due_at)}. The {party.tolerance_minutes}-minute "
+                f"limit has passed and {amount} has not arrived.",
+                [f"FL-{flow.id}"], account_id=flow.account_id, expected_id=flow.id)
+
+    def _late_key(self, flow: ExpectedFlow, now: datetime) -> str | None:
+        """One case for each late receipt. If that case is closed, and the money is still missing
+        when a different payment becomes short, the new problem gets its own case."""
+        known = [c for c in self.day.cases.values()
+                 if c.type == "late_receipt" and c.expected_id == flow.id]
+        if not known:
+            return f"late:{flow.id}"
+        if known[-1].step != "closed":
+            return None
+        inputs = funding_inputs(self.day, flow.account_id, now)
+        payment = inputs["payment"]
+        if payment is None or payment["id"] in [c.payment_id for c in known]:
+            return None
+        return f"late:{flow.id}:{payment['id']}" if decide(inputs)["shortfall"] > 0 else None
+
+    def _outgoing_amounts(self, now: datetime) -> None:
+        day = self.day
+        for item in [i for i in day.instructions if i.status == "new"]:
+            flow = next((f for f in day.flows.values()
+                         if f.reference == item.reference and f.direction == "out"
+                         and f.account_id == item.account_id and f.status == "open"), None)
+            item.expected_id = flow.id if flow else None
+            key = f"amount:{item.account_id}:{item.reference}"
+            case = day.cases.get(key)
+            if flow and flow.remaining == item.amount:
+                item.status = "checked"
+                if case and case.step != "closed":
+                    record(self.session, case, "corrected", SYSTEM, now,
+                           f"A corrected payment of {show_money(item.amount, self._currency(item.account_id))} "
+                           "arrived. It matches the schedule.", [f"PI-{item.id}", f"EV-{item.event_id}"])
+                    case.confirming_event_id = item.event_id
+                    save_outcome(day, case, now, None, day.setting("hold_cost"),
+                                 "The wrong amount was caught before release. A corrected payment came.")
+                    if case.step != "accepting":
+                        move_case(self.session, case, "accepting", SYSTEM, now,
+                                  "The wrong payment was replaced before it was released.",
+                                  [f"PI-{item.id}"])
+                continue
+            item.status = "flagged"
+            amount = show_money(item.amount, self._currency(item.account_id))
+            text = (f"The payment says {amount}, but the schedule says "
+                    f"{show_money(flow.remaining, self._currency(item.account_id))}."
+                    if flow else f"No expected payment was found for {item.reference}.")
+            self.open_case(key, "wrong_amount", f"Payment of {amount} does not match its schedule", now,
+                           text, [f"PI-{item.id}", f"EV-{item.event_id}"]
+                           + ([f"FL-{flow.id}"] if flow else []),
+                           role="senior" if item.hard_deadline else None,
+                           account_id=item.account_id, instruction_id=item.id)
+
+    def _unscheduled(self, now: datetime) -> None:
+        day, done = self.day, slots_done(now)
+        for account in day.reference.accounts.values():
+            history = day.reference.unscheduled.get(account.id)
+            if not account.has_unscheduled or not history:
+                continue
+            last = day.forecasts.get(account.id)
+            if last and slots_done(last.made_at) >= done:
+                continue
+            signed = [(m.booked_at, float(m.amount) * (1 if m.direction == "in" else -1))
+                      for m in day.movements
+                      if m.account_id == account.id and m.status == "unscheduled"]
+            today = sums_by_slot(now, signed, done)
+            view = make_forecast(history, today, now)
+            made = Forecast(account_id=account.id, made_at=now, model=view.model, slots=view.slots)
+            self.session.add(made)
+            day.forecasts[account.id] = made
+            if done and day.feed_ok(account.id):
+                self._unusual(account, history, today[-1], done - 1, now)
+
+    def _unusual(self, account, history: list, actual: float, slot: int, now: datetime) -> None:
+        low, high = usual_range(history, slot)
+        payments = [f for f in self.day.open_flows(account.id, "out") if f.due_at >= now]
+        if low <= actual <= high or not payments:
+            return
+        gap = low - actual if actual < low else actual - high
+        # Only a movement large enough to matter to the next payment becomes a case.
+        if gap < 0.1 * float(payments[0].remaining):
+            return
+        start = slot_start(now, slot)
+        amount = show_money(abs(actual), account.currency)
+        self.open_case(
+            f"unusual:{account.id}:{start:%Y%m%d%H%M}", "unusual_cash",
+            f"{amount} of unusual cash {'left' if actual < 0 else 'entered'} {account.name}", now,
+            f"Between {show_time(start)} and {show_time(start + SLOT)} the usual range is "
+            f"{show_money(low, account.currency)} to {show_money(high, account.currency)}.",
+            [f"MV-{m.id}" for m in self.day.movements
+             if m.account_id == account.id and m.status == "unscheduled"
+             and start <= m.booked_at < start + SLOT][:10],
+            account_id=account.id)
+
+    def open_case(self, key: str, kind: str, title: str, now: datetime, text: str,
+                  evidence: list[str], role: str | None = None, **links) -> Case | None:
+        """One case for each problem. Returns nothing when it is already known."""
+        if key in self.day.cases:
+            return None
+        owner = self.day.reference.first_user(role or OWNER_ROLE[kind])
+        case = Case(id=self.day.ids.next(Case), key=key, type=kind, title=title[:200], step=DETECTED, owner_id=owner.id,
+                    opened_at=now, features={}, critical=False, critical_by="rule",
+                    priority=Decimal(0), reminded=False, escalated=False, **links)
+        self.session.add(case)
+        self.day.cases[key] = case
+        record(self.session, case, DETECTED, SYSTEM, now, text, evidence)
+        move_case(self.session, case, ASSIGNED, SYSTEM, now, f"{owner.name} owns this case.")
+        return case
+
+    # --- decisions ---
+
+    def _decide(self, now: datetime) -> None:
+        for case in self.day.open_cases():
+            self._check_funding(case, now)
+            if case.step == "accepting":
+                continue
+            inputs = self._inputs(case, now)
+            if inputs is None:
+                if not case.features:
+                    self._score(case, None, None, now)
+                if case.step == ASSIGNED and case.type != "feed_silent":
+                    move_case(self.session, case, INVESTIGATING, SYSTEM, now, "Facts were collected.")
+                set_clock(self.day, case, None, now)
+                continue
+            result = update_card(self.day, case, inputs, now)
+            if case.step == ASSIGNED:
+                move_case(self.session, case, INVESTIGATING, SYSTEM, now, "Facts were collected.")
+            if case.step == INVESTIGATING:
+                move_case(self.session, case, RESOLVING, SYSTEM, now, "A decision card is ready.")
+            self._score(case, inputs, result, now)
+            set_clock(self.day, case, result, now)
+
+    def _check_funding(self, case: Case, now: datetime) -> None:
+        """Approved funding that never arrives sends the case back, with the time that is left."""
+        funding = self.day.funding_for(case)
+        if funding is None or funding.status != "open":
+            return
+        limit = timedelta(minutes=float(self.day.setting("confirm_minutes")))
+        if now <= funding.due_at + limit:
+            return
+        funding.status = "failed"
+        approved = self.day.approved_proposal(case)
+        if approved:
+            approved.status = "failed"
+        text = f"The funding {funding.reference} was not confirmed in time. Choose again."
+        if case.step == "accepting":
+            move_case(self.session, case, RESOLVING, SYSTEM, now, text, [f"FL-{funding.id}"])
+        else:
+            record(self.session, case, "funding_failed", SYSTEM, now, text, [f"FL-{funding.id}"])
+
+    def _inputs(self, case: Case, now: datetime) -> dict | None:
+        if case.type == "wrong_amount":
+            item = next(i for i in self.day.instructions if i.id == case.instruction_id)
+            return amount_inputs(self.day, item, now)
+        if case.type in ("late_receipt", "unusual_cash") and case.account_id:
+            inputs = funding_inputs(self.day, case.account_id, now)
+            return inputs if inputs["payment"] or case.type == "late_receipt" else None
+        return None
+
+    def _score(self, case: Case, inputs: dict | None, result: dict | None, now: datetime) -> None:
+        """Set the critical mark. A person's own mark always stays."""
+        payment = (inputs or {}).get("payment") or {}
+        flow = self.day.flows.get(case.expected_id) if case.expected_id else None
+        movement = next((m for m in self.day.movements if m.id == case.movement_id), None)
+        amount = float(flow.remaining if flow else movement.amount if movement
+                       else (result or {}).get("shortfall", 0))
+        ends = payment.get("due_at") or (inputs or {}).get("release_at")
+        left = (datetime.fromisoformat(ends) - now).total_seconds() / 60 if ends else None
+        delays = self.day.reference.delays.get(flow.counterparty_id, []) if flow else []
+        case.features = case_features(
+            case.type, amount, payment.get("amount") or amount, (result or {}).get("shortfall", 0),
+            bool(payment.get("hard_deadline") or (inputs or {}).get("hard_deadline")), left, delays)
+        if result is not None:
+            rule = is_critical(result, inputs)
+        else:
+            rule = case.type == "feed_silent" and self._feed_matters(case)
+        if self.day.approved_proposal(case):
+            return  # the case stays as important as it was when people decided
+        case.rule_critical = rule
+        chance = probability(self.model, case.features) if self.model else 0.1
+        case.priority = Decimal(str(round(max(chance, 0.9 if rule else 0.0), 3)))
+        if case.critical_by == "person":
+            return
+        case.critical = mark(self.model, case.features, rule)
+        case.critical_by = "rule" if rule or not case.critical else "model"
+
+    def _feed_matters(self, case: Case) -> bool:
+        accounts = {a.id for a in self.day.reference.accounts.values() if a.feed_id == case.feed_id}
+        return any(c.critical and c.account_id in accounts for c in self.day.open_cases())
+
+    def _currency(self, account_id: int) -> str:
+        return self.day.reference.accounts[account_id].currency
+
+    def _money(self, movement: Movement) -> str:
+        return show_money(movement.amount, self._currency(movement.account_id))

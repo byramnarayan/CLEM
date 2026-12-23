@@ -1,0 +1,189 @@
+# CLEM: Cash and Liquidity Exception Management
+
+CLEM watches a bank's cash during the day. When money is late or a payment looks wrong, it shows one
+**decision card**: what is at risk, what to do, what each choice costs, and how long you can still wait.
+A person decides, and a second person approves. CLEM never moves money by itself.
+
+All names, balances and history in this project are made up.
+
+## 1. How to run it
+
+### Step 1: get the code
+
+```
+git clone -b clem-app https://github.com/byramnarayan/CLEM.git
+cd CLEM
+```
+
+Or open the `clem-app` branch on GitHub, click **Code**, then **Download ZIP**, and unzip it.
+
+### Step 2: make your private settings file (needed for both ways)
+
+1. In the CLEM folder, copy `.env.example` and name the copy `.env`.
+   In PowerShell: `Copy-Item .env.example .env`. On Mac or Linux: `cp .env.example .env`.
+2. Open `.env` in Notepad and fill in:
+
+| Setting | Needed? | Where to get it |
+|---|---|---|
+| `DATABASE_URL` | Yes | Neon dashboard, your project, **Connect**. If it starts with `psql '...'`, use only the part between the quotes |
+| `SESSION_SECRET` | Yes | Any long random text |
+| `GROQ_API_KEY_1`, `_2`, `_3` | No | [console.groq.com/keys](https://console.groq.com/keys). Without a key, CLEM shows a fixed template |
+
+**Never commit `.env` or share it.** Git already ignores it.
+
+### Step 3, way A: run with Docker
+
+You need [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/), open and running.
+
+```
+docker compose up --build
+```
+
+The first build takes a few minutes. Then open <http://localhost:8000>.
+
+- Run in the background: `docker compose up --build -d`
+- See the messages: `docker compose logs -f clem`
+- Stop: `docker compose down`
+
+### Step 3, way B: run without Docker
+
+You need [Python 3.12 or newer](https://www.python.org/downloads/). You do not need Node.js, because the built
+screens are included.
+
+**Windows, simplest:** double-click `scripts\start-windows.bat`.
+
+**Windows, by hand in PowerShell:**
+
+```
+py -3 -m venv .venv
+.venv\Scripts\python -m pip install -r backend\requirements.txt
+cd backend
+..\.venv\Scripts\python -m uvicorn app.main:app --port 8000
+```
+
+**Mac or Linux:** run `bash scripts/start.sh`.
+
+Then open <http://localhost:8000>. Press Ctrl+C to stop.
+
+### What happens on the first start
+
+CLEM makes its own tables in a separate schema called `clem`, and adds the made-up bank. It does not touch other
+tables in your database.
+
+## 2. Sign in
+
+The password for every demo user is `clem-demo`, unless you set `DEMO_PASSWORD` before the first start.
+The name list at the top right lets you switch between people during a demo.
+
+| Person | Role | What they do |
+|---|---|---|
+| Asha Menon | Analyst | Checks duplicates and unusual cash |
+| Tara Dsouza | Treasurer | Proposes what to do |
+| Chirag Patel | Checker | Approves or rejects |
+| Sunita Rao | On-call senior | Takes over when time runs out |
+| Dev Kulkarni | Data owner | Looks after bank feeds |
+| Meera Joshi | Model owner | Approves what CLEM learns |
+
+## 3. The five-minute demo
+
+1. Sign in as **Tara**. Click **Demo controls**, then **Start the day again**.
+2. Jump to **13:30**. $6M from Kestrel Bank is late. The card says **Wait. Decide by 14:00**.
+3. Jump to **14:00**. The card now says **Borrow $3M**. Borrowing costs $442. Missing the payment costs $25,833.
+4. Open **Try other numbers** and move the chance to 1%. The advice changes.
+5. Click **Send for approval**. Switch to **Chirag** and approve.
+6. Jump to **14:30**, then add 5 minutes. Switch to **Tara** and close the case. Closing works only after
+   the bank confirms the money.
+7. Open **Learning** as **Meera**, load the practice reviews, and train. CLEM shows the test result before
+   Meera can approve the new version.
+
+More buttons in **Demo controls** (start the day again before each one):
+
+| Button | What to show |
+|---|---|
+| Break the Meridian feed | After 15 minutes of silence, CLEM stops saying "wait" |
+| Send $900M instead of $7.8M | CLEM advises a hold before release |
+| Make many receipts late | CLEM stops trusting history for today |
+| Make the $8M payment flexible | Being late costs $500, so waiting is cheaper than borrowing |
+| Kestrel Bank sends a reply | The AI agent uses the reply to explain the delay |
+
+## 4. How it is built
+
+CLEM is one FastAPI program. It serves the API, the screens and a small background clock.
+
+```
+backend/app/
+  core/        settings, database, sign-in, errors
+  models/      database tables
+  facts/       reads bank messages, finds duplicates, matches cash to the plan, watches feeds
+  estimates/   chance that late money arrives, balance forecast, unusual cash, learning
+  decision/    costs, the advice and the decision card (fixed rules, no AI)
+  cases/       owner, clock, steps, approval, reviews, closing
+  agent/       the AI agent: Groq keys, read-only tools, checks on what it says, template
+  worker/      runs the steps in order, one change at a time
+  simulator/   the made-up bank and the demo buttons
+  api/         web addresses, checks on input, and what each screen shows
+frontend/src/
+  api/  auth/  lib/  styles/
+  components/  layout, ui, charts, demo
+  pages/       login, exceptions, case, position, feeds, learning, settings
+```
+
+The API list is at <http://localhost:8000/api/docs>.
+
+| Job | What does it |
+|---|---|
+| Money, advice, approvals, clocks | Fixed rules |
+| Chance that late money arrives | Counts from past receipts |
+| Cash that nobody planned | Amazon Chronos, or a simple average when it is not installed |
+| Critical or not critical | A small model that learns from reviews. It can only raise a case to critical |
+| Reading a bank's reply | Small language model (`gpt-oss-20b`) |
+| Explaining the cause, drafting a message | Larger language model (`gpt-oss-120b`), with a record for every claim |
+
+## 5. Change or connect something
+
+- **New bank file format:** write one reader in `facts/adapters/` and add one line to `registry.py`.
+  camt.052, camt.053, camt.054, MT940 and MT950 already work. Send files to `POST /api/bank-files`.
+- **New demo button:** add one function and one line in `simulator/scenarios.py`.
+- **Costs and limits:** change them on the **Settings** screen. A second person approves.
+- **Other language model:** change `GROQ_MODEL`. `backend/app/agent/llm/` is the only place that calls it.
+- **New table or column:** change `models/`, then in `backend` run
+  `alembic revision --autogenerate -m "what changed"`. CLEM applies it at the next start.
+- **Screens:** in `frontend` run `npm install`, then `npm run dev`. Run `npm run build` when finished.
+
+**Add Chronos.** It needs about 1 GB more space. With Python, run
+`.venv\Scripts\python -m pip install -r backend\requirements-chronos.txt`. With Docker, run
+`docker compose build --build-arg WITH_CHRONOS=1`. The model downloads at the first start.
+
+## 6. Tests
+
+The tests **delete everything** in the database they use, so never point them at Neon. Use the small test database:
+
+```
+docker compose --profile test up -d test-db
+.venv\Scripts\python -m pip install -r backend\requirements-dev.txt
+cd backend
+..\.venv\Scripts\python -m pytest
+```
+
+For the screens, run `npx vitest run` in `frontend`. To compare the two forecasts, run
+`python ../scripts/compare_forecasts.py` in `backend`.
+
+## 7. Limits to know
+
+- **Groq limits belong to the Groq organisation, not to each key.** Three keys from one organisation share one
+  limit. Rotation helps when a key fails. It gives more capacity only when keys come from different organisations.
+  When the limit is reached, CLEM shows the fixed template and everything else still works.
+- Run only **one** copy of CLEM on a database. It makes one change at a time inside the program.
+- Every number here comes from made-up data. Accuracy on a real bank's data is not known.
+- CLEM drafts messages and records decisions. It does not send messages or payments.
+- Before real use, replace the demo sign-in with the bank's own sign-in, and take out the `simulator` folder and the demo routes.
+
+## 8. If something goes wrong
+
+| You see | Do this |
+|---|---|
+| "CLEM cannot reach the database" | Check `DATABASE_URL` in `.env`. Copy it again from the Neon dashboard |
+| "Port 8000 is already in use" | Stop the other copy of CLEM. Run only one way at a time |
+| "Fixed template" on every case | Check the Groq keys, or wait: the daily limit may be used up |
+| The first page is slow | Neon sleeps when it is not used. Wait a few seconds and try again |
+| The demo looks wrong | Click **Demo controls**, then **Start the day again** |

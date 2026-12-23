@@ -1,0 +1,3 @@
+.model { border: 1px solid var(--line); border-radius: 9px; padding: 12px 15px; display: grid; gap: 8px; }
+.compare { max-width: 480px; }
+.compare td, .compare th { padding: 5px 8px; }
