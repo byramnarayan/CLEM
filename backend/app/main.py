@@ -1,4 +1,4 @@
-"""CLEM: one FastAPI app with the API and the background worker. Docker also lets it send the built screens."""
+"""CLEM: one FastAPI app with the API and the background worker. The screens are the Next.js app in frontend/."""
 import logging
 from contextlib import asynccontextmanager
 
@@ -7,7 +7,6 @@ from sqlalchemy.exc import OperationalError
 
 from app.api.errors import add_error_answers
 from app.api.routes import auth, cases, checks, demo, learning, overview, proof, settings, stress, uploads, value
-from app.api.screens import add_screens
 from app.core.logging import setup_logging
 from app.core.shutdown import listen_for_stop
 from app.estimates.flows.chronos import chronos
@@ -52,4 +51,8 @@ async def safe_headers(request: Request, call_next):
     return response
 
 
-add_screens(app)
+@app.get("/", include_in_schema=False)
+def backend_only() -> dict:
+    return {"message": "The CLEM backend is running. The screens run separately: "
+                       "in the frontend folder, run npm run dev, then open http://localhost:3000.",
+            "api_list": "/api/docs"}

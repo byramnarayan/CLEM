@@ -1,5 +1,5 @@
 import { type PointerEvent, useState } from "react";
-import type { AccountView } from "@/api/types";
+import type { AccountView } from "@/api/position/types";
 import { money, time } from "@/lib/format";
 import { linear, ticks } from "./scale";
 import "./charts.css";

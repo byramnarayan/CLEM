@@ -2,37 +2,17 @@
 import logging
 import signal
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api import screens
 from app.api.errors import add_error_answers
 from app.core import shutdown
 from app.core.errors import ClemError
+from app.main import backend_only
 
 
 def test_the_backend_says_where_the_screens_are():
-    app = FastAPI()
-    screens.add_screens(app)
-    page = TestClient(app).get("/")
-    assert "npm run dev" in page.json()["message"]
-
-
-def test_docker_can_still_send_the_built_screens(tmp_path):
-    (tmp_path / "assets").mkdir()
-    (tmp_path / "index.html").write_text("the app")
-    app = FastAPI()
-    add_error_answers(app)
-    screens._send_built_screens(app, tmp_path)
-    browser = TestClient(app)
-    assert browser.get("/value").text == "the app"
-    assert browser.get("/api/nothing").status_code == 404
-
-
-def test_missing_built_screens_are_named(tmp_path):
-    with pytest.raises(RuntimeError, match="npm run build"):
-        screens._send_built_screens(FastAPI(), tmp_path)
+    assert "npm run dev" in backend_only()["message"]
 
 
 def test_a_refused_request_is_written_in_the_terminal(caplog):

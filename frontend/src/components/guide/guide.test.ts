@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { StressResult } from "@/api/stress";
-import type { CaseDetail, ValueCase } from "@/api/types";
+import type { CaseDetail } from "@/api/cases/types";
+import type { StressResult } from "@/api/stress/types";
+import type { ValueCase } from "@/api/value/types";
 import { decideWithTwoPeople, moveClockTo, type Tools } from "./actions";
 import { STEPS } from "./steps";
 import { ifMoneyIsLate, moneyIsLate, theResult } from "./story";
@@ -15,8 +16,12 @@ function pretend(start: "none" | "pending" | "approved" = "none", canSwitch = tr
     proposals: status === "none" ? [] : [{ status }], can: { answer: status === "pending" && user === "checker" ? 9 : null },
   });
   const tools: Tools = {
-    get: (async (path: string) => (path === "/cases" ? { cases: [{ id: 1, type: "late_receipt" }] } : detail())) as Tools["get"],
-    post: async (path) => { sent.push(`${user} ${path}`); status = path.endsWith("propose") ? "pending" : "approved"; },
+    api: {
+      cases: async () => ({ cases: [{ id: 1, type: "late_receipt" }] }),
+      case: async () => detail(),
+      propose: async (id: number) => { sent.push(`${user} asks for case ${id}`); status = "pending"; },
+      answerProposal: async (id: number, proposal: number) => { sent.push(`${user} answers ${proposal} of case ${id}`); status = "approved"; },
+    } as unknown as Tools["api"],
     switchTo: canSwitch ? async (name) => { user = name; } : null,
     open: vi.fn(),
   };
@@ -27,12 +32,12 @@ describe("two people decide", () => {
   it("asks as the treasurer and approves as the checker", async () => {
     const { tools, sent } = pretend();
     await decideWithTwoPeople(tools);
-    expect(sent).toEqual(["treasurer /cases/1/propose", "checker /cases/1/proposals/9/answer"]);
+    expect(sent).toEqual(["treasurer asks for case 1", "checker answers 9 of case 1"]);
   });
   it("can be tried again without asking twice", async () => {
     const waiting = pretend("pending");
     await decideWithTwoPeople(waiting.tools);
-    expect(waiting.sent).toEqual(["checker /cases/1/proposals/9/answer"]);
+    expect(waiting.sent).toEqual(["checker answers 9 of case 1"]);
     const finished = pretend("approved");
     await decideWithTwoPeople(finished.tools);
     expect(finished.sent).toEqual([]);
@@ -44,23 +49,23 @@ describe("two people decide", () => {
 
 describe("the clock", () => {
   it("never tries to go back", async () => {
-    const post = vi.fn();
-    const tools = { get: async () => ({ now: "2026-01-05T09:00:00Z" }), post } as unknown as Tools; // 14:30 in India
+    const jump = vi.fn();
+    const tools = { api: { demo: async () => ({ now: "2026-01-05T09:00:00Z" }), jump } } as unknown as Tools; // 14:30 in India
     await moveClockTo(tools, "14:00");
-    expect(post).not.toHaveBeenCalled();
+    expect(jump).not.toHaveBeenCalled();
     await moveClockTo(tools, "14:35");
-    expect(post).toHaveBeenCalledWith("/demo/jump", { to: "14:35" });
+    expect(jump).toHaveBeenCalledWith({ to: "14:35" });
   });
 });
 
 describe("the bad day step", () => {
   it("only runs a test and opens the page with the same problem", async () => {
     const payment = { reference: "CLR-4471", amount: 8e6, due_at: "2026-01-05T09:00:00Z", currency: "USD", answer: "fails", short: 3e6 };
-    const post = vi.fn(async () => ({ result: { payments: [payment] } }));
+    const tryProblems = vi.fn(async () => ({ result: { payments: [payment] } }));
     const open = vi.fn();
     const step = STEPS.find((s) => s.title === "Test a bad day")!;
-    const { sentence } = await step.run({ get: vi.fn() as unknown as Tools["get"], post, switchTo: null, open });
-    expect(post.mock.calls).toEqual([["/stress/try", { late_receipts: ["KST-88210"] }]]);
+    const { sentence } = await step.run({ api: { tryProblems } as unknown as Tools["api"], switchTo: null, open });
+    expect(tryProblems.mock.calls).toEqual([[{ late_receipts: ["KST-88210"], less_cash: "", feeds_down: [] }]]);
     expect(open).toHaveBeenCalledWith("/stress?late=KST-88210");
     expect(sentence).toContain("the $8M payment at 14:30 is $3M short");
   });

@@ -5,7 +5,7 @@
 .top nav { display: flex; gap: 2px; flex-wrap: wrap; }
 .top nav a { color: #d5e1ed; text-decoration: none; padding: 6px 8px; border-radius: 7px; font-weight: 600; font-size: 13.5px; }
 .top nav a:hover { background: var(--navy-soft); }
-.top nav a.active { background: #fff; color: var(--navy); }
+.top nav a[aria-current="page"] { background: #fff; color: var(--navy); }
 .top-side { margin-left: auto; display: flex; gap: 10px; align-items: center; }
 .body { display: grid; grid-template-columns: minmax(0, 1fr); }
 .body-demo { grid-template-columns: minmax(0, 1fr) 320px; }

@@ -1,0 +1,32 @@
+import { get, post } from "@/api/core/client";
+import type { CardCheckAnswer, CaseDetail, CasesView, WhatIfAnswer } from "./types";
+
+interface Proposed { card_version: number; option: string; reason: string }
+interface Mark { critical: boolean; reason_code: string; reason: string }
+interface Opinion { about: "advice" | "explanation"; useful: boolean; reason: string }
+
+export const casesApi = {
+  list: () => get<CasesView>("/cases"),
+  one: (id: number) => get<CaseDetail>(`/cases/${id}`),
+  checkCard: (id: number, version: number) => get<CardCheckAnswer>(`/cases/${id}/cards/${version}/check`),
+  whatIf: (id: number, version: number, numbers: { chance_not_arriving: number; cost_of_failing: number }) =>
+    post<WhatIfAnswer>(`/cases/${id}/what-if?version=${version}`, numbers),
+
+  // The decision: one person proposes, a different person answers.
+  propose: (id: number, proposal: Proposed) => post(`/cases/${id}/propose`, proposal),
+  answerProposal: (id: number, proposal: number, approve: boolean, reason = "") =>
+    post(`/cases/${id}/proposals/${proposal}/answer`, { approve, reason }),
+
+  // The review.
+  mark: (id: number, mark: Mark) => post(`/cases/${id}/mark`, mark),
+  opinion: (id: number, opinion: Opinion) => post(`/cases/${id}/opinion`, opinion),
+  confirm: (id: number) => post(`/cases/${id}/confirm`, { note: "" }),
+  dismiss: (id: number, reason: string, reason_code: string) => post(`/cases/${id}/dismiss`, { reason, reason_code }),
+  answerMatch: (id: number, match: number, approve: boolean) => post(`/cases/${id}/matches/${match}/answer`, { approve }),
+  investigate: (id: number) => post<{ started: boolean }>(`/cases/${id}/investigate`),
+  finish: (id: number, note: string) => post(`/cases/${id}/finish`, { note }),
+  accept: (id: number) => post(`/cases/${id}/accept`),
+
+  /** An address for a download link. */
+  reportUrl: (id: number) => `/api/cases/${id}/report`,
+};

@@ -1,4 +1,4 @@
-import { useDemo } from "@/api/hooks";
+import { useDemo } from "@/api/demo/hooks";
 import { time } from "@/lib/format";
 import "./demo.css";
 

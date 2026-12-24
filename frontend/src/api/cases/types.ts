@@ -1,0 +1,87 @@
+/** Shapes that match backend/app/api/views. */
+import type { Person } from "@/api/auth/types";
+import type { Note } from "@/api/core/types";
+
+export type Advice = "wait" | "act" | "accept_risk" | "hold" | "no_action" | "no_advice";
+
+/** One step of a combined funding plan. The state is there only after somebody proposed it. */
+export interface PlanPart {
+  kind: "borrow" | "own_cash" | "delay"; label: string; amount: number; cost: number;
+  state?: "planned" | "waiting" | "done" | "failed";
+}
+
+export interface CaseRow {
+  id: number; type: string; type_name: string; title: string; step: string; critical: boolean;
+  critical_by: "rule" | "model" | "person"; priority: number; owner: Person; account: string | null;
+  currency: string; clock_ends_at: string | null; clock_label: string | null; escalated: boolean;
+  opened_at: string; closed_at: string | null; advice: Advice | null; headline: string | null;
+  shortfall: number | null;
+}
+
+export interface CasesView { now: string; cases: CaseRow[] }
+
+export interface Option {
+  id: string; label: string; cost_if_needed: number; cost_if_not_needed: number; available: boolean;
+  why_not: string | null; parts?: PlanPart[];
+}
+
+export interface ArrivalFact {
+  flow_id: number; party: string; waited: number; left: number; chance: number; low: number; high: number; cases: number;
+  arrived: number; based_on: string;
+}
+
+export interface Card {
+  version: number; made_at: string; kind: "funding" | "amount"; advice: Advice; headline: string;
+  option: string | null; amount: number; shortfall: number; causes: string[]; options: Option[];
+  break_even: number | null; cost_of_failing: number | null; decide_by: string | null;
+  confidence: "solid" | "close call" | null; chance: number | null; chance_low: number | null;
+  chance_high: number | null; notes: string[]; balance: number | null;
+  payment: { reference: string; party: string; amount: number; due_at: string; hard_deadline: boolean } | null;
+  receipts: { id: number; label: string; amount: number; late: boolean; chance: number }[];
+  arrival_facts: ArrivalFact[]; feed_ok: boolean; many_late: boolean; scheduled?: number | null; actual?: number;
+  missing?: number; explain: Note[];
+}
+
+export interface Proposal {
+  id: number; card_version: number; option: string; label: string; parts: PlanPart[] | null; amount: number;
+  reason: string; status: string;
+  proposed_by: Person; proposed_at: string; decided_by: Person | null; decided_at: string | null;
+  decision_reason: string | null;
+}
+
+export interface Claim { text: string; records: string[]; problem?: string }
+
+export interface Investigation {
+  id: number; made_at: string; mode: "agent" | "template"; model: string | null; cause: string; claims: Claim[];
+  rejected_claims: Claim[]; draft: string; seconds: number; note: string; checks: string[];
+  tool_calls: { tool: string; records: string[]; chosen_by?: "clem" | "model" }[];
+  /** What each record said then. Null for explanations made before CLEM kept this. */
+  records: Record<string, Record<string, unknown>> | null;
+}
+
+export interface CaseDetail extends CaseRow {
+  now: string; card: Card | null;
+  versions: { version: number; made_at: string; headline: string; advice: Advice; chance: number | null; shortfall: number }[];
+  expected: {
+    id: number; reference: string; party: string; clearing_agent: string; amount: number; settled: number;
+    due_at: string; tolerance: number; status: string;
+  } | null;
+  past_delays: number[]; proposals: Proposal[];
+  timeline: { id: number; move: string; by: string; at: string; text: string; evidence: string[] }[];
+  investigation: Investigation | null; investigating: boolean;
+  messages: { id: number; text: string; received_at: string; read_by: string | null; category: string }[];
+  suggested_matches: { id: number; rule: string; amount: number; reference: string }[];
+  outcome: { predicted: number | null; shortfall_happened: boolean | null; actual_cost: number; note: string } | null;
+  similar: { case: string; old: string; new: string; reason: string; by: string; at: string } | null;
+  why_marked: string;
+  can: {
+    propose: boolean; answer: number | null; review: boolean; dismiss: boolean; finish: boolean; accept: boolean;
+    match: boolean;
+  };
+  reasons: { mark: Record<string, string>; dismiss: Record<string, string> };
+}
+
+/** The card, built again from its saved facts. */
+export interface CardCheckAnswer { same: boolean; saved: string; rebuilt: string; facts: object }
+
+export type WhatIfAnswer = Pick<Card, "headline" | "chance" | "break_even" | "cost_of_failing">;

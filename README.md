@@ -39,17 +39,18 @@ You need [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-
 docker compose up --build
 ```
 
-The first build takes a few minutes. Then open <http://localhost:8000>.
+The first build takes a few minutes. It starts two containers: the backend and the frontend. Then open
+<http://localhost:3000>.
 
 - Run in the background: `docker compose up --build -d`
-- See the messages: `docker compose logs -f clem`
+- See the messages: `docker compose logs -f`
 - Stop: `docker compose down`
 
 ### Step 3, way B: run without Docker
 
 The backend and the frontend are separate. Each one runs in its own terminal, and each terminal shows its own messages
 and errors. You need [uv](https://docs.astral.sh/uv/getting-started/installation/) for the backend
-(`winget install --id=astral-sh.uv -e`) and [Node.js](https://nodejs.org) 22.22 or newer for the frontend.
+(`winget install --id=astral-sh.uv -e`) and [Node.js](https://nodejs.org) 20.9 or newer for the frontend.
 
 **Terminal 1, the backend (FastAPI):**
 
@@ -59,7 +60,7 @@ uv sync
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
-**Terminal 2, the frontend (React):**
+**Terminal 2, the frontend (Next.js):**
 
 ```
 cd frontend
@@ -67,16 +68,19 @@ npm install
 npm run dev
 ```
 
-Then open <http://localhost:5173>. Run `uv sync` and `npm install` again only after an update.
+Then open <http://localhost:3000>. Run `uv sync` and `npm install` again only after an update.
 Press Ctrl+C in a terminal to stop that part.
 
 | Terminal | What it shows |
 |---|---|
 | Backend | Every request with its result, the reason when CLEM refuses one, and the full traceback of a bug |
-| Frontend | Every API call with its result, warnings and errors from the browser, and mistakes in the React code |
+| Frontend | Every page and API call with its result and time, the reason when one fails, and warnings and errors from the browser |
 
 - The backend starts again by itself when you change Python code (`--reload`). Leave `--reload` out for a demo.
 - <http://localhost:8000> is only the backend. Its API list is at <http://localhost:8000/api/docs>.
+- To run the frontend as in production: `npm run build`, then `npm start`.
+- If the backend runs somewhere else, set `BACKEND_URL` before you start the frontend. The normal value is
+  `http://127.0.0.1:8000`.
 - For more detail in the backend terminal, set `LOG_LEVEL=DEBUG` in `.env`.
 
 **Add or update a package:** in `backend`, run `uv add <package>`. In `frontend`, run `npm install <package>`.
@@ -159,8 +163,8 @@ More buttons in **Demo controls** (start the day again before each one):
 
 ## 4. How it is built
 
-The backend is one FastAPI program: the API and a small background clock. The frontend is a separate React app that calls
-the API. Only Docker puts both in one container: it builds the screens and sets `SERVE_SCREENS=true`.
+The backend is one FastAPI program: the API and a small background clock. The frontend is a separate Next.js app.
+The browser only talks to Next.js. Next.js passes each call under `/api` to FastAPI, and FastAPI makes every decision.
 
 ```
 backend/app/
@@ -181,9 +185,14 @@ backend/app/
   simulator/   the made-up bank and the demo buttons
   api/         web addresses, checks on input, and what each screen shows
 frontend/src/
-  api/  auth/  lib/  styles/
-  components/  layout, ui, charts, demo, guide, explain
-  pages/       login, exceptions, case, position, stress, value, feeds, checks, learning, proof, settings
+  app/         the addresses. (screens)/ has one folder for each page, api/ is the one door to FastAPI
+  api/         every call to the backend. One folder for each subject:
+               requests.ts (the calls), types.ts (the shapes), hooks.ts (loading data in a screen)
+               core/ sends the request, turns a failure into an error, and refreshes the screens
+  server/      gateway/ runs only on the Next.js server: passes calls to FastAPI, safe headers, time limit, log
+  features/    what each screen shows: login, exceptions, case, position, stress, value, feeds, checks, ...
+  components/  parts that several screens use: layout, ui, charts, demo, guide, explain
+  auth/  lib/  styles/
 ```
 
 The API list is at <http://localhost:8000/api/docs>.
@@ -212,7 +221,10 @@ The API list is at <http://localhost:8000/api/docs>.
 - **Other language model:** change `GROQ_MODEL`. `backend/app/agent/llm/` is the only place that calls it.
 - **New table or column:** change `models/`, then in `backend` run
   `uv run alembic revision --autogenerate -m "what changed"`. CLEM applies it at the next start.
-- **Screens:** change the files in `frontend/src`. The page updates by itself while `npm run dev` is running.
+- **New backend call in the frontend:** add its shape to `types.ts` and one line to `requests.ts` in the right folder of
+  `src/api`. No other file in the frontend knows a backend address.
+- **New screen:** make its folder in `src/features`, a small `page.tsx` in `src/app/(screens)`, and one line in the menu
+  in `src/components/layout/Shell.tsx`.
 
 **Add Chronos.** It needs a few GB more space. In `backend`, run `uv sync --extra chronos`, then
 `uv run --extra chronos uvicorn app.main:app --port 8000`. With Docker, run
@@ -230,7 +242,7 @@ uv run pytest
 
 GitHub runs all tests on every push, without any keys (`.github/workflows/tests.yml`).
 
-For the screens, run `npx vitest run` in `frontend`. To compare the two forecasts, run
+For the screens, run `npm run check` and `npm test` in `frontend`. To compare the two forecasts, run
 `uv run --extra chronos python ../scripts/compare_forecasts.py` in `backend`.
 
 The model owner can run both model tests on the **Proof** screen. Until then, the screen shows the results that came
@@ -254,8 +266,8 @@ If the requests run out, it stops, and you can go on later.
 |---|---|
 | "CLEM cannot reach the database" | Check `DATABASE_URL` in `.env`. Copy it again from the Neon dashboard |
 | "Only one usage of each socket address" or "port 8000 is already in use" | CLEM already runs in another window. Stop that one with Ctrl+C. If you can't find it, run this in PowerShell to see it: `Get-Process -Id (Get-NetTCPConnection -LocalPort 8000 -State Listen).OwningProcess`. If it is an old CLEM, stop it with the same command and `\| Stop-Process` at the end |
-| "Port 5173 is already in use" | The frontend already runs in another window. Stop that one with Ctrl+C |
-| "The backend is not running on port 8000" in the frontend terminal | Start the backend in the other terminal |
+| "Port 3000 is already in use" | The frontend already runs in another window. Stop that one with Ctrl+C |
+| "The backend is not running at http://127.0.0.1:8000" in the frontend terminal | Start the backend in the other terminal |
 | "Fixed template" on every case | Check the Groq keys, or wait: the daily limit may be used up |
 | The first page is slow | Neon sleeps when it is not used. Wait a few seconds and try again |
 | The demo looks wrong | Click **Demo controls**, then **Start the day again** |

@@ -46,8 +46,8 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://clem@localhost:5433/clem_test
 
-  screens:
-    name: Screen tests and build
+  frontend:
+    name: Frontend tests and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -63,5 +63,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - run: npm run check
       - run: npm test
       - run: npm run build

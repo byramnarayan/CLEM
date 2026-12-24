@@ -1,25 +1,36 @@
 /** What the guide does for the person. Each action checks first, so "Try again" is always safe. */
-import type { CaseDetail, CaseRow, DemoView } from "@/api/types";
+import { casesApi } from "@/api/cases/requests";
+import type { CaseDetail } from "@/api/cases/types";
+import { demoApi } from "@/api/demo/requests";
+import { positionApi } from "@/api/position/requests";
+import { stressApi } from "@/api/stress/requests";
+import { valueApi } from "@/api/value/requests";
 import { time } from "@/lib/format";
 import { RECEIPT } from "./story";
 
+/** The only calls that the guide makes. */
+export const guideApi = {
+  demo: demoApi.view, jump: demoApi.jump, reset: demoApi.reset,
+  position: positionApi.view, value: valueApi.view, tryProblems: stressApi.tryProblems,
+  cases: casesApi.list, case: casesApi.one, propose: casesApi.propose, answerProposal: casesApi.answerProposal,
+};
+
 export interface Tools {
-  get: <T>(path: string) => Promise<T>;
-  post: (path: string, body?: unknown) => Promise<unknown>;
+  api: typeof guideApi;
   switchTo: ((username: string) => Promise<void>) | null;
   open: (page: string) => void;
 }
 
 export async function moveClockTo(tools: Tools, clock: string): Promise<void> {
-  const { now } = await tools.get<DemoView>("/demo");
-  if (time(now) < clock) await tools.post("/demo/jump", { to: clock });
+  const { now } = await tools.api.demo();
+  if (time(now) < clock) await tools.api.jump({ to: clock });
 }
 
 /** The case about the late Kestrel money. */
 export async function findCase(tools: Tools): Promise<CaseDetail> {
-  const { cases } = await tools.get<{ cases: CaseRow[] }>("/cases");
+  const { cases } = await tools.api.cases();
   for (const row of cases.filter((c) => c.type === "late_receipt")) {
-    const found = await tools.get<CaseDetail>(`/cases/${row.id}`);
+    const found = await tools.api.case(row.id);
     if (found.expected?.reference === RECEIPT) return found;
   }
   throw new Error("The late payment case is not there. Please start the guide again.");
@@ -38,11 +49,11 @@ export async function decideWithTwoPeople(tools: Tools): Promise<CaseDetail> {
     const option = card?.option ?? card?.options.find((o) => o.available)?.id;
     if (!card || !option) throw new Error("This card has no option to propose. Please start the guide again.");
     await tools.switchTo("treasurer");
-    await tools.post(`/cases/${found.id}/propose`, { card_version: card.version, option, reason: "Guided demo." });
+    await tools.api.propose(found.id, { card_version: card.version, option, reason: "Guided demo." });
   }
   await tools.switchTo("checker");
   found = await findCase(tools);
   if (!found.can.answer) throw new Error("There is no proposal to approve. Please try again.");
-  await tools.post(`/cases/${found.id}/proposals/${found.can.answer}/answer`, { approve: true });
+  await tools.api.answerProposal(found.id, found.can.answer, true);
   return findCase(tools);
 }

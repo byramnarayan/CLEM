@@ -1,4 +1,4 @@
-import type { Note } from "@/api/types";
+import type { Note } from "@/api/core/types";
 import "./explain.css";
 
 /** The rule in words, the numbers used this time, and one thing the figure does not know. */

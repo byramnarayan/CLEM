@@ -1,0 +1,19 @@
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import { Providers } from "./providers";
+import "@/styles/tokens.css";
+import "@/styles/base.css";
+
+export const metadata: Metadata = {
+  title: { default: "CLEM", template: "%s | CLEM" },
+  description: "Cash and liquidity exception management",
+};
+export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body><Providers>{children}</Providers></body>
+    </html>
+  );
+}

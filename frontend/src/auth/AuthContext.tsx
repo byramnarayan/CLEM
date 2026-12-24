@@ -1,7 +1,9 @@
+"use client";
+
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { get, post } from "@/api/client";
-import type { Me } from "@/api/types";
+import { authApi } from "@/api/auth/requests";
+import type { Me } from "@/api/auth/types";
 import { setTimezone } from "@/lib/format";
 
 interface Auth {
@@ -24,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [canSwitch, setCanSwitch] = useState(false);
 
   useEffect(() => {
-    get<Me>("/auth/me").then(accept, () => undefined).finally(() => setChecked(true));
+    authApi.me().then(accept, () => undefined).finally(() => setChecked(true));
   }, []);
 
   function accept(person: Me) {
@@ -34,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const auth = useMemo<Auth>(() => {
     async function signIn(username: string, typed: string) {
-      const person = await post<Me>("/auth/login", { username, password: typed });
+      const person = await authApi.signIn(username, typed);
       password.current = typed;
       setCanSwitch(true);
       accept(person);
@@ -46,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       switchTo: canSwitch ? (username) => signIn(username, password.current ?? "") : null,
       signOut: async () => {
-        await post("/auth/logout");
+        await authApi.signOut();
         password.current = null;
         setCanSwitch(false);
         setMe(null);

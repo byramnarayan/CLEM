@@ -1,6 +1,8 @@
 /** The sentences of the guide. They are built from the case itself, so they are never out of date. */
-import type { StressResult } from "@/api/stress";
-import type { AccountView, CaseDetail, ValueCase } from "@/api/types";
+import type { CaseDetail } from "@/api/cases/types";
+import type { AccountView } from "@/api/position/types";
+import type { StressResult } from "@/api/stress/types";
+import type { ValueCase } from "@/api/value/types";
 import { exactMoney, money, time } from "@/lib/format";
 
 export const RECEIPT = "KST-88210";

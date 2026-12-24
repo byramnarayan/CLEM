@@ -13,3 +13,7 @@ node_modules/
 models-cache/
 # The built screens. Docker builds its own copy.
 frontend/dist/
+
+.next/
+next-env.d.ts
+*.tsbuildinfo

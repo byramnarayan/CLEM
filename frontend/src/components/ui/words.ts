@@ -1,4 +1,4 @@
-import type { Advice } from "@/api/types";
+import type { Advice } from "@/api/cases/types";
 import type { Tone } from "./Badge";
 
 export const ADVICE_TONE: Record<Advice, Tone> = {

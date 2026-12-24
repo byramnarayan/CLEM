@@ -1,4 +1,4 @@
-import { useCase } from "@/api/hooks";
+import { useCase } from "@/api/cases/hooks";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Status";
 import { STEPS } from "./steps";

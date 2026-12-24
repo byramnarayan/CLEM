@@ -1,0 +1,26 @@
+/** Shapes that match backend/app/proof. */
+import type { ModelView } from "@/api/learning/types";
+
+export interface ForecastModel { name: string; score: number; inside_range: number; by_time: { known_until: string; score: number }[] }
+
+export interface AgentCaseResult {
+  key: string; group: string; story: string; right_answer: string; answer: string; used_ai: boolean; model: string | null;
+  right: boolean; model_right: boolean; refused_cause: string | null; broken_rules: string[];
+  claims_shown: number; claims_rejected: number; made_up_numbers: number; reads: number; seconds: number; note: string;
+}
+
+export interface AgentSummary {
+  total: number; tested: number; right: number; model_right: number; causes_refused: number; traps: number; traps_passed: number;
+  claims_shown: number; claims_rejected: number; made_up_numbers: number; template_used: number; average_seconds: number | null;
+}
+
+export interface SavedTest<T> {
+  status: "running" | "finished" | "stopped" | "failed"; at: string; run_by: string; note: string; shipped: boolean; result: T;
+}
+
+export interface ProofView {
+  running: string | null;
+  forecast: SavedTest<{ examples: number; models: ForecastModel[] }> | null;
+  agent: SavedTest<{ cases: AgentCaseResult[]; summary: AgentSummary }> | null;
+  learning: { version: number; status: string; metrics: ModelView["metrics"]; trained_at: string } | null;
+}

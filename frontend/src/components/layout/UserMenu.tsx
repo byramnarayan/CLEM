@@ -1,7 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { get } from "@/api/client";
-import type { Person } from "@/api/types";
+import { usePeople } from "@/api/auth/hooks";
 import { useAuth, useMe } from "@/auth/AuthContext";
 import { Problem } from "@/components/ui/Status";
 
@@ -9,7 +7,7 @@ export function UserMenu() {
   const me = useMe();
   const { switchTo, signOut } = useAuth();
   const [error, setError] = useState<Error | null>(null);
-  const people = useQuery({ queryKey: ["people"], queryFn: () => get<Person[]>("/auth/people"), staleTime: Infinity });
+  const people = usePeople();
   function change(value: string) {
     setError(null);
     const task = value === "out" || !switchTo ? signOut() : switchTo(value);

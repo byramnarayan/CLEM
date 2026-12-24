@@ -1,6 +1,5 @@
 /** The six steps of the guided demo. Add, remove or reorder steps here. */
-import type { Tested } from "@/api/stress";
-import type { AccountView, ValueView } from "@/api/types";
+import { NO_PROBLEMS } from "@/api/stress/requests";
 import { decideWithTwoPeople, findCase, moveClockTo, type Tools } from "./actions";
 import { clemAdvises, dayStarts, ifMoneyIsLate, moneyIsLate, RECEIPT, theResult, twoPeopleDecide } from "./story";
 
@@ -11,8 +10,8 @@ export const STEPS: Step[] = [
   {
     title: "The day starts", button: "Start the guide",
     run: async (tools) => {
-      await tools.post("/demo/reset");
-      const { accounts } = await tools.get<{ accounts: AccountView[] }>("/position");
+      await tools.api.reset();
+      const { accounts } = await tools.api.position();
       tools.open("/position");
       return { sentence: dayStarts(accounts) };
     },
@@ -20,7 +19,7 @@ export const STEPS: Step[] = [
   {
     title: "Test a bad day", button: "Next: what if the money is late?",
     run: async (tools) => {
-      const { result } = await tools.post("/stress/try", { late_receipts: [RECEIPT] }) as Tested;
+      const { result } = await tools.api.tryProblems({ ...NO_PROBLEMS, late_receipts: [RECEIPT] });
       tools.open(`/stress?late=${RECEIPT}`);
       return { sentence: ifMoneyIsLate(result) };
     },
@@ -56,7 +55,7 @@ export const STEPS: Step[] = [
     run: async (tools) => {
       const found = await findCase(tools);
       await moveClockTo(tools, "14:35");
-      const { cases } = await tools.get<ValueView>("/value");
+      const { cases } = await tools.api.value();
       tools.open("/value");
       return { sentence: theResult(cases.find((c) => c.id === found.id)), caseId: found.id };
     },

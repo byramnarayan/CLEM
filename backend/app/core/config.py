@@ -17,7 +17,6 @@ class Settings(BaseSettings):
     display_currency: str = "USD"
     cookie_secure: bool = False
     log_level: str = "INFO"
-    serve_screens: bool = False  # Docker turns this on. Otherwise the screens run with "npm run dev".
 
     # Language model (optional). Any of the three keys may be empty.
     groq_api_key_1: str = ""

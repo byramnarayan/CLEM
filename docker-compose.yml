@@ -1,9 +1,19 @@
 services:
-  clem:
-    build: .
+  backend:
+    build: ./backend
     env_file: .env
-    ports: ["127.0.0.1:8000:8000"]
     restart: unless-stopped
+    ports: ["127.0.0.1:8000:8000"]
+
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports: ["127.0.0.1:3000:3000"]
 
   # Optional: an empty database on your own computer, for the automatic tests.
   # Start it with: docker compose --profile test up -d test-db
