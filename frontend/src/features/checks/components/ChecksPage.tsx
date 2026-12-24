@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/checks/components/ChecksPage.tsx
+ * Feature: checks
+ * Moved:   from src/features/checks/ChecksPage.tsx. Only the imports changed.
+ */
 "use client";
 
 import { useChecks } from "@/api/checks/hooks";
