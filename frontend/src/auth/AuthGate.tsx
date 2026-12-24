@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { LoginPage } from "@/features/login/LoginPage";
+import { LoginPage } from "@/features/auth/components/LoginPage";
 import { useAuth } from "./AuthContext";
 
 /** Shows the page only to a signed-in person. The backend checks every request again. */

@@ -1,3 +1,8 @@
+/*
+ * File:    src/features/auth/components/login.css
+ * Feature: auth
+ * Moved:   from src/features/login/login.css. Only the folder changed.
+ */
 .login { min-height: 100vh; display: grid; place-items: center; background: var(--navy); padding: 20px; }
 .login-box { background: #fff; border-radius: 14px; padding: 26px; width: min(560px, 100%); }
 .login-box h1 { font-size: 30px; color: var(--navy); }

@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/settings/components/ChangeForm.tsx
+ * Feature: settings
+ * Moved:   from src/features/settings/ChangeForm.tsx. Only the imports changed.
+ */
 import { type FormEvent, useState } from "react";
 import { useSend } from "@/api/core/useSend";
 import { settingsApi } from "@/api/settings/requests";

@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/auth/components/LoginPage.tsx
+ * Feature: auth
+ * Moved:   from src/features/login/LoginPage.tsx. Only the imports changed.
+ */
 import { type FormEvent, useState } from "react";
 import { usePeople } from "@/api/auth/hooks";
 import { useAuth } from "@/auth/AuthContext";

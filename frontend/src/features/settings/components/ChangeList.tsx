@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/settings/components/ChangeList.tsx
+ * Feature: settings
+ * Moved:   from src/features/settings/ChangeList.tsx. Only the imports changed.
+ */
 import { useSend } from "@/api/core/useSend";
 import { settingsApi } from "@/api/settings/requests";
 import type { SettingsView } from "@/api/settings/types";

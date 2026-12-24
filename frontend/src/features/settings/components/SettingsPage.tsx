@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/settings/components/SettingsPage.tsx
+ * Feature: settings
+ * Moved:   from src/features/settings/SettingsPage.tsx. Only the imports changed.
+ */
 "use client";
 
 import { useState } from "react";
