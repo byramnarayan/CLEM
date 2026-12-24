@@ -5,6 +5,7 @@ import { Panel } from "@/components/ui/Panel";
 import { Loaded } from "@/components/ui/Status";
 import { minutesBetween, time } from "@/lib/format";
 import { BankFileForm } from "./BankFileForm";
+import { UploadPanel } from "./upload/UploadPanel";
 
 export function FeedsPage() {
   const query = useFeeds();
@@ -33,7 +34,7 @@ export function FeedsPage() {
               </table>
             </div>
           </Panel>
-          {["data_owner", "analyst", "senior"].includes(me.role) && <BankFileForm />}
+          {me.may.includes("load_files") && <><UploadPanel /><BankFileForm /></>}
         </div>
       )}
     </Loaded>

@@ -9,6 +9,7 @@ import "./Shell.css";
 
 const PAGES = [
   ["/", "Exceptions"], ["/position", "Cash position"], ["/value", "Value"], ["/feeds", "Bank feeds"], ["/learning", "Learning"],
+  ["/proof", "Proof"],
   ["/settings", "Settings"],
 ];
 

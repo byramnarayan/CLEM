@@ -101,6 +101,11 @@ The name list at the top right lets you switch between people during a demo.
 
 ## 3. The five-minute demo
 
+**The easy way:** sign in and click **Guided demo** at the top. It has five steps. Each button opens the right page
+and moves the clock, and one plain sentence says what happened. It also works without the AI.
+
+**By hand:**
+
 1. Sign in as **Tara**. Click **Demo controls**, then **Start the day again**.
 2. Jump to **13:30**. $6M from Kestrel Bank is late. The card says **Wait. Decide by 14:00**.
 3. Jump to **14:00**. The card now says **Borrow $3M**. Borrowing costs $442. Missing the payment costs $25,833.
@@ -110,6 +115,15 @@ The name list at the top right lets you switch between people during a demo.
    the bank confirms the money.
 7. Open **Learning** as **Meera**, load the practice reviews, and train. CLEM shows the test result before
    Meera can approve the new version.
+
+**Screens that show the value and the proof:**
+
+| Screen | What it shows |
+|---|---|
+| **Value** | Cash at risk, cost of the fix, cost avoided and time to decide. Click a figure to see its cases |
+| **A case**, "How the AI worked" | Every record the AI read, the proof for each claim, and what CLEM rejected |
+| **Proof** | Chronos against the simple forecast, the AI agent on 20 cases with known answers, and the learning result |
+| **Bank feeds** | Load your own CSV or Excel file |
 
 More buttons in **Demo controls** (start the day again before each one):
 
@@ -129,18 +143,20 @@ CLEM is one FastAPI program. It serves the API, the screens and a small backgrou
 backend/app/
   core/        settings, database, sign-in, errors
   models/      database tables
-  facts/       reads bank messages, finds duplicates, matches cash to the plan, watches feeds
+  facts/       reads bank messages and uploaded files, finds duplicates, matches cash to the plan, watches feeds
   estimates/   chance that late money arrives, balance forecast, unusual cash, learning
   decision/    costs, the advice and the decision card (fixed rules, no AI)
   cases/       owner, clock, steps, approval, reviews, closing
+  value/       what the advice was worth today
+  proof/       tests of the forecast and the AI agent, and their saved results
   agent/       the AI agent: Groq keys, read-only tools, checks on what it says, template
   worker/      runs the steps in order, one change at a time
   simulator/   the made-up bank and the demo buttons
   api/         web addresses, checks on input, and what each screen shows
 frontend/src/
   api/  auth/  lib/  styles/
-  components/  layout, ui, charts, demo
-  pages/       login, exceptions, case, position, feeds, learning, settings
+  components/  layout, ui, charts, demo, guide
+  pages/       login, exceptions, case, position, value, feeds, learning, proof, settings
 ```
 
 The API list is at <http://localhost:8000/api/docs>.
@@ -158,6 +174,10 @@ The API list is at <http://localhost:8000/api/docs>.
 
 - **New bank file format:** write one reader in `facts/adapters/` and add one line to `registry.py`.
   camt.052, camt.053, camt.054, MT940 and MT950 already work. Send files to `POST /api/bank-files`.
+- **Your own data:** on **Bank feeds**, download the sample CSV or Excel file, fill it in, and load it. CLEM lists every
+  mistake with its row and how to fix it. One mistake means that nothing is loaded. The columns are in
+  `facts/upload/columns.py`.
+- **New test case for the AI agent:** add it to `proof/agent/cases.py`.
 - **New demo button:** add one function and one line in `simulator/scenarios.py`.
 - **Costs and limits:** change them on the **Settings** screen. A second person approves.
 - **Other language model:** change `GROQ_MODEL`. `backend/app/agent/llm/` is the only place that calls it.
@@ -179,8 +199,14 @@ cd backend
 uv run pytest
 ```
 
+GitHub runs all tests on every push, without any keys (`.github/workflows/tests.yml`).
+
 For the screens, run `npx vitest run` in `frontend`. To compare the two forecasts, run
 `uv run --extra chronos python ../scripts/compare_forecasts.py` in `backend`.
+
+The model owner can run both model tests on the **Proof** screen. Until then, the screen shows the results that came
+with the code, and says so. The AI agent test uses many of the day's Groq requests, so don't run it just before a demo.
+If the requests run out, it stops, and you can go on later.
 
 ## 7. Limits to know
 

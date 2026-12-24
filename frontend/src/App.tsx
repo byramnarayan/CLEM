@@ -7,6 +7,7 @@ import { FeedsPage } from "./pages/feeds/FeedsPage";
 import { LearningPage } from "./pages/learning/LearningPage";
 import { LoginPage } from "./pages/login/LoginPage";
 import { PositionPage } from "./pages/position/PositionPage";
+import { ProofPage } from "./pages/proof/ProofPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { ValuePage } from "./pages/value/ValuePage";
 
@@ -23,6 +24,7 @@ export function App() {
         <Route path="value" element={<ValuePage />} />
         <Route path="feeds" element={<FeedsPage />} />
         <Route path="learning" element={<LearningPage />} />
+        <Route path="proof" element={<ProofPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

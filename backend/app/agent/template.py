@@ -1,17 +1,10 @@
 """A fixed explanation and message, used when the language model is off, slow or wrong."""
+from app.agent.checks.reason import late_with_same_agent
 from app.agent.tools.catalog import TOOLS
 from app.agent.tools.snapshot import Snapshot, flow_record
 from app.core.clock import show_time
 
 AGENT_IS_SHARED_WHEN = 2
-
-
-def _late_from_same_agent(shot: Snapshot) -> list[dict]:
-    if shot.flow is None or shot.flow.direction != "in":
-        return []
-    agent = shot.day.reference.parties[shot.flow.counterparty_id].clearing_agent
-    return [r for r in TOOLS["get_receipts_today"].run(shot)
-            if r["clearing_agent"] == agent and r["status"] == "open" and r["minutes_past_due"] > 0]
 
 
 def explain(shot: Snapshot) -> tuple[str, list[dict]]:
@@ -21,12 +14,15 @@ def explain(shot: Snapshot) -> tuple[str, list[dict]]:
         claims = [{"text": f"{record['reference']} was due at {record['due']}. {record['still_missing']} is still "
                            "missing.", "records": [record["id"]]}]
         cause = f"The money from {record['bank']} has not arrived, and the reason is not known yet."
+        if flow.settled_amount:
+            cause = (f"Only part of the money from {record['bank']} has arrived. {record['still_missing']} is still "
+                     "missing, and the reason is not known yet.")
         for message in TOOLS["get_bank_messages"].run(shot)[:1]:
             topic = (message["topic"] or "not read yet").replace("_", " ")
             claims.append({"text": f"{message['bank']} sent a message. Topic: {topic}.", "records": [message["id"]]})
             if message["topic"]:
                 cause = f"{record['bank']} answered. The likely reason is: {topic}."
-        shared = _late_from_same_agent(shot)
+        shared = late_with_same_agent(shot)
         if len(shared) >= AGENT_IS_SHARED_WHEN:
             cause = f"{len(shared)} late receipts today use {record['clearing_agent']}. This may be one shared problem."
             claims.append({"text": f"These receipts are late and all use {record['clearing_agent']}.",

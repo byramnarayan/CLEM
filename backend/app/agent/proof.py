@@ -7,6 +7,7 @@ CHECKS = (
     "Every claim names at least one record",
     "The agent really read each of those records",
     "Every number in a claim is in its records",
+    "A reason for late money is shown only when a message, a silent feed or a shared clearing agent supports it",
     "The message to the bank has no other numbers of ours",
 )
 

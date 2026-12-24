@@ -9,9 +9,10 @@ from sqlalchemy import text
 from app.api.deps import CurrentUser
 from app.api.schemas.requests import BankFile
 from app.api.views.position import position_view
+from app.cases.roles import need
 from app.core.config import get_settings
 from app.core.database import read_together
-from app.core.errors import ClemError, NotAllowed
+from app.core.errors import ClemError
 from app.core.live import live
 from app.estimates.flows.chronos import chronos
 from app.facts.adapters.base import BadMessage
@@ -44,8 +45,7 @@ def feeds(user: CurrentUser) -> dict:
 @router.post("/bank-files")
 def bank_file(body: BankFile, user: CurrentUser) -> dict:
     """Read a real bank file: camt.052, camt.053, camt.054, MT940 or MT950. Reading it twice is safe."""
-    if user.role not in ("data_owner", "analyst", "senior"):
-        raise NotAllowed("Only the data owner, an analyst or the senior can load bank files.")
+    need(user, "load_files")
     try:
         events = read_message(body.format, body.text, body.source)
 

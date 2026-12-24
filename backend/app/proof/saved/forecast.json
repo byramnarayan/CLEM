@@ -1,0 +1,48 @@
+{
+ "at": "2026-12-24T11:25:04.993844+00:00",
+ "run_by": "the CLEM team, before release",
+ "note": "",
+ "result": {
+  "examples": 108,
+  "models": [
+   {
+    "name": "time-of-day average",
+    "score": 6282,
+    "by_time": [
+     {
+      "known_until": "Start of the day",
+      "score": 5639
+     },
+     {
+      "known_until": "11:00",
+      "score": 6810
+     },
+     {
+      "known_until": "14:00",
+      "score": 6396
+     }
+    ],
+    "inside_range": 0.685
+   },
+   {
+    "name": "chronos-3-small",
+    "score": 5372,
+    "by_time": [
+     {
+      "known_until": "Start of the day",
+      "score": 5387
+     },
+     {
+      "known_until": "11:00",
+      "score": 5490
+     },
+     {
+      "known_until": "14:00",
+      "score": 5239
+     }
+    ],
+    "inside_range": 0.835
+   }
+  ]
+ }
+}

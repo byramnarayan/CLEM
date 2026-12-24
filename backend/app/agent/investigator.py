@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 from app.agent import template
 from app.agent.checks.claims import check_claims, unknown_numbers
+from app.agent.checks.reason import GUESSED, is_a_guess
 from app.agent.llm.groq import GroqClient, ModelUnavailable, get_client
 from app.agent.llm.masking import NameMask
 from app.agent.proof import proof_records
@@ -194,8 +195,10 @@ def _checked(answer: dict, shot: Snapshot, mask: NameMask, seen: dict[str, dict]
         fallback.rejected = bad
         fallback.note = "None of the model's claims could be proved, so this is the fixed template."
         return fallback
-    if unknown_numbers(cause, list(seen.values())):
-        bad.append({"text": cause, "records": [], "problem": "It has a number that is not in any record."})
+    problem = GUESSED if is_a_guess(cause, shot) else (
+        "It has a number that is not in any record." if unknown_numbers(cause, list(seen.values())) else None)
+    if problem:
+        bad.append({"text": cause, "records": [], "problem": problem})
         cause = fallback.cause
         note.append("The cause came from the fixed template.")
     draft = mask.show(str(answer["message"]).strip())[:2000]

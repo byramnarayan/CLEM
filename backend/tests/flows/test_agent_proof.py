@@ -49,3 +49,21 @@ def test_the_template_also_has_proof_and_it_does_not_change_later(demo):
     before = saved.records
     demo.go("14:00")
     assert demo.rows(Investigation, Investigation.case_id == case.id)[0].records == before
+
+
+def test_a_guessed_reason_is_never_shown(demo):
+    demo.go("13:30")
+    name, data = _report()
+    data["cause"] = "The clearing agent is probably slow today."
+    shot = take_snapshot(demo.case().id)
+    report = investigate(shot, PretendModel(*READS, (name, data)))
+    assert report.mode == "agent" and "not known yet" in report.cause
+    assert report.rejected[-1]["text"] == data["cause"] and "guesses" in report.rejected[-1]["problem"]
+
+
+def test_a_reason_with_support_is_kept(demo):
+    demo.go("13:30").play("bank_reply")
+    name, data = _report()
+    data["cause"] = "Their compliance team is checking the payment."
+    report = investigate(take_snapshot(demo.case().id), PretendModel(*READS, (name, data)))
+    assert report.cause == data["cause"] and report.rejected == []
