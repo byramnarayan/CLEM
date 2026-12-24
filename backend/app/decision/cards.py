@@ -17,9 +17,17 @@ def plan_parts(result: dict) -> list[dict] | None:
     return next((o["parts"] for o in result["options"] if o["id"] == "plan"), None)
 
 
+def _same(field: str, first: dict, second: dict) -> bool:
+    """The deadline is saved as text. The same moment can be written with two offsets, so compare moments."""
+    a, b = first[field], second[field]
+    if field == "decide_by" and a and b:
+        return datetime.fromisoformat(a) == datetime.fromisoformat(b)
+    return a == b
+
+
 def same_advice(first: dict, second: dict) -> bool:
     """A plan can keep its total while its parts change. The checker must then see the new plan."""
-    return all(first[field] == second[field] for field in KEY_FIELDS) and plan_parts(first) == plan_parts(second)
+    return all(_same(field, first, second) for field in KEY_FIELDS) and plan_parts(first) == plan_parts(second)
 
 
 def _stop_old_decisions(day: Day, case: Case, card: DecisionCard, now: datetime) -> None:
@@ -45,7 +53,7 @@ def update_card(day: Day, case: Case, inputs: dict, now: datetime) -> dict:
     payment = inputs.get("payment")
     if payment and result["shortfall"] > 0:
         case.payment_id = payment["id"]
-    if last and all(last.result[field] == result[field] for field in SHOWN_FIELDS):
+    if last and all(_same(field, last.result, result) for field in SHOWN_FIELDS):
         return result
     card = DecisionCard(
         case_id=case.id, version=last.version + 1 if last else 1, made_at=now,

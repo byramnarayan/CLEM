@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.cases.actions.common import find_case
 from app.core.clock import show_time
-from app.core.database import read_only_scope
+from app.core.database import read_only_scope, read_together
 from app.core.money import show_money
 from app.models import BankMessage, Case, DecisionCard, ExpectedFlow, Feedback
 from app.worker.day import Day
@@ -45,9 +45,11 @@ class Snapshot:
 
 
 def take_snapshot(case_id: int) -> Snapshot:
+    # The day is read before the transaction below opens. If the clock row were still locked by that
+    # transaction, a reset waiting to truncate the tables would block the day's own reads, and nothing could end.
+    day = Day(None, read_together(read_clock)[0]["now"])
+    case = find_case(day, case_id)
     with read_only_scope() as session:
-        day = Day(None, read_clock(session)["now"])
-        case = find_case(day, case_id)
         messages = list(session.scalars(select(BankMessage).order_by(BankMessage.id.desc()).limit(20)))
         liked = session.scalars(select(Feedback).where(
             Feedback.kind == "explanation", Feedback.new_value == "useful").order_by(Feedback.id.desc()).limit(10))
