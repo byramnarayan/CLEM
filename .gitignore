@@ -11,4 +11,5 @@ node_modules/
 *.log
 .vite/
 models-cache/
-# frontend/dist is kept on purpose, so CLEM runs without Node.
+# The built screens. Docker builds its own copy.
+frontend/dist/

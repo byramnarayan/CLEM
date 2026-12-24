@@ -11,11 +11,11 @@ All names, balances and history in this project are made up.
 ### Step 1: get the code
 
 ```
-git clone -b clem-app https://github.com/byramnarayan/CLEM.git
+git clone -b spec-1-value-and-proof https://github.com/byramnarayan/CLEM.git
 cd CLEM
 ```
 
-Or open the `clem-app` branch on GitHub, click **Code**, then **Download ZIP**, and unzip it.
+Or open the `spec-1-value-and-proof` branch on GitHub, click **Code**, then **Download ZIP**, and unzip it.
 
 ### Step 2: make your private settings file (needed for both ways)
 
@@ -47,29 +47,19 @@ The first build takes a few minutes. Then open <http://localhost:8000>.
 
 ### Step 3, way B: run without Docker
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/), the Python package manager. It also gets
-the right Python version by itself. You do not need Node.js, because the built screens are included.
+The backend and the frontend are separate. Each one runs in its own terminal, and each terminal shows its own messages
+and errors. You need [uv](https://docs.astral.sh/uv/getting-started/installation/) for the backend
+(`winget install --id=astral-sh.uv -e`) and [Node.js](https://nodejs.org) 22.22 or newer for the frontend.
 
-1. Install uv. On Windows, in PowerShell: `winget install --id=astral-sh.uv -e`. Then open a new PowerShell window.
-2. In the CLEM folder, run:
+**Terminal 1, the backend (FastAPI):**
 
 ```
 cd backend
 uv sync
-uv run uvicorn app.main:app --port 8000
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
-Then open <http://localhost:8000>. Press Ctrl+C to stop.
-
-**Shortcut:** on Windows, double-click `scripts\start-windows.bat`. On Mac or Linux, run `bash scripts/start.sh`.
-
-**Add or update a package:** in `backend`, run `uv add <package>`. This changes `pyproject.toml` and `uv.lock`.
-
-### Only if you want to change the screens (React)
-
-You can skip this to run CLEM. The built screens are already in `frontend/dist`, and FastAPI sends them to your browser.
-To edit the React code in `frontend/src`, install [Node.js](https://nodejs.org) 22.22 or newer. Keep CLEM running, then in a
-new window run:
+**Terminal 2, the frontend (React):**
 
 ```
 cd frontend
@@ -77,8 +67,19 @@ npm install
 npm run dev
 ```
 
-Open the address it prints, usually <http://localhost:5173>. When you finish, run `npm run build` to update
-<http://localhost:8000>.
+Then open <http://localhost:5173>. Run `uv sync` and `npm install` again only after an update.
+Press Ctrl+C in a terminal to stop that part.
+
+| Terminal | What it shows |
+|---|---|
+| Backend | Every request with its result, the reason when CLEM refuses one, and the full traceback of a bug |
+| Frontend | Every API call with its result, warnings and errors from the browser, and mistakes in the React code |
+
+- The backend starts again by itself when you change Python code (`--reload`). Leave `--reload` out for a demo.
+- <http://localhost:8000> is only the backend. Its API list is at <http://localhost:8000/api/docs>.
+- For more detail in the backend terminal, set `LOG_LEVEL=DEBUG` in `.env`.
+
+**Add or update a package:** in `backend`, run `uv add <package>`. In `frontend`, run `npm install <package>`.
 
 ### What happens on the first start
 
@@ -158,7 +159,8 @@ More buttons in **Demo controls** (start the day again before each one):
 
 ## 4. How it is built
 
-CLEM is one FastAPI program. It serves the API, the screens and a small background clock.
+The backend is one FastAPI program: the API and a small background clock. The frontend is a separate React app that calls
+the API. Only Docker puts both in one container: it builds the screens and sets `SERVE_SCREENS=true`.
 
 ```
 backend/app/
@@ -210,7 +212,7 @@ The API list is at <http://localhost:8000/api/docs>.
 - **Other language model:** change `GROQ_MODEL`. `backend/app/agent/llm/` is the only place that calls it.
 - **New table or column:** change `models/`, then in `backend` run
   `uv run alembic revision --autogenerate -m "what changed"`. CLEM applies it at the next start.
-- **Screens:** in `frontend` run `npm install`, then `npm run dev`. Run `npm run build` when finished.
+- **Screens:** change the files in `frontend/src`. The page updates by itself while `npm run dev` is running.
 
 **Add Chronos.** It needs a few GB more space. In `backend`, run `uv sync --extra chronos`, then
 `uv run --extra chronos uvicorn app.main:app --port 8000`. With Docker, run
@@ -251,7 +253,9 @@ If the requests run out, it stops, and you can go on later.
 | You see | Do this |
 |---|---|
 | "CLEM cannot reach the database" | Check `DATABASE_URL` in `.env`. Copy it again from the Neon dashboard |
-| "Port 8000 is already in use" | Stop the other copy of CLEM. Run only one way at a time |
+| "Only one usage of each socket address" or "port 8000 is already in use" | CLEM already runs in another window. Stop that one with Ctrl+C. If you can't find it, run this in PowerShell to see it: `Get-Process -Id (Get-NetTCPConnection -LocalPort 8000 -State Listen).OwningProcess`. If it is an old CLEM, stop it with the same command and `\| Stop-Process` at the end |
+| "Port 5173 is already in use" | The frontend already runs in another window. Stop that one with Ctrl+C |
+| "The backend is not running on port 8000" in the frontend terminal | Start the backend in the other terminal |
 | "Fixed template" on every case | Check the Groq keys, or wait: the daily limit may be used up |
 | The first page is slow | Neon sleeps when it is not used. Wait a few seconds and try again |
 | The demo looks wrong | Click **Demo controls**, then **Start the day again** |

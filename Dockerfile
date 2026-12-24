@@ -9,7 +9,7 @@ RUN npm run build
 # 2. The app: one container for the API, the screens and the background worker
 FROM python:3.13-slim
 WORKDIR /clem/backend
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 SERVE_SCREENS=true
 ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy PATH=/clem/backend/.venv/bin:$PATH
 RUN pip install --no-cache-dir uv==0.11.32
 COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./

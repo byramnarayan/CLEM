@@ -14,6 +14,7 @@ from app.core.config import get_settings
 from app.core.database import read_together
 from app.core.errors import ClemError
 from app.core.live import live
+from app.core.shutdown import stopping
 from app.estimates.flows.chronos import chronos
 from app.facts.adapters.base import BadMessage
 from app.facts.adapters.registry import read_message
@@ -61,7 +62,7 @@ async def live_updates(request: Request, user: CurrentUser) -> StreamingResponse
 
     async def lines():
         last, quiet = -1, 0.0
-        while not await request.is_disconnected():
+        while not stopping.is_set() and not await request.is_disconnected():
             if live.value != last:
                 last, quiet = live.value, 0.0
                 yield f"data: {json.dumps({'version': last})}\n\n"
