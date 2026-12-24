@@ -1,0 +1,13 @@
+/*
+ * File:    src/features/cases/components/evidence/evidence.css
+ * Feature: cases
+ * Moved:   from src/features/case/evidence/evidence.css. Only the folder changed.
+ */
+.facts-list { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; margin: 0 0 12px; }
+.facts-list dt { color: var(--ink-soft); }
+.facts-list dd { margin: 0; font-weight: 600; }
+.evidence-head { margin: 4px 0 8px; }
+.match { margin-top: 8px; }
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; max-height: 480px; overflow-y: auto; }
+.timeline li { display: grid; grid-template-columns: 46px 1fr; gap: 8px; font-size: 14px; }
+.timeline-time { font-weight: 700; font-variant-numeric: tabular-nums; }

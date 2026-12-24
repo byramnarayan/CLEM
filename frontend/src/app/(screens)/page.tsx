@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ExceptionsPage } from "@/features/exceptions/ExceptionsPage";
+import { ExceptionsPage } from "@/features/cases/components/ExceptionsPage";
 
 export const metadata: Metadata = { title: "Exceptions" };
 

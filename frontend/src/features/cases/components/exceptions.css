@@ -1,0 +1,10 @@
+/*
+ * File:    src/features/cases/components/exceptions.css
+ * Feature: cases
+ * Moved:   from src/features/exceptions/exceptions.css. Only the folder changed.
+ */
+.cases { min-width: 760px; }
+.case-link { font-weight: 700; text-decoration: none; font-size: 15.5px; }
+.case-link:hover { text-decoration: underline; }
+.case-critical td:first-child { box-shadow: inset 4px 0 0 var(--red); padding-left: 14px; }
+.soon { color: var(--red); font-weight: 600; }

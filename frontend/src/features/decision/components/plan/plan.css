@@ -1,0 +1,6 @@
+/*
+ * File:    src/features/decision/components/plan/plan.css
+ * Feature: decision
+ * Moved:   from src/features/case/plan/plan.css. Only the folder changed.
+ */
+.plan-parts { margin: 5px 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
