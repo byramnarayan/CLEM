@@ -8,6 +8,7 @@ import { LearningPage } from "./pages/learning/LearningPage";
 import { LoginPage } from "./pages/login/LoginPage";
 import { PositionPage } from "./pages/position/PositionPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
+import { ValuePage } from "./pages/value/ValuePage";
 
 export function App() {
   const { me, checked } = useAuth();
@@ -19,6 +20,7 @@ export function App() {
         <Route index element={<ExceptionsPage />} />
         <Route path="cases/:id" element={<CasePage />} />
         <Route path="position" element={<PositionPage />} />
+        <Route path="value" element={<ValuePage />} />
         <Route path="feeds" element={<FeedsPage />} />
         <Route path="learning" element={<LearningPage />} />
         <Route path="settings" element={<SettingsPage />} />

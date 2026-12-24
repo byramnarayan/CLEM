@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { money, smallPercent, time, timeLeft } from "./format";
+import { exactMoney, money, smallPercent, time, timeLeft } from "./format";
 
 describe("format", () => {
   it("shows money the way the desk says it", () => {
@@ -18,5 +18,12 @@ describe("format", () => {
     expect(timeLeft("2026-12-23T08:00:00Z", "2026-12-23T08:30:00Z")).toBe("in 30 min");
     expect(timeLeft("2026-12-23T08:31:00Z", "2026-12-23T08:30:00Z")).toBe("1 min ago");
     expect(timeLeft("2026-12-23T08:00:00Z", "2026-12-23T09:30:00Z")).toBe("in 1 h 30 min");
+  });
+});
+
+describe("exactMoney", () => {
+  it("keeps the cents, so a sum can be checked by hand", () => {
+    expect(exactMoney(25833.33 - 441.67)).toBe("$25,391.66");
+    expect(exactMoney(3000000)).toBe("$3,000,000");
   });
 });

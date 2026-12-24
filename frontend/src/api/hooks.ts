@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { get, post } from "./client";
-import type { AccountView, CaseDetail, CaseRow, DemoView, FeedView, LearningView, SettingsView } from "./types";
+import type { AccountView, CaseDetail, CaseRow, DemoView, FeedView, LearningView, SettingsView, ValueView } from "./types";
 
 export const useCases = () =>
   useQuery({ queryKey: ["cases"], queryFn: () => get<{ now: string; cases: CaseRow[] }>("/cases") });
@@ -11,6 +11,7 @@ export const usePosition = () =>
   useQuery({ queryKey: ["position"], queryFn: () => get<{ now: string; accounts: AccountView[] }>("/position") });
 export const useFeeds = () =>
   useQuery({ queryKey: ["feeds"], queryFn: () => get<{ now: string; feeds: FeedView[] }>("/feeds") });
+export const useValue = () => useQuery({ queryKey: ["value"], queryFn: () => get<ValueView>("/value") });
 export const useLearning = () =>
   useQuery({ queryKey: ["learning"], queryFn: () => get<LearningView>("/learning") });
 export const useSettings = () =>

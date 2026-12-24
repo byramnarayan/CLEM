@@ -28,6 +28,13 @@ export function money(value: number, currency = "USD"): string {
   return `${value < 0 && text !== "0" ? "-" : ""}${symbol}${text}`;
 }
 
+/** exactMoney(25391.66) is "$25,391.66". Use it where people may check the sum by hand. */
+export function exactMoney(value: number, currency = "USD"): string {
+  const digits = Number.isInteger(value) ? 0 : 2;
+  const text = Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${value < 0 ? "-" : ""}${SYMBOLS[currency] ?? `${currency} `}${text}`;
+}
+
 export function percent(share: number, digits = 0): string {
   return `${(share * 100).toFixed(digits)}%`;
 }
@@ -47,7 +54,7 @@ export function timeLeft(now: string, end: string): string {
   return left === 0 ? "now" : `in ${span(left)}`;
 }
 
-function span(minutes: number): string {
+export function span(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;
   const rest = minutes % 60;
   return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ""}`;

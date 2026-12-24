@@ -7,7 +7,7 @@ import { UserMenu } from "./UserMenu";
 import "./Shell.css";
 
 const PAGES = [
-  ["/", "Exceptions"], ["/position", "Cash position"], ["/feeds", "Bank feeds"], ["/learning", "Learning"],
+  ["/", "Exceptions"], ["/position", "Cash position"], ["/value", "Value"], ["/feeds", "Bank feeds"], ["/learning", "Learning"],
   ["/settings", "Settings"],
 ];
 
