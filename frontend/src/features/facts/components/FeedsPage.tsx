@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/facts/components/FeedsPage.tsx
+ * Feature: facts
+ * Moved:   from src/features/feeds/FeedsPage.tsx. Only the imports changed.
+ */
 "use client";
 
 import { useFeeds } from "@/api/feeds/hooks";

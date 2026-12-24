@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/facts/components/BankFileForm.tsx
+ * Feature: facts
+ * Moved:   from src/features/feeds/BankFileForm.tsx. Only the imports changed.
+ */
 import { type FormEvent, useState } from "react";
 import { useSend } from "@/api/core/useSend";
 import { feedsApi } from "@/api/feeds/requests";

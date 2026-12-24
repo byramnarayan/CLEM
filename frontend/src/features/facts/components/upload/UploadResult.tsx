@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/facts/components/upload/UploadResult.tsx
+ * Feature: facts
+ * Moved:   from src/features/feeds/upload/UploadResult.tsx. Only the imports changed.
+ */
 import type { UploadAnswer } from "@/api/feeds/types";
 import { Notice } from "@/components/ui/Status";
 

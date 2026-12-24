@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/facts/components/upload/UploadPanel.tsx
+ * Feature: facts
+ * Moved:   from src/features/feeds/upload/UploadPanel.tsx. Only the imports changed.
+ */
 import { useState } from "react";
 import { useSend } from "@/api/core/useSend";
 import { feedsApi } from "@/api/feeds/requests";
