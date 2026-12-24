@@ -1,4 +1,9 @@
-"""The sums behind the business value screen. No database here, so every rule is easy to test."""
+"""
+File:    app/api/v1/value/services/savings_calculator.py
+Feature: Value (8)
+Purpose: The sums behind the business value screen. No database here, so every rule is easy to test.
+Moved:   from app/value/calculate.py. Only the imports changed.
+"""
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime

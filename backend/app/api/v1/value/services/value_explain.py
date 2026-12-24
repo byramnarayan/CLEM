@@ -1,4 +1,9 @@
-"""The "How is this calculated?" notes for the figures on the value page."""
+"""
+File:    app/api/v1/value/services/value_explain.py
+Feature: Value (8)
+Purpose: The "How is this calculated?" notes for the figures on the value page.
+Moved:   from app/value/explain.py. Only the imports changed.
+"""
 from app.core.explain import note
 from app.core.money import exact_money, show_money
 from app.core.settings_store import CATALOGUE

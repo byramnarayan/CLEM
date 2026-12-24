@@ -1,11 +1,11 @@
 """The combined plan on the demo day: propose once, approve once, and follow every part."""
 import pytest
 
+from app.api.v1.value.services.value_report import value_today
 from app.core.errors import ClemError, Conflict, NotAllowed
 from app.decision.engine import decide
 from app.models import CaseEvent, DecisionCard, ExpectedFlow, Proposal, SimEvent
 from app.simulator.scenarios import _add_cash
-from app.value.service import value_today
 from app.worker.engine import change_bank_plan, change_now, changing
 
 

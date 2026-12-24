@@ -3,7 +3,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from app.value.calculate import CaseFacts, one_for_each_payment, totals, value_case
+from app.api.v1.value.services.savings_calculator import CaseFacts, one_for_each_payment, totals, value_case
 
 NINE = datetime(2026, 1, 5, 9)
 HERO = CaseFacts(case_id=1, title="Late", currency="USD", payment_id=7, is_open=False, shortfall=Decimal(3_000_000),

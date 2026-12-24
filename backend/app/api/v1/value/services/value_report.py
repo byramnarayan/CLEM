@@ -1,16 +1,21 @@
-"""Collects today's cases, decisions and results for the business value screen."""
+"""
+File:    app/api/v1/value/services/value_report.py
+Feature: Value (8)
+Purpose: Collects today's cases, decisions and results for the business value screen.
+Moved:   from app/value/service.py. Only the imports changed.
+"""
 from collections import defaultdict
 from decimal import Decimal
 
 from sqlalchemy import select
 
+from app.api.v1.value.services.savings_calculator import CaseFacts, one_for_each_payment, totals
+from app.api.v1.value.services.value_explain import value_explained
 from app.cases.outcomes import finished_cost
 from app.core.database import read_together
 from app.core.money import money
 from app.decision.costs import FUNDING
 from app.models import Case, DecisionCard, Outcome
-from app.value.calculate import CaseFacts, one_for_each_payment, totals
-from app.value.explain import value_explained
 from app.worker.day import Day
 from app.worker.engine import read_clock
 

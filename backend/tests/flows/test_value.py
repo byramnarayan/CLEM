@@ -1,7 +1,7 @@
 """Spec 1.2: the business value screen follows the real story of the day."""
 import pytest
 
-from app.value.service import value_today
+from app.api.v1.value.services.value_report import value_today
 
 
 def _figures() -> dict:
