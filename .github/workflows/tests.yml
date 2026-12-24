@@ -1,0 +1,67 @@
+# Runs every test on each push and pull request. It uses no secret keys and never calls the AI service.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests and code style
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      database:  # a temporary database, thrown away after the tests
+        image: postgres:16
+        env:
+          POSTGRES_USER: clem
+          POSTGRES_DB: clem_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clem -d clem_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen
+      - name: Code style
+        run: uv run ruff check .
+      - name: Tests
+        run: uv run pytest -q
+        env:
+          TEST_DATABASE_URL: postgresql://clem@localhost:5433/clem_test
+
+  screens:
+    name: Screen tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
