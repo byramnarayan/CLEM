@@ -1,10 +1,15 @@
+/**
+ * File:    src/features/stress/components/scenarios/SaveForm.tsx
+ * Feature: stress
+ * Moved:   from src/features/stress/scenarios/SaveForm.tsx. Only the imports changed.
+ */
 import { type FormEvent, useState } from "react";
 import { useSend } from "@/api/core/useSend";
 import { stressApi } from "@/api/stress/requests";
 import type { Problems, Scenario, StressView } from "@/api/stress/types";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Status";
-import { problemWords } from "../words";
+import { problemWords } from "../../services/words";
 
 interface Props { problems: Problems; changing: Scenario | null; view: StressView; onSaved: () => void }
 

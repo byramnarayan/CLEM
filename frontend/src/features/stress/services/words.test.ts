@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/stress/services/words.test.ts
+ * Feature: stress
+ * Moved:   from src/features/stress/words.test.ts. Only the imports changed.
+ */
 import { describe, expect, it } from "vitest";
 import type { SmallestProblem } from "@/api/stress/types";
 import { breaks, clear, hasProblem, pairWords, problemWords } from "./words";

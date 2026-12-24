@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/stress/components/scenarios/SavedResult.tsx
+ * Feature: stress
+ * Moved:   from src/features/stress/scenarios/SavedResult.tsx. Only the imports changed.
+ */
 import { useSavedRun } from "@/api/stress/hooks";
 import { Loaded, Notice } from "@/components/ui/Status";
 import { dateTime } from "@/lib/format";

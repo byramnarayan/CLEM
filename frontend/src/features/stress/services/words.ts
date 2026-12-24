@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/stress/services/words.ts
+ * Feature: stress
+ * Moved:   from src/features/stress/words.ts. Only the imports changed.
+ */
 /** Turns stress test answers into sentences. */
 import type { Problems, ReceiptName, SmallestProblem, StressAnswer, StressView } from "@/api/stress/types";
 import type { Tone } from "@/components/ui/Badge";

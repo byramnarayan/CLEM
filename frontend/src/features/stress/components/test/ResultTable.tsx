@@ -1,9 +1,14 @@
+/**
+ * File:    src/features/stress/components/test/ResultTable.tsx
+ * Feature: stress
+ * Moved:   from src/features/stress/test/ResultTable.tsx. Only the imports changed.
+ */
 import type { StressResult } from "@/api/stress/types";
 import { Badge } from "@/components/ui/Badge";
 import { Panel } from "@/components/ui/Panel";
 import { Notice } from "@/components/ui/Status";
 import { time } from "@/lib/format";
-import { ANSWERS, clear } from "../words";
+import { ANSWERS, clear } from "../../services/words";
 
 /** Every payment that is left today, in time order. */
 export function ResultTable({ result, tested, now }: { result: StressResult; tested: boolean; now: string }) {

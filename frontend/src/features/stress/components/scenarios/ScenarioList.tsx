@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/stress/components/scenarios/ScenarioList.tsx
+ * Feature: stress
+ * Moved:   from src/features/stress/scenarios/ScenarioList.tsx. Only the imports changed.
+ */
 import { useState } from "react";
 import { useSend } from "@/api/core/useSend";
 import { stressApi } from "@/api/stress/requests";
@@ -8,7 +13,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Panel } from "@/components/ui/Panel";
 import { Empty, Problem } from "@/components/ui/Status";
 import { date, dateTime } from "@/lib/format";
-import { problemWords } from "../words";
+import { problemWords } from "../../services/words";
 import { SavedResult } from "./SavedResult";
 
 interface Props {

@@ -1,7 +1,12 @@
+/**
+ * File:    src/features/stress/components/smallest/SmallestList.tsx
+ * Feature: stress
+ * Moved:   from src/features/stress/smallest/SmallestList.tsx. Only the imports changed.
+ */
 import type { SmallestProblem } from "@/api/stress/types";
 import { Badge } from "@/components/ui/Badge";
 import { Panel } from "@/components/ui/Panel";
-import { breaks, pairWords } from "../words";
+import { breaks, pairWords } from "../../services/words";
 
 /** Works backwards: how little must go wrong before a payment fails? The tightest payment comes first. */
 export function SmallestList({ rows, share }: { rows: SmallestProblem[]; share: number }) {

@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/stress/components/test/ProblemPicker.tsx
+ * Feature: stress
+ * Moved:   from src/features/stress/test/ProblemPicker.tsx. Only the imports changed.
+ */
 import { type FormEvent, useState } from "react";
 import type { Problems, Scenario, StressView } from "@/api/stress/types";
 import { Button } from "@/components/ui/Button";
@@ -6,7 +11,7 @@ import { Panel } from "@/components/ui/Panel";
 import { Problem } from "@/components/ui/Status";
 import { time } from "@/lib/format";
 import { SaveForm } from "../scenarios/SaveForm";
-import { clear, hasProblem } from "../words";
+import { clear, hasProblem } from "../../services/words";
 
 interface Props {
   view: StressView; problems: Problems; busy: boolean; error: Error | null; changing: Scenario | null;

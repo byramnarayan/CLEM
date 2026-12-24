@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/stress/components/StressPage.tsx
+ * Feature: stress
+ * Moved:   from src/features/stress/StressPage.tsx. Only the imports changed.
+ */
 "use client";
 
 import { useEffect, useState } from "react";

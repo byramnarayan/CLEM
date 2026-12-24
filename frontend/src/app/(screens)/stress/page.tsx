@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { StressPage } from "@/features/stress/StressPage";
+import { StressPage } from "@/features/stress/components/StressPage";
 
 export const metadata: Metadata = { title: "Stress the day" };
 
