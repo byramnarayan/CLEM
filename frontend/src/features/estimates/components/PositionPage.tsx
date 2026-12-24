@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/estimates/components/PositionPage.tsx
+ * Feature: estimates
+ * Moved:   from src/features/position/PositionPage.tsx. Only the imports changed.
+ */
 "use client";
 
 import { usePosition } from "@/api/position/hooks";

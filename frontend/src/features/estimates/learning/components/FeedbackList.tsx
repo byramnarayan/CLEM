@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/estimates/learning/components/FeedbackList.tsx
+ * Feature: estimates
+ * Moved:   from src/features/learning/FeedbackList.tsx. Only the imports changed.
+ */
 import type { LearningView } from "@/api/learning/types";
 import { Panel } from "@/components/ui/Panel";
 import { Empty } from "@/components/ui/Status";

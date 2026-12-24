@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/estimates/learning/components/LearningPage.tsx
+ * Feature: estimates
+ * Moved:   from src/features/learning/LearningPage.tsx. Only the imports changed.
+ */
 "use client";
 
 import { useLearning } from "@/api/learning/hooks";

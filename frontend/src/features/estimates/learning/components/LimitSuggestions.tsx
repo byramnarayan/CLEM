@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/estimates/learning/components/LimitSuggestions.tsx
+ * Feature: estimates
+ * Moved:   from src/features/learning/LimitSuggestions.tsx. Only the imports changed.
+ */
 import { useSend } from "@/api/core/useSend";
 import { learningApi } from "@/api/learning/requests";
 import type { LearningView } from "@/api/learning/types";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LearningPage } from "@/features/learning/LearningPage";
+import { LearningPage } from "@/features/estimates/learning/components/LearningPage";
 
 export const metadata: Metadata = { title: "Learning" };
 

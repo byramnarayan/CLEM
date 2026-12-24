@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/estimates/learning/components/ModelPanel.tsx
+ * Feature: estimates
+ * Moved:   from src/features/learning/ModelPanel.tsx. Only the imports changed.
+ */
 import { useSend } from "@/api/core/useSend";
 import { learningApi } from "@/api/learning/requests";
 import type { LearningView, ModelView } from "@/api/learning/types";
