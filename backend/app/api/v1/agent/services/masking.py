@@ -1,4 +1,9 @@
-"""Hides bank names before text leaves CLEM, and puts them back in the answer."""
+"""
+File:    app/api/v1/agent/services/masking.py
+Feature: AI agent (6)
+Purpose: Hides bank names before text leaves CLEM, and puts them back in the answer.
+Moved:   from app/agent/llm/masking.py. Only the imports changed.
+"""
 import re
 from string import ascii_uppercase
 

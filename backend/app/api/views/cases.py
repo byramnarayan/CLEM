@@ -1,9 +1,9 @@
 """Builds what the case screens show."""
 from sqlalchemy import select
 
-from app.agent.jobs import agent_jobs
-from app.agent.proof import CHECKS
-from app.agent.replies import CATEGORIES
+from app.api.v1.agent.services.agent_jobs import agent_jobs
+from app.api.v1.agent.services.proof_records import CHECKS
+from app.api.v1.agent.services.replies import CATEGORIES
 from app.api.views.common import case_row, person
 from app.cases.actions.common import find_case
 from app.cases.actions.feedback import MARK_REASONS

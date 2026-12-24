@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import numpy as np
 
-from app.agent.tools.snapshot import Snapshot
+from app.api.v1.agent.services.tools.snapshot import Snapshot
 from app.api.v1.proof.services.agent_cases import AgentCase
 from app.api.v1.simulator.services.bank_data import ACCOUNTS, FEEDS, PARTIES, past_delays
 from app.core.clock import at_local, local_today

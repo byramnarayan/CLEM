@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Response
 from sqlalchemy import select
 
-from app.agent.jobs import agent_jobs
 from app.api.deps import CurrentUser
 from app.api.schemas.requests import Answer, Dismiss, MarkReview, Note, Opinion, Propose, WhatIf
+from app.api.v1.agent.services.agent_jobs import agent_jobs
 from app.api.views.cases import case_detail, list_cases
 from app.cases.actions import decide, feedback, review
 from app.core.database import read_together

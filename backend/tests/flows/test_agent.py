@@ -4,10 +4,10 @@ import json
 import pytest
 from sqlalchemy.exc import DBAPIError
 
-from app.agent.investigator import investigate
-from app.agent.jobs import read_new_replies, run_investigation
-from app.agent.llm.groq import ModelUnavailable
-from app.agent.tools.snapshot import take_snapshot
+from app.api.v1.agent.services.agent_jobs import read_new_replies, run_investigation
+from app.api.v1.agent.services.groq_client import ModelUnavailable
+from app.api.v1.agent.services.investigator import investigate
+from app.api.v1.agent.services.tools.snapshot import take_snapshot
 from app.models import BankMessage, Investigation
 
 

@@ -1,6 +1,9 @@
-"""Shares work between several API keys. A key that is busy or refused rests for a while.
-
-Limits are counted for each model, so a key can be busy for one model and free for another.
+"""
+File:    app/api/v1/agent/services/key_pool.py
+Feature: AI agent (6)
+Purpose: Shares work between several API keys. A key that is busy or refused rests for a while.
+         Limits are counted for each model, so a key can be busy for one model and free for another.
+Moved:   from app/agent/llm/key_pool.py. Only the imports changed.
 """
 import threading
 import time

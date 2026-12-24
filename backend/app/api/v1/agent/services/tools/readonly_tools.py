@@ -1,9 +1,14 @@
-"""The agent's tools. They only read. There is no tool that can change or send anything."""
+"""
+File:    app/api/v1/agent/services/tools/readonly_tools.py
+Feature: AI agent (6)
+Purpose: The agent's tools. They only read. There is no tool that can change or send anything.
+Moved:   from app/agent/tools/catalog.py. Only the imports changed.
+"""
 from collections.abc import Callable
 from dataclasses import dataclass
 from statistics import median
 
-from app.agent.tools.snapshot import MOST_RECORDS, Snapshot, flow_record
+from app.api.v1.agent.services.tools.snapshot import MOST_RECORDS, Snapshot, flow_record
 from app.core.clock import show_time
 
 

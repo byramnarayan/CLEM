@@ -1,22 +1,24 @@
 """
-The investigation agent. It reads records, explains the likely cause and drafts a message.
-
-It cannot move money, change a case or send anything. If the language model is off, slow or
-wrong, a fixed template is used, and the case continues as normal.
+File:    app/api/v1/agent/services/investigator.py
+Feature: AI agent (6)
+Purpose: The investigation agent. It reads records, explains the likely cause and drafts a message.
+         It cannot move money, change a case or send anything. If the language model is off, slow or
+         wrong, a fixed template is used, and the case continues as normal.
+Moved:   from app/agent/investigator.py. Only the imports changed.
 """
 import json
 import logging
 import time
 from dataclasses import dataclass, field
 
-from app.agent import template
-from app.agent.checks.claims import check_claims, unknown_numbers
-from app.agent.checks.reason import GUESSED, is_a_guess
-from app.agent.llm.groq import GroqClient, ModelUnavailable, get_client
-from app.agent.llm.masking import NameMask
-from app.agent.proof import proof_records
-from app.agent.tools.catalog import TOOLS
-from app.agent.tools.snapshot import Snapshot, flow_record
+from app.api.v1.agent.services import template
+from app.api.v1.agent.services.answer_checker import check_claims, unknown_numbers
+from app.api.v1.agent.services.groq_client import GroqClient, ModelUnavailable, get_client
+from app.api.v1.agent.services.masking import NameMask
+from app.api.v1.agent.services.proof_records import proof_records
+from app.api.v1.agent.services.reason_checker import GUESSED, is_a_guess
+from app.api.v1.agent.services.tools.readonly_tools import TOOLS
+from app.api.v1.agent.services.tools.snapshot import Snapshot, flow_record
 from app.core.config import get_settings
 
 log = logging.getLogger(__name__)

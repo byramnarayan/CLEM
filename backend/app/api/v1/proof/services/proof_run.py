@@ -13,7 +13,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agent.llm.groq import get_client
+from app.api.v1.agent.services.groq_client import get_client
 from app.api.v1.proof.services.agent_cases import CASES
 from app.api.v1.proof.services.agent_score import summary
 from app.api.v1.proof.services.agent_test import run_cases

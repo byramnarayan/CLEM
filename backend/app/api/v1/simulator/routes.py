@@ -6,8 +6,8 @@ Moved:   from app/api/routes/demo.py. Only the imports changed.
 """
 from fastapi import APIRouter
 
-from app.agent.jobs import agent_jobs
 from app.api.deps import CurrentUser
+from app.api.v1.agent.services.agent_jobs import agent_jobs
 from app.api.v1.simulator.schemas import Jump, Run
 from app.api.v1.simulator.service import SCENARIOS, play
 from app.core.clock import at_local, zone

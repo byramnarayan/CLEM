@@ -1,8 +1,8 @@
 """Spec 1.1: the panel can show what the agent read, who chose it, and which model answered."""
-from app.agent.investigator import investigate
-from app.agent.jobs import run_investigation
-from app.agent.llm.groq import ModelUnavailable
-from app.agent.tools.snapshot import take_snapshot
+from app.api.v1.agent.services.agent_jobs import run_investigation
+from app.api.v1.agent.services.groq_client import ModelUnavailable
+from app.api.v1.agent.services.investigator import investigate
+from app.api.v1.agent.services.tools.snapshot import take_snapshot
 from app.core.config import get_settings
 from app.models import Investigation
 from tests.flows.test_agent import READS, PretendModel, _report

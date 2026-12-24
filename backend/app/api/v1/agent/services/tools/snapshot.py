@@ -1,4 +1,9 @@
-"""Everything the agent may look at, read once in a read-only transaction."""
+"""
+File:    app/api/v1/agent/services/tools/snapshot.py
+Feature: AI agent (6)
+Purpose: Everything the agent may look at, read once in a read-only transaction.
+Moved:   from app/agent/tools/snapshot.py. Only the imports changed.
+"""
 from dataclasses import dataclass, field
 
 from sqlalchemy import select

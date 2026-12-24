@@ -1,7 +1,12 @@
-"""A fixed explanation and message, used when the language model is off, slow or wrong."""
-from app.agent.checks.reason import late_with_same_agent
-from app.agent.tools.catalog import TOOLS
-from app.agent.tools.snapshot import Snapshot, flow_record
+"""
+File:    app/api/v1/agent/services/template.py
+Feature: AI agent (6)
+Purpose: A fixed explanation and message, used when the language model is off, slow or wrong.
+Moved:   from app/agent/template.py. Only the imports changed.
+"""
+from app.api.v1.agent.services.reason_checker import late_with_same_agent
+from app.api.v1.agent.services.tools.readonly_tools import TOOLS
+from app.api.v1.agent.services.tools.snapshot import Snapshot, flow_record
 from app.core.clock import show_time
 
 AGENT_IS_SHARED_WHEN = 2

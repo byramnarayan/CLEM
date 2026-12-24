@@ -5,9 +5,9 @@ Purpose: Marks one answer of the agent. Fixed rules do this, so the same answer 
          mark.
 Moved:   from app/proof/agent/score.py. Only the imports changed.
 """
-from app.agent.checks.claims import unknown_numbers
-from app.agent.investigator import Report
-from app.agent.tools.snapshot import Snapshot, flow_record
+from app.api.v1.agent.services.answer_checker import unknown_numbers
+from app.api.v1.agent.services.investigator import Report
+from app.api.v1.agent.services.tools.snapshot import Snapshot, flow_record
 from app.api.v1.proof.services.agent_cases import CASES, AgentCase
 
 

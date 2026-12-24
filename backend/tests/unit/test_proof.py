@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-from app.agent.investigator import Report, investigate
-from app.agent.llm.groq import ModelUnavailable
-from app.agent.replies import CATEGORIES
+from app.api.v1.agent.services.groq_client import ModelUnavailable
+from app.api.v1.agent.services.investigator import Report, investigate
+from app.api.v1.agent.services.replies import CATEGORIES
 from app.api.v1.proof.services.agent_cases import CASES
 from app.api.v1.proof.services.agent_picture import build
 from app.api.v1.proof.services.agent_score import mark, summary

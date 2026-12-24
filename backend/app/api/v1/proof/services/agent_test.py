@@ -8,8 +8,8 @@ Moved:   from app/proof/agent/run.py. Only the imports changed.
 import time
 from collections.abc import Callable
 
-from app.agent.investigator import investigate
-from app.agent.llm.groq import GroqClient
+from app.api.v1.agent.services.groq_client import GroqClient
+from app.api.v1.agent.services.investigator import investigate
 from app.api.v1.proof.services.agent_cases import CASES
 from app.api.v1.proof.services.agent_picture import build
 from app.api.v1.proof.services.agent_score import mark

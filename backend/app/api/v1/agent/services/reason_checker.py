@@ -1,6 +1,11 @@
-"""Stops the agent from guessing. A reason is shown only when some record could support one."""
-from app.agent.tools.catalog import TOOLS
-from app.agent.tools.snapshot import Snapshot
+"""
+File:    app/api/v1/agent/services/reason_checker.py
+Feature: AI agent (6)
+Purpose: Stops the agent from guessing. A reason is shown only when some record could support one.
+Moved:   from app/agent/checks/reason.py. Only the imports changed.
+"""
+from app.api.v1.agent.services.tools.readonly_tools import TOOLS
+from app.api.v1.agent.services.tools.snapshot import Snapshot
 
 SAYS_UNKNOWN = ("not known", "unknown", "no reason", "not clear", "unclear", "not given", "no explanation",
                 "not explained", "cannot be determined", "not stated")

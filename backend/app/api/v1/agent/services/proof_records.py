@@ -1,6 +1,11 @@
-"""Keeps the proof behind an explanation, so a person can open every record later."""
-from app.agent.tools.catalog import TOOLS
-from app.agent.tools.snapshot import Snapshot
+"""
+File:    app/api/v1/agent/services/proof_records.py
+Feature: AI agent (6)
+Purpose: Keeps the proof behind an explanation, so a person can open every record later.
+Moved:   from app/agent/proof.py. Only the imports changed.
+"""
+from app.api.v1.agent.services.tools.readonly_tools import TOOLS
+from app.api.v1.agent.services.tools.snapshot import Snapshot
 
 # What checks/claims.py and the investigator test before anything is shown.
 CHECKS = (

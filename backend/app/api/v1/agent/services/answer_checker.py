@@ -1,4 +1,9 @@
-"""Every claim must point to a record the agent has read, and every number must be in it."""
+"""
+File:    app/api/v1/agent/services/answer_checker.py
+Feature: AI agent (6)
+Purpose: Every claim must point to a record the agent has read, and every number must be in it.
+Moved:   from app/agent/checks/claims.py. Only the imports changed.
+"""
 import json
 import re
 

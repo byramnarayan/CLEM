@@ -2,11 +2,11 @@
 import httpx
 import pytest
 
-from app.agent.checks.claims import check_claims, numbers_in, unknown_numbers
-from app.agent.llm.groq import GroqClient, ModelUnavailable
-from app.agent.llm.key_pool import KeyPool
-from app.agent.llm.masking import NameMask
-from app.agent.replies import by_words, read_reply
+from app.api.v1.agent.services.answer_checker import check_claims, numbers_in, unknown_numbers
+from app.api.v1.agent.services.groq_client import GroqClient, ModelUnavailable
+from app.api.v1.agent.services.key_pool import KeyPool
+from app.api.v1.agent.services.masking import NameMask
+from app.api.v1.agent.services.replies import by_words, read_reply
 
 
 def _client(answers: dict[str, int], used: list[str]) -> GroqClient:

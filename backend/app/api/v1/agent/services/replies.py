@@ -1,9 +1,15 @@
-"""Reads why another bank says its money is late. A small model does this. Words are the backup."""
+"""
+File:    app/api/v1/agent/services/replies.py
+Feature: AI agent (6)
+Purpose: Reads why another bank says its money is late. A small model does this. Words are the
+         backup.
+Moved:   from app/agent/replies.py. Only the imports changed.
+"""
 import json
 import logging
 
-from app.agent.llm.groq import GroqClient, ModelUnavailable, get_client
-from app.agent.llm.masking import NameMask
+from app.api.v1.agent.services.groq_client import GroqClient, ModelUnavailable, get_client
+from app.api.v1.agent.services.masking import NameMask
 from app.core.config import get_settings
 
 log = logging.getLogger(__name__)

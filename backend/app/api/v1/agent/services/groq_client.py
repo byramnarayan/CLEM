@@ -1,11 +1,16 @@
-"""Talks to the Groq language model, with key rotation. Keys are never written to the log."""
+"""
+File:    app/api/v1/agent/services/groq_client.py
+Feature: AI agent (6)
+Purpose: Talks to the Groq language model, with key rotation. Keys are never written to the log.
+Moved:   from app/agent/llm/groq.py. Only the imports changed.
+"""
 import logging
 import time
 from functools import lru_cache
 
 import httpx
 
-from app.agent.llm.key_pool import KeyPool
+from app.api.v1.agent.services.key_pool import KeyPool
 from app.core.config import get_settings
 
 log = logging.getLogger(__name__)

@@ -2,7 +2,7 @@
 import logging
 import threading
 
-from app.agent.jobs import agent_jobs
+from app.api.v1.agent.services.agent_jobs import agent_jobs
 from app.core.clock import zone
 from app.core.database import session_scope
 from app.core.errors import ClemError

@@ -1,13 +1,18 @@
-"""Runs the agent in the background, so no screen or decision ever waits for it."""
+"""
+File:    app/api/v1/agent/services/agent_jobs.py
+Feature: AI agent (6)
+Purpose: Runs the agent in the background, so no screen or decision ever waits for it.
+Moved:   from app/agent/jobs.py. Only the imports changed.
+"""
 import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from sqlalchemy import select
 
-from app.agent.investigator import investigate
-from app.agent.replies import CATEGORIES, read_reply
-from app.agent.tools.snapshot import take_snapshot
+from app.api.v1.agent.services.investigator import investigate
+from app.api.v1.agent.services.replies import CATEGORIES, read_reply
+from app.api.v1.agent.services.tools.snapshot import take_snapshot
 from app.cases.history import record
 from app.core.database import session_scope
 from app.models import BankMessage, Case, ExpectedFlow, Investigation

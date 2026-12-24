@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
-from app.agent.llm.groq import get_client  # noqa: E402
+from app.api.v1.agent.services.groq_client import get_client  # noqa: E402
 from app.core.clock import real_now  # noqa: E402
 from app.estimates.flows.chronos import chronos  # noqa: E402
 from app.api.v1.proof.services.agent_test import run_cases  # noqa: E402
