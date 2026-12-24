@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.agent.services.groq_client import get_client
+from app.api.v1.estimates.services.chronos_forecast import chronos
 from app.api.v1.proof.services.agent_cases import CASES
 from app.api.v1.proof.services.agent_score import summary
 from app.api.v1.proof.services.agent_test import run_cases
@@ -22,7 +23,6 @@ from app.core.clock import real_now
 from app.core.database import session_scope
 from app.core.errors import ClemError, Conflict
 from app.core.live import live
-from app.estimates.flows.chronos import chronos
 from app.models import ModelTest, User
 
 log = logging.getLogger(__name__)

@@ -1,4 +1,9 @@
-"""Forecast from Amazon Chronos. Optional: run "uv sync --extra chronos" to use it."""
+"""
+File:    app/api/v1/estimates/services/chronos_forecast.py
+Feature: Predict cash (3)
+Purpose: Forecast from Amazon Chronos. Optional: run "uv sync --extra chronos" to use it.
+Moved:   from app/estimates/flows/chronos.py. Only the imports changed.
+"""
 import importlib.util
 import logging
 import threading

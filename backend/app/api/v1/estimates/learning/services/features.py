@@ -1,4 +1,9 @@
-"""The few facts about a case that the learning model looks at."""
+"""
+File:    app/api/v1/estimates/learning/services/features.py
+Feature: Learning (7)
+Purpose: The few facts about a case that the learning model looks at.
+Moved:   from app/estimates/learning/features.py. Only the imports changed.
+"""
 from math import log10
 
 NAMES = ("amount_size", "short_share", "hard_deadline", "time_pressure", "bank_often_late",

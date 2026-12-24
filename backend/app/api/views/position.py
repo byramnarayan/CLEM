@@ -1,8 +1,8 @@
 """Cash on every account: what is confirmed, what is expected, and what the balance may look like."""
 from datetime import datetime, timedelta
 
+from app.api.v1.estimates.services.forecaster import SLOT
 from app.core.clock import at_local, zone
-from app.estimates.flows.service import SLOT
 from app.worker.day import Day
 
 

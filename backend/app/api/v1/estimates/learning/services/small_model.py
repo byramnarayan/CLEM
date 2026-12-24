@@ -1,10 +1,15 @@
-"""A small logistic model for "would a person call this critical?". Stored as plain numbers."""
+"""
+File:    app/api/v1/estimates/learning/services/small_model.py
+Feature: Learning (7)
+Purpose: A small logistic model for "would a person call this critical?". Stored as plain numbers.
+Moved:   from app/estimates/learning/model.py. Only the imports changed.
+"""
 from dataclasses import dataclass
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 
-from app.estimates.learning.features import LABELS, NAMES, as_row
+from app.api.v1.estimates.learning.services.features import LABELS, NAMES, as_row
 
 THRESHOLD = 0.5
 TEST_SHARE = 0.3

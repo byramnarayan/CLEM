@@ -1,4 +1,9 @@
-"""Finds a past correction that looks like this case. It works after a single correction."""
+"""
+File:    app/api/v1/estimates/learning/services/similar_cases.py
+Feature: Learning (7)
+Purpose: Finds a past correction that looks like this case. It works after a single correction.
+Moved:   from app/estimates/learning/similar.py. Only the imports changed.
+"""
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 

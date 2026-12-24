@@ -1,4 +1,9 @@
-"""Will a late receipt arrive in time? Counts what happened in similar past cases."""
+"""
+File:    app/api/v1/estimates/services/arrival_chance.py
+Feature: Predict cash (3)
+Purpose: Will a late receipt arrive in time? Counts what happened in similar past cases.
+Moved:   from app/estimates/arrival/estimator.py. Only the imports changed.
+"""
 from dataclasses import asdict, dataclass
 
 from scipy.stats import beta

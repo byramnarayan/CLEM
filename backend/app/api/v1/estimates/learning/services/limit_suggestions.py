@@ -1,4 +1,10 @@
-"""Suggests a longer wait for a bank when people keep saying its late receipts are false alarms."""
+"""
+File:    app/api/v1/estimates/learning/services/limit_suggestions.py
+Feature: Learning (7)
+Purpose: Suggests a longer wait for a bank when people keep saying its late receipts are false
+         alarms.
+Moved:   from app/estimates/learning/limits.py. Only the imports changed.
+"""
 from collections import defaultdict
 
 from sqlalchemy import select

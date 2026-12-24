@@ -9,13 +9,13 @@ from sqlalchemy import text
 from app.api.deps import CurrentUser
 from app.api.schemas.requests import BankFile
 from app.api.v1.cases.services.roles import need
+from app.api.v1.estimates.services.chronos_forecast import chronos
 from app.api.views.position import position_view
 from app.core.config import get_settings
 from app.core.database import read_together
 from app.core.errors import ClemError
 from app.core.live import live
 from app.core.shutdown import stopping
-from app.estimates.flows.chronos import chronos
 from app.facts.adapters.base import BadMessage
 from app.facts.adapters.registry import read_message
 from app.worker.day import Day

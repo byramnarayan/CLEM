@@ -13,9 +13,9 @@ import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.v1.estimates.learning.services.features import case_features
 from app.core.clock import real_now
 from app.core.errors import Conflict
-from app.estimates.learning.features import case_features
 from app.models import Feedback
 
 HOW_MANY = 120

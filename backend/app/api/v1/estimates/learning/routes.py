@@ -1,15 +1,20 @@
+"""
+File:    app/api/v1/estimates/learning/routes.py
+Feature: Learning (7)
+Moved:   from app/api/routes/learning.py. Only the imports changed.
+"""
 from fastapi import APIRouter
 from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, get_reference
 from app.api.schemas.requests import Answer
 from app.api.v1.cases.services.roles import need
+from app.api.v1.estimates.learning.services import reviews as service
+from app.api.v1.estimates.learning.services.features import LABELS
+from app.api.v1.estimates.learning.services.limit_suggestions import answer_suggestion
 from app.api.v1.simulator.services.practice_feedback import add_practice_feedback
 from app.core.config import get_settings
 from app.core.database import read_together
-from app.estimates.learning import service
-from app.estimates.learning.features import LABELS
-from app.estimates.learning.limits import answer_suggestion
 from app.models import Feedback, FeedbackResult, LimitSuggestion, ModelVersion
 from app.worker.engine import changing, move_clock
 

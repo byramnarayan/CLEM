@@ -1,12 +1,17 @@
-"""Picks the forecast for each account and finds cash that is outside its usual range."""
+"""
+File:    app/api/v1/estimates/services/forecaster.py
+Feature: Predict cash (3)
+Purpose: Picks the forecast for each account and finds cash that is outside its usual range.
+Moved:   from app/estimates/flows/service.py. Only the imports changed.
+"""
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from app.api.v1.estimates.services import forecast_baseline as baseline
+from app.api.v1.estimates.services.chronos_forecast import chronos
 from app.core.clock import at_local, zone
 from app.core.config import get_settings
-from app.estimates.flows import baseline
-from app.estimates.flows.chronos import chronos
 
 log = logging.getLogger(__name__)
 

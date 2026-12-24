@@ -1,5 +1,5 @@
-from app.estimates.learning.features import case_features
-from app.estimates.learning.model import Example, mark, train_and_test
+from app.api.v1.estimates.learning.services.features import case_features
+from app.api.v1.estimates.learning.services.small_model import Example, mark, train_and_test
 
 
 def _example(amount: float, critical: bool, rule: bool = False) -> Example:

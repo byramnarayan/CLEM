@@ -1,4 +1,9 @@
-"""Works out the balance at a payment deadline, and the chance that it is too low."""
+"""
+File:    app/api/v1/estimates/services/balance_projector.py
+Feature: Predict cash (3)
+Purpose: Works out the balance at a payment deadline, and the chance that it is too low.
+Moved:   from app/estimates/position/projector.py. Only the imports changed.
+"""
 from dataclasses import dataclass
 from itertools import product
 

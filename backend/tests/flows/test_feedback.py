@@ -3,10 +3,10 @@ import pytest
 
 from app.api.v1.cases.services.case_view import case_detail
 from app.api.v1.cases.services.feedback import review_mark
+from app.api.v1.estimates.learning.services import reviews as service
+from app.api.v1.estimates.learning.services.limit_suggestions import answer_suggestion
 from app.api.v1.simulator.services.practice_feedback import add_practice_feedback
 from app.core.errors import ClemError
-from app.estimates.learning import service
-from app.estimates.learning.limits import answer_suggestion
 from app.models import Counterparty, Feedback, FeedbackResult, LimitSuggestion, ModelVersion
 from app.setup import new_demo_day
 from app.worker.engine import change_now, changing
@@ -43,7 +43,7 @@ def test_one_correction_helps_the_next_similar_case(demo):
     new_demo_day()  # feedback is kept
     demo.play("flexible_deadline").go("13:30")
     # The same receipt has the same key, so look at it as a new case.
-    from app.estimates.learning.similar import similar_correction
+    from app.api.v1.estimates.learning.services.similar_cases import similar_correction
     case = demo.case()
     case.key = "late:other"
     with changing() as session:

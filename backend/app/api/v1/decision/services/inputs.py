@@ -8,9 +8,9 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from app.api.v1.decision.services.plan_facts import cash_after, flexible_payments, spare_accounts
-from app.estimates.arrival.estimator import arrival_chance
-from app.estimates.arrival.stress import many_are_late
-from app.estimates.flows.service import SLOT
+from app.api.v1.estimates.services.arrival_chance import arrival_chance
+from app.api.v1.estimates.services.arrival_stress import many_are_late
+from app.api.v1.estimates.services.forecaster import SLOT
 from app.models import ExpectedFlow, PaymentInstruction
 from app.worker.day import Day
 

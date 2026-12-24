@@ -16,9 +16,9 @@ from app.api.v1.cases.services.severity import is_critical
 from app.api.v1.decision.services.advice_rules import decide
 from app.api.v1.decision.services.cards import update_card
 from app.api.v1.decision.services.inputs import amount_inputs, funding_inputs, is_late
-from app.core.clock import show_time
-from app.core.money import show_money
-from app.estimates.flows.service import (
+from app.api.v1.estimates.learning.services.features import case_features
+from app.api.v1.estimates.learning.services.small_model import mark, probability
+from app.api.v1.estimates.services.forecaster import (
     SLOT,
     make_forecast,
     slot_start,
@@ -26,8 +26,8 @@ from app.estimates.flows.service import (
     sums_by_slot,
     usual_range,
 )
-from app.estimates.learning.features import case_features
-from app.estimates.learning.model import mark, probability
+from app.core.clock import show_time
+from app.core.money import show_money
 from app.facts.feeds.monitor import check_feeds
 from app.facts.matching.matcher import match_movements
 from app.models import Case, ExpectedFlow, Forecast, Match, Movement, ReceiptHistory

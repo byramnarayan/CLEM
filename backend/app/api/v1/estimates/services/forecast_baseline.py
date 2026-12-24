@@ -1,4 +1,10 @@
-"""Simple forecast of unscheduled cash: past days at this time, adjusted for how today is going."""
+"""
+File:    app/api/v1/estimates/services/forecast_baseline.py
+Feature: Predict cash (3)
+Purpose: Simple forecast of unscheduled cash: past days at this time, adjusted for how today is
+         going.
+Moved:   from app/estimates/flows/baseline.py. Only the imports changed.
+"""
 import numpy as np
 
 NAME = "time-of-day average"

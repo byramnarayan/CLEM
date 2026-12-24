@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
-from app.estimates.flows.chronos import chronos  # noqa: E402
+from app.api.v1.estimates.services.chronos_forecast import chronos  # noqa: E402
 from app.api.v1.proof.services.forecast_test import compare, simple  # noqa: E402
 
 chronos.load()

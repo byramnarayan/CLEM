@@ -16,11 +16,11 @@ from app.api.v1.cases.services.review import DISMISS_REASONS
 from app.api.v1.cases.services.roles import may
 from app.api.v1.decision.services.explain import card_explained
 from app.api.v1.decision.services.plan_progress import parts_view
+from app.api.v1.estimates.learning.services.features import LABELS
+from app.api.v1.estimates.learning.services.similar_cases import similar_correction
+from app.api.v1.estimates.learning.services.small_model import why
 from app.api.views.common import case_row, person
 from app.core.database import read_together
-from app.estimates.learning.features import LABELS
-from app.estimates.learning.model import why
-from app.estimates.learning.similar import similar_correction
 from app.models import (
     BankMessage,
     CaseEvent,

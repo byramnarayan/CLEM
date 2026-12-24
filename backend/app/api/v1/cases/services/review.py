@@ -9,8 +9,8 @@ from app.api.v1.cases.services.feedback import save_feedback
 from app.api.v1.cases.services.history import move_case, record
 from app.api.v1.cases.services.lifecycle import ACCEPTING, CLOSED, OWNER_ROLE
 from app.api.v1.cases.services.roles import need
+from app.api.v1.estimates.learning.services.limit_suggestions import suggest_limits
 from app.core.errors import ClemError, Conflict, NotAllowed
-from app.estimates.learning.limits import suggest_limits
 from app.models import Match, User
 from app.worker.pipeline import Pipeline
 

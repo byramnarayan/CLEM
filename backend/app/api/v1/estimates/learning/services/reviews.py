@@ -1,11 +1,16 @@
-"""Training, approval and rollback. A model is never used until a person approves it."""
+"""
+File:    app/api/v1/estimates/learning/services/reviews.py
+Feature: Learning (7)
+Purpose: Training, approval and rollback. A model is never used until a person approves it.
+Moved:   from app/estimates/learning/service.py. Only the imports changed.
+"""
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.v1.estimates.learning.services.small_model import Example, train_and_test
 from app.core.clock import real_now
 from app.core.config import get_settings
 from app.core.errors import ClemError, Conflict, NotFound
-from app.estimates.learning.model import Example, train_and_test
 from app.models import Feedback, FeedbackResult, ModelVersion, User
 
 

@@ -1,4 +1,9 @@
-"""Notices a day when many receipts are late. On such a day, history is a poor guide."""
+"""
+File:    app/api/v1/estimates/services/arrival_stress.py
+Feature: Predict cash (3)
+Purpose: Notices a day when many receipts are late. On such a day, history is a poor guide.
+Moved:   from app/estimates/arrival/stress.py. Only the imports changed.
+"""
 from math import sqrt
 
 ENOUGH_RECEIPTS = 5

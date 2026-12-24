@@ -6,11 +6,11 @@ from fastapi import APIRouter, FastAPI, Request
 from sqlalchemy.exc import OperationalError
 
 from app.api.errors import add_error_answers
-from app.api.routes import auth, learning, overview, settings, uploads
+from app.api.routes import auth, overview, settings, uploads
+from app.api.v1.estimates.services.chronos_forecast import chronos
 from app.api.v1.router import FEATURE_ROUTERS
 from app.core.logging import setup_logging
 from app.core.shutdown import listen_for_stop
-from app.estimates.flows.chronos import chronos
 from app.setup import prepare
 from app.worker.scheduler import scheduler
 
@@ -40,7 +40,7 @@ api = APIRouter(prefix="/api")
 v1 = FEATURE_ROUTERS
 for part in (
     auth, v1["cases"], v1["report"], overview, uploads, v1["stress"], v1["value"],
-    v1["checks"], v1["proof"], learning, settings, v1["simulator"],
+    v1["checks"], v1["proof"], v1["learning"], settings, v1["simulator"],
 ):
     api.include_router(getattr(part, "router", part))
 app.include_router(api)
