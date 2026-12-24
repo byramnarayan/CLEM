@@ -13,6 +13,7 @@ from app.agent import template
 from app.agent.checks.claims import check_claims, unknown_numbers
 from app.agent.llm.groq import GroqClient, ModelUnavailable, get_client
 from app.agent.llm.masking import NameMask
+from app.agent.proof import proof_records
 from app.agent.tools.catalog import TOOLS
 from app.agent.tools.snapshot import Snapshot, flow_record
 from app.core.config import get_settings
@@ -77,8 +78,10 @@ class Report:
     draft: str
     rejected: list[dict] = field(default_factory=list)
     tool_calls: list[dict] = field(default_factory=list)
+    records: dict[str, dict] = field(default_factory=dict)  # what each record said, by record id
     seconds: float = 0.0
     note: str = ""
+    failed: str | None = None  # "no_answer" or "bad_answer" when the model could not be used
 
 
 def investigate(shot: Snapshot, client: GroqClient | None = None) -> Report:
@@ -88,23 +91,29 @@ def investigate(shot: Snapshot, client: GroqClient | None = None) -> Report:
     fallback = Report("template", None, cause, claims, template.draft(shot))
     if client is None:
         fallback.note = "The AI agent is switched off, so this is the fixed template."
+        fallback.records = proof_records(shot, {}, claims)
         return fallback
     calls: list[dict] = []
+    seen: dict[str, dict] = {}
     try:
-        report = _ask(shot, client, started, calls, fallback)
+        report = _ask(shot, client, started, calls, seen, fallback)
     except ModelUnavailable as error:
         log.warning("The agent used its template: %s", error)
         report = fallback
+        report.failed = "no_answer"
         report.note = "The language model did not answer in time, so this is the fixed template."
     except (KeyError, ValueError, TypeError) as error:
         log.warning("The agent used its template: %s", type(error).__name__)
         report = fallback
+        report.failed = "bad_answer"
         report.note = "The language model gave an answer we could not use, so this is the fixed template."
     report.tool_calls, report.seconds = calls, round(time.monotonic() - started, 1)
+    report.records = proof_records(shot, seen, report.claims)
     return report
 
 
-def _ask(shot: Snapshot, client: GroqClient, started: float, calls: list[dict], fallback: Report) -> Report:
+def _ask(shot: Snapshot, client: GroqClient, started: float, calls: list[dict], seen: dict[str, dict],
+         fallback: Report) -> Report:
     settings = get_settings()
     mask = NameMask([p.name for p in shot.day.reference.parties.values()]
                     + [p.clearing_agent for p in shot.day.reference.parties.values()]
@@ -116,9 +125,8 @@ def _ask(shot: Snapshot, client: GroqClient, started: float, calls: list[dict], 
         messages.append({"role": "system", "content": "People said these past explanations were useful. Copy their "
                          f"style, not their facts: {mask.hide(examples)}"})
     # Every case needs these, so they are read at once. That saves several calls to the model.
-    seen: dict[str, dict] = {}
     for name in FIRST_TOOLS:
-        seen |= _read(name, shot, calls)
+        seen |= _read(name, shot, calls, "clem")
     messages.append({"role": "user", "content": mask.hide(
         f"{question}\nRecords already read: {_short_json(list(seen.values()))}")})
 
@@ -130,7 +138,7 @@ def _ask(shot: Snapshot, client: GroqClient, started: float, calls: list[dict], 
         options = {"tools": [SUBMIT] if finished_reading else [*READ_TOOLS, SUBMIT],
                    "tool_choice": {"type": "function", "function": {"name": "submit_report"}}
                    if finished_reading else "required"}
-        answer = _next_step(client, messages, left, options)
+        answer, model = _next_step(client, messages, left, options)
         requests = answer.get("tool_calls") or []
         if not requests:
             raise ValueError("no tool call")
@@ -141,20 +149,22 @@ def _ask(shot: Snapshot, client: GroqClient, started: float, calls: list[dict], 
             if name == "submit_report" and skipped and not finished_reading:
                 records = {"error": f"Not finished. Read these first: {', '.join(sorted(skipped))}."}
             elif name == "submit_report":
-                return _checked(json.loads(request["function"]["arguments"]), shot, mask, seen, fallback)
+                return _checked(json.loads(request["function"]["arguments"]), shot, mask, seen, model,
+                                fallback)
             elif name not in TOOLS or len(calls) >= settings.agent_max_tool_calls:
                 records = {"error": "This tool is not available. Call submit_report."}
             else:
-                found = _read(name, shot, calls)
+                found = _read(name, shot, calls, "model")
                 seen |= found
                 records = list(found.values()) or {"result": "no records"}
             messages.append({"role": "tool", "tool_call_id": request["id"],
                              "content": mask.hide(_short_json(records))})
 
 
-def _read(name: str, shot: Snapshot, calls: list[dict]) -> dict[str, dict]:
+def _read(name: str, shot: Snapshot, calls: list[dict], chosen_by: str) -> dict[str, dict]:
+    """`chosen_by` is "clem" for the records every case needs, and "model" for what the model asked to see."""
     found = TOOLS[name].run(shot)
-    calls.append({"tool": name, "records": [r["id"] for r in found]})
+    calls.append({"tool": name, "records": [r["id"] for r in found], "chosen_by": chosen_by})
     return {r["id"]: r for r in found}
 
 
@@ -165,17 +175,18 @@ def _short_json(records) -> str:
     return json.dumps(records, ensure_ascii=False, separators=(",", ":"))
 
 
-def _next_step(client: GroqClient, messages: list[dict], left: float, options: dict) -> dict:
-    """The larger model does this. If it is busy for too long, the smaller one takes over."""
+def _next_step(client: GroqClient, messages: list[dict], left: float, options: dict) -> tuple[dict, str]:
+    """The answer, and the model that gave it. The smaller model takes over when the larger one is busy."""
     settings = get_settings()
     options = {"reasoning_effort": "medium", **options}
     try:
-        return client.chat(settings.groq_model, messages, left * 0.6, **options)
+        return client.chat(settings.groq_model, messages, left * 0.6, **options), settings.groq_model
     except ModelUnavailable:
-        return client.chat(settings.groq_small_model, messages, left * 0.35, **options)
+        return client.chat(settings.groq_small_model, messages, left * 0.35, **options), settings.groq_small_model
 
 
-def _checked(answer: dict, shot: Snapshot, mask: NameMask, seen: dict[str, dict], fallback: Report) -> Report:
+def _checked(answer: dict, shot: Snapshot, mask: NameMask, seen: dict[str, dict], model: str,
+             fallback: Report) -> Report:
     claims = [{**c, "text": mask.show(str(c.get("text", "")))} for c in answer["claims"]]
     good, bad = check_claims(claims, seen)
     cause, note = mask.show(str(answer["cause"]).strip())[:600], []
@@ -192,4 +203,4 @@ def _checked(answer: dict, shot: Snapshot, mask: NameMask, seen: dict[str, dict]
     if unknown_numbers(draft, allowed):
         draft = fallback.draft
         note.append("The message came from the fixed template, because the model's message had extra numbers.")
-    return Report("agent", get_settings().groq_model, cause, good, draft, bad, note=" ".join(note))
+    return Report("agent", model, cause, good, draft, bad, note=" ".join(note))

@@ -76,7 +76,7 @@ def run_investigation(case_id: int) -> None:
         session.add(Investigation(
             case_id=case_id, made_at=now, mode=report.mode, model=report.model, cause=report.cause,
             claims=report.claims, rejected_claims=report.rejected, draft=report.draft,
-            tool_calls=report.tool_calls, seconds=report.seconds, note=report.note))
+            tool_calls=report.tool_calls, records=report.records, seconds=report.seconds, note=report.note))
         who = "AI agent" if report.mode == "agent" else "Fixed template"
         record(session, case, "investigated", who, now, report.cause,
                sorted({r for c in report.claims for r in c["records"]}))

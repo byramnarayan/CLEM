@@ -114,5 +114,6 @@ class Investigation(Base):
     rejected_claims: Mapped[list] = mapped_column(JSONB, default=list)
     draft: Mapped[str] = mapped_column(Text)
     tool_calls: Mapped[list] = mapped_column(JSONB, default=list)
+    records: Mapped[dict | None] = mapped_column(JSONB)  # what each record said then. None for old rows
     seconds: Mapped[Decimal] = mapped_column(Numeric(6, 1))
     note: Mapped[str] = mapped_column(Text, default="")

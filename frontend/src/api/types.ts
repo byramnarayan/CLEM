@@ -42,8 +42,10 @@ export interface Proposal {
 export interface Claim { text: string; records: string[]; problem?: string }
 export interface Investigation {
   id: number; made_at: string; mode: "agent" | "template"; model: string | null; cause: string; claims: Claim[];
-  rejected_claims: Claim[]; draft: string; tool_calls: { tool: string; records: string[] }[]; seconds: number;
-  note: string;
+  rejected_claims: Claim[]; draft: string; seconds: number; note: string; checks: string[];
+  tool_calls: { tool: string; records: string[]; chosen_by?: "clem" | "model" }[];
+  /** What each record said then. Null for explanations made before CLEM kept this. */
+  records: Record<string, Record<string, unknown>> | null;
 }
 
 export interface CaseDetail extends CaseRow {

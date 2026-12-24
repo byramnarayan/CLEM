@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { Panel } from "@/components/ui/Panel";
 import { Problem } from "@/components/ui/Status";
 import { DraftMessage } from "./DraftMessage";
+import { ClaimList } from "./proof/ClaimList";
+import { HowItWorked } from "./proof/HowItWorked";
 import "./agent.css";
 
 /** What the agent found. It only reads records. People decide. */
@@ -31,21 +33,9 @@ export function AgentPanel({ data: c }: { data: CaseDetail }) {
       {found && (
         <div className="stack">
           <p className="agent-cause">{found.cause}</p>
-          <ul className="claims">
-            {found.claims.map((claim, i) => (
-              <li key={i}>{claim.text} <span className="records">{claim.records.map((r) => <Record key={r} id={r} />)}</span></li>
-            ))}
-          </ul>
-          <div className="row small soft">
-            <Badge tone={found.mode === "agent" ? "teal" : "grey"}>{found.mode === "agent" ? "Written by AI" : "Fixed template"}</Badge>
-            <span>{found.mode === "agent" && `${found.tool_calls.length} reads in ${found.seconds} seconds. `}{found.note}</span>
-          </div>
-          {found.rejected_claims.length > 0 && (
-            <details className="small">
-              <summary>{found.rejected_claims.length} {found.rejected_claims.length === 1 ? "claim was" : "claims were"} removed</summary>
-              <ul className="claims">{found.rejected_claims.map((x, i) => <li key={i}>{x.text} <em>{x.problem}</em></li>)}</ul>
-            </details>
-          )}
+          <ClaimList claims={found.claims} records={found.records} />
+          <div><Badge tone={found.mode === "agent" ? "teal" : "grey"}>{found.mode === "agent" ? "Written by AI" : "Fixed template"}</Badge></div>
+          <HowItWorked found={found} />
           <DraftMessage key={found.id} text={found.draft} />
           <div className="row small">
             {asked === found.id && opinion.isSuccess ? <span className="soft">Thank you. Your answer was saved.</span> : (
@@ -67,12 +57,4 @@ export function AgentPanel({ data: c }: { data: CaseDetail }) {
       ))}
     </Panel>
   );
-}
-
-const KINDS: Record<string, string> = {
-  FL: "Expected cash", MV: "Cash movement", EV: "Bank message", FD: "Bank feed", PI: "Payment", CARD: "Decision card", HIST: "Past receipts",
-};
-
-function Record({ id }: { id: string }) {
-  return <span className="record" title={`${KINDS[id.split("-")[0]] ?? "Record"} ${id.split("-").slice(1).join("-")}`}>{id}</span>;
 }

@@ -2,6 +2,7 @@
 from sqlalchemy import select
 
 from app.agent.jobs import agent_jobs
+from app.agent.proof import CHECKS
 from app.agent.replies import CATEGORIES
 from app.api.views.common import case_row, person
 from app.cases.actions.common import find_case
@@ -121,7 +122,8 @@ def card_view(card: DecisionCard) -> dict:
 def investigation_view(row: Investigation) -> dict:
     return {"id": row.id, "made_at": row.made_at, "mode": row.mode, "model": row.model, "cause": row.cause,
             "claims": row.claims, "rejected_claims": row.rejected_claims, "draft": row.draft,
-            "tool_calls": row.tool_calls, "seconds": float(row.seconds), "note": row.note}
+            "tool_calls": row.tool_calls, "records": row.records, "checks": CHECKS, "seconds": float(row.seconds),
+            "note": row.note}
 
 
 def _why_marked(case, model: dict | None) -> str:
