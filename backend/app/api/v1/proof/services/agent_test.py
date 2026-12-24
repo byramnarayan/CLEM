@@ -1,12 +1,18 @@
-"""Runs the cases one by one. It stops when the model has no requests left, and can go on later."""
+"""
+File:    app/api/v1/proof/services/agent_test.py
+Feature: Proof (9)
+Purpose: Runs the cases one by one. It stops when the model has no requests left, and can go on
+         later.
+Moved:   from app/proof/agent/run.py. Only the imports changed.
+"""
 import time
 from collections.abc import Callable
 
 from app.agent.investigator import investigate
 from app.agent.llm.groq import GroqClient
-from app.proof.agent.cases import CASES
-from app.proof.agent.picture import build
-from app.proof.agent.score import mark
+from app.api.v1.proof.services.agent_cases import CASES
+from app.api.v1.proof.services.agent_picture import build
+from app.api.v1.proof.services.agent_score import mark
 
 PAUSE = 20.0  # seconds between cases, because the model has a limit for each minute
 SECOND_TRY = 65.0

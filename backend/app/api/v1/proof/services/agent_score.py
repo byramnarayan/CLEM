@@ -1,8 +1,14 @@
-"""Marks one answer of the agent. Fixed rules do this, so the same answer always gets the same mark."""
+"""
+File:    app/api/v1/proof/services/agent_score.py
+Feature: Proof (9)
+Purpose: Marks one answer of the agent. Fixed rules do this, so the same answer always gets the same
+         mark.
+Moved:   from app/proof/agent/score.py. Only the imports changed.
+"""
 from app.agent.checks.claims import unknown_numbers
 from app.agent.investigator import Report
 from app.agent.tools.snapshot import Snapshot, flow_record
-from app.proof.agent.cases import CASES, AgentCase
+from app.api.v1.proof.services.agent_cases import CASES, AgentCase
 
 
 def mark(test: AgentCase, shot: Snapshot, report: Report) -> dict:

@@ -1,10 +1,15 @@
-"""What the model proof screen shows."""
+"""
+File:    app/api/v1/proof/services/proof_view.py
+Feature: Proof (9)
+Purpose: What the model proof screen shows.
+Moved:   from app/api/views/proof.py. Only the imports changed.
+"""
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.v1.proof.services.proof_run import latest, proof_jobs, shipped, unfinished
 from app.core.database import read_together
 from app.models import ModelTest, ModelVersion
-from app.proof.service import latest, proof_jobs, shipped, unfinished
 
 
 def proof_view() -> dict:

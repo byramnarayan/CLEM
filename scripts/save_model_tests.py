@@ -13,10 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from app.agent.llm.groq import get_client  # noqa: E402
 from app.core.clock import real_now  # noqa: E402
 from app.estimates.flows.chronos import chronos  # noqa: E402
-from app.proof.agent.run import run_cases  # noqa: E402
-from app.proof.agent.score import summary  # noqa: E402
-from app.proof.forecast.compare import compare, simple  # noqa: E402
-from app.proof.service import SAVED, shipped  # noqa: E402
+from app.api.v1.proof.services.agent_test import run_cases  # noqa: E402
+from app.api.v1.proof.services.agent_score import summary  # noqa: E402
+from app.api.v1.proof.services.forecast_test import compare, simple  # noqa: E402
+from app.api.v1.proof.services.proof_run import SAVED, shipped  # noqa: E402
 
 
 def write(kind: str, result: dict, note: str = "") -> None:

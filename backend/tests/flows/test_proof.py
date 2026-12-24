@@ -4,10 +4,10 @@ import time
 
 import pytest
 
-from app.api.views import proof as view
+from app.api.v1.proof.services import proof_run as service
+from app.api.v1.proof.services import proof_view as view
 from app.core.database import session_scope
 from app.models import ModelTest, User
-from app.proof import service
 from tests.flows.test_api import client, sign_in  # noqa: F401
 from tests.unit.test_proof import GoodModel
 
@@ -53,8 +53,8 @@ def test_the_forecast_result_is_saved(client):  # noqa: F811
 def test_a_stopped_agent_test_shows_how_far_it_came_and_continues(demo, monkeypatch):
     owner = next(u for u in demo.users.values() if u.role == "model_owner")
     assert isinstance(owner, User)
-    monkeypatch.setattr("app.proof.agent.run.PAUSE", 0)
-    monkeypatch.setattr("app.proof.agent.run.SECOND_TRY", 0)
+    monkeypatch.setattr("app.api.v1.proof.services.agent_test.PAUSE", 0)
+    monkeypatch.setattr("app.api.v1.proof.services.agent_test.SECOND_TRY", 0)
     model = GoodModel(answers=12)
     monkeypatch.setattr(service, "get_client", lambda: model)
     service.proof_jobs.start("agent", owner)
@@ -70,9 +70,9 @@ def test_a_stopped_agent_test_shows_how_far_it_came_and_continues(demo, monkeypa
 
 
 def test_the_unfinished_result_that_came_with_clem_is_continued(demo, monkeypatch, tmp_path):
-    from app.proof.agent.cases import CASES
-    from app.proof.agent.run import run_cases
-    from app.proof.agent.score import summary
+    from app.api.v1.proof.services.agent_cases import CASES
+    from app.api.v1.proof.services.agent_score import summary
+    from app.api.v1.proof.services.agent_test import run_cases
     rows: list = []
     run_cases(GoodModel(answers=2), [], lambda new: rows.__setitem__(slice(None), new), lambda _: None)
     result = {"cases": rows, "summary": summary(rows)}
@@ -80,7 +80,7 @@ def test_the_unfinished_result_that_came_with_clem_is_continued(demo, monkeypatc
     (tmp_path / "agent.json").write_text(json.dumps(saved))
     shown = view.proof_view()["agent"]
     assert shown["status"] == "stopped" and shown["shipped"] and shown["result"]["summary"]["tested"] == 2
-    monkeypatch.setattr("app.proof.agent.run.PAUSE", 0)
+    monkeypatch.setattr("app.api.v1.proof.services.agent_test.PAUSE", 0)
     monkeypatch.setattr(service, "get_client", lambda: GoodModel())
     service.proof_jobs.start("agent", next(u for u in demo.users.values() if u.role == "model_owner"))
     _wait()

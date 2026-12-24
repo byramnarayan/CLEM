@@ -1,4 +1,9 @@
-"""Runs both forecasts on made-up days that neither has seen, and scores them the same way."""
+"""
+File:    app/api/v1/proof/services/forecast_test.py
+Feature: Proof (9)
+Purpose: Runs both forecasts on made-up days that neither has seen, and scores them the same way.
+Moved:   from app/proof/forecast/compare.py. Only the imports changed.
+"""
 from collections.abc import Callable
 from datetime import date
 

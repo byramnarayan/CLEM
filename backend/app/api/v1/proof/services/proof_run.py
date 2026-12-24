@@ -1,4 +1,9 @@
-"""Starts the tests in the background, saves their results, and finds the newest ones."""
+"""
+File:    app/api/v1/proof/services/proof_run.py
+Feature: Proof (9)
+Purpose: Starts the tests in the background, saves their results, and finds the newest ones.
+Moved:   from app/proof/service.py. Only the imports changed.
+"""
 import json
 import logging
 import threading
@@ -9,16 +14,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent.llm.groq import get_client
+from app.api.v1.proof.services.agent_cases import CASES
+from app.api.v1.proof.services.agent_score import summary
+from app.api.v1.proof.services.agent_test import run_cases
+from app.api.v1.proof.services.forecast_test import compare, simple
 from app.core.clock import real_now
 from app.core.database import session_scope
 from app.core.errors import ClemError, Conflict
 from app.core.live import live
 from app.estimates.flows.chronos import chronos
 from app.models import ModelTest, User
-from app.proof.agent.cases import CASES
-from app.proof.agent.run import run_cases
-from app.proof.agent.score import summary
-from app.proof.forecast.compare import compare, simple
 
 log = logging.getLogger(__name__)
 SAVED = Path(__file__).parent / "saved"

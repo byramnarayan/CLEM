@@ -1,10 +1,17 @@
-"""Builds a small made-up day in memory for one test case. It never touches the live cases or the database."""
+"""
+File:    app/api/v1/proof/services/agent_picture.py
+Feature: Proof (9)
+Purpose: Builds a small made-up day in memory for one test case. It never touches the live cases or
+         the database.
+Moved:   from app/proof/agent/picture.py. Only the imports changed.
+"""
 from datetime import timedelta
 from decimal import Decimal
 
 import numpy as np
 
 from app.agent.tools.snapshot import Snapshot
+from app.api.v1.proof.services.agent_cases import AgentCase
 from app.core.clock import at_local, local_today
 from app.core.settings_store import CATALOGUE
 from app.decision.engine import decide
@@ -19,7 +26,6 @@ from app.models import (
     Feed,
     PaymentInstruction,
 )
-from app.proof.agent.cases import AgentCase
 from app.reference_cache import Reference
 from app.simulator.bank_data import ACCOUNTS, FEEDS, PARTIES, past_delays
 from app.worker.day import Day

@@ -6,11 +6,11 @@ import pytest
 from app.agent.investigator import Report, investigate
 from app.agent.llm.groq import ModelUnavailable
 from app.agent.replies import CATEGORIES
-from app.proof.agent.cases import CASES
-from app.proof.agent.picture import build
-from app.proof.agent.run import run_cases
-from app.proof.agent.score import mark, summary
-from app.proof.forecast.compare import compare, simple
+from app.api.v1.proof.services.agent_cases import CASES
+from app.api.v1.proof.services.agent_picture import build
+from app.api.v1.proof.services.agent_score import mark, summary
+from app.api.v1.proof.services.agent_test import run_cases
+from app.api.v1.proof.services.forecast_test import compare, simple
 
 
 def _case(key):

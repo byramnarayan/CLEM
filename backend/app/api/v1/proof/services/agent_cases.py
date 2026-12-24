@@ -1,4 +1,9 @@
-"""The 20 test cases and their right answers. Add a case here, and the test uses it."""
+"""
+File:    app/api/v1/proof/services/agent_cases.py
+Feature: Proof (9)
+Purpose: The 20 test cases and their right answers. Add a case here, and the test uses it.
+Moved:   from app/proof/agent/cases.py. Only the imports changed.
+"""
 from dataclasses import dataclass
 
 UNKNOWN = ("not known", "unknown", "no reason", "not clear", "unclear", "not given", "not yet known", "no explanation")

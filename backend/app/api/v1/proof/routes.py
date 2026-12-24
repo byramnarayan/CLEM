@@ -1,9 +1,13 @@
+"""
+File:    app/api/v1/proof/routes.py
+Feature: Proof (9)
+Moved:   from app/api/routes/proof.py. Only the imports changed.
+"""
 from fastapi import APIRouter
 
 from app.api.deps import CurrentUser
-from app.api.views.proof import proof_view
+from app.api.v1.proof.service import proof_jobs, proof_view
 from app.cases.roles import need
-from app.proof.service import proof_jobs
 
 router = APIRouter(prefix="/proof", tags=["Model proof"])
 
