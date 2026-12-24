@@ -9,12 +9,12 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
+from app.api.v1.decision.services.cost_calculator import FUNDING
 from app.api.v1.value.services.savings_calculator import CaseFacts, one_for_each_payment, totals
 from app.api.v1.value.services.value_explain import value_explained
 from app.cases.outcomes import finished_cost
 from app.core.database import read_together
 from app.core.money import money
-from app.decision.costs import FUNDING
 from app.models import Case, DecisionCard, Outcome
 from app.worker.day import Day
 from app.worker.engine import read_clock

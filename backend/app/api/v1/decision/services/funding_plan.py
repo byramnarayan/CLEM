@@ -1,18 +1,20 @@
 """
-Finds the cheapest mix of sources that covers a shortfall.
-
-All sums are in whole cents, so nothing is lost by rounding. The search is exact:
-- Moving cash costs the same fee from every account. So for any number of accounts, the largest ones are best.
-- Borrowing costs more for each dollar. So it only fills what the other parts leave open.
-- Every group of payments that can be delayed is tried.
+File:    app/api/v1/decision/services/funding_plan.py
+Feature: Decision card (4)
+Purpose: Finds the cheapest mix of sources that covers a shortfall. All sums are in whole cents, so
+         nothing is lost by rounding. The search is exact: - Moving cash costs the same fee from
+         every account. So for any number of accounts, the largest ones are best. - Borrowing costs
+         more for each dollar. So it only fills what the other parts leave open. - Every group of
+         payments that can be delayed is tried.
+Moved:   from app/decision/plan/combine.py. Only the imports changed.
 """
 from datetime import datetime, timedelta
 from itertools import combinations
 
+from app.api.v1.decision.services.cost_calculator import borrowing_cost
+from app.api.v1.decision.services.plan_later import new_times
 from app.core.clock import show_time
 from app.core.money import show_money
-from app.decision.costs import borrowing_cost
-from app.decision.plan.later import new_times
 
 MOST_DELAYS = 10  # every group of these is tried. On a busier day, the cheapest for their size are used.
 

@@ -1,8 +1,13 @@
-"""Saves a new card version only when something important has changed."""
+"""
+File:    app/api/v1/decision/services/cards.py
+Feature: Decision card (4)
+Purpose: Saves a new card version only when something important has changed.
+Moved:   from app/decision/cards.py. Only the imports changed.
+"""
 from datetime import datetime
 
+from app.api.v1.decision.services.advice_rules import decide
 from app.cases.history import SYSTEM, record
-from app.decision.engine import decide
 from app.models import Case, DecisionCard
 from app.worker.day import Day
 

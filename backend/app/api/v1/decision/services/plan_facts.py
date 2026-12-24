@@ -1,4 +1,9 @@
-"""Collects what a combined plan may use. It is saved with the card, like every other fact."""
+"""
+File:    app/api/v1/decision/services/plan_facts.py
+Feature: Decision card (4)
+Purpose: Collects what a combined plan may use. It is saved with the card, like every other fact.
+Moved:   from app/decision/plan/facts.py. Only the imports changed.
+"""
 from datetime import datetime, timedelta
 from decimal import Decimal
 

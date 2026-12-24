@@ -1,5 +1,5 @@
 """The same moment written with two time offsets is not a change of advice."""
-from app.decision.cards import same_advice
+from app.api.v1.decision.services.cards import same_advice
 
 CARD = {"advice": "hold", "option": "release", "amount": "100", "options": []}
 

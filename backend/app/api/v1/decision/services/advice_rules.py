@@ -1,17 +1,19 @@
 """
-Turns facts into one recommendation. There is no AI here: the same input gives the same card.
-
-Everything the engine uses is in `inputs`, which is saved with the card. That is how any past
-card can be rebuilt and checked.
+File:    app/api/v1/decision/services/advice_rules.py
+Feature: Decision card (4)
+Purpose: Turns facts into one recommendation. There is no AI here: the same input gives the same
+         card. Everything the engine uses is in `inputs`, which is saved with the card. That is how
+         any past card can be rebuilt and checked.
+Moved:   from app/decision/engine.py. Only the imports changed.
 """
 from datetime import datetime, timedelta
 from zlib import crc32
 
+from app.api.v1.decision.services.cost_calculator import failing_cost, funding_options
+from app.api.v1.decision.services.funding_plan import combine, plan_label
 from app.core.clock import show_time
 from app.core.money import show_money
 from app.core.settings_store import CATALOGUE, NEEDED_FOR_ADVICE
-from app.decision.costs import failing_cost, funding_options
-from app.decision.plan.combine import combine, plan_label
 from app.estimates.position.projector import Receipt, project
 
 WAIT, ACT, ACCEPT = "wait", "act", "accept_risk"

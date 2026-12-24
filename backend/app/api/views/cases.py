@@ -4,6 +4,8 @@ from sqlalchemy import select
 from app.api.v1.agent.services.agent_jobs import agent_jobs
 from app.api.v1.agent.services.proof_records import CHECKS
 from app.api.v1.agent.services.replies import CATEGORIES
+from app.api.v1.decision.services.explain import card_explained
+from app.api.v1.decision.services.plan_progress import parts_view
 from app.api.views.common import case_row, person
 from app.cases.actions.common import find_case
 from app.cases.actions.feedback import MARK_REASONS
@@ -11,8 +13,6 @@ from app.cases.actions.review import DISMISS_REASONS
 from app.cases.lifecycle import ACCEPTING, OWNER_ROLE
 from app.cases.roles import may
 from app.core.database import read_together
-from app.decision.explain import card_explained
-from app.decision.plan.progress import parts_view
 from app.estimates.learning.features import LABELS
 from app.estimates.learning.model import why
 from app.estimates.learning.similar import similar_correction

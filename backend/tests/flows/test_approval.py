@@ -2,9 +2,9 @@
 import pytest
 from sqlalchemy.exc import DBAPIError
 
+from app.api.v1.decision.services.advice_rules import decide
 from app.core.database import session_scope
 from app.core.errors import ClemError, Conflict, NotAllowed
-from app.decision.engine import decide
 from app.models import DecisionCard, Event, Proposal
 
 

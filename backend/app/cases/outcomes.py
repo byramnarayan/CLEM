@@ -4,10 +4,10 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
+from app.api.v1.decision.services.plan_progress import part_state
 from app.cases.history import SYSTEM, move_case, record
 from app.cases.lifecycle import ACCEPTING
 from app.core.money import money, show_money
-from app.decision.plan.progress import part_state
 from app.models import (
     AppState,
     Case,

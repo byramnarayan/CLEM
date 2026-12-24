@@ -1,4 +1,9 @@
-"""Where each step of an approved plan is now. The bank's record decides, not CLEM."""
+"""
+File:    app/api/v1/decision/services/plan_progress.py
+Feature: Decision card (4)
+Purpose: Where each step of an approved plan is now. The bank's record decides, not CLEM.
+Moved:   from app/decision/plan/progress.py. Only the imports changed.
+"""
 from datetime import datetime
 
 from app.models import ExpectedFlow, Proposal

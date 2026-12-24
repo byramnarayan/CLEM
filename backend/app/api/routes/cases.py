@@ -4,12 +4,12 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser
 from app.api.schemas.requests import Answer, Dismiss, MarkReview, Note, Opinion, Propose, WhatIf
 from app.api.v1.agent.services.agent_jobs import agent_jobs
+from app.api.v1.decision.services.advice_rules import decide as make_card
+from app.api.v1.decision.services.what_if import what_if
 from app.api.views.cases import case_detail, list_cases
 from app.cases.actions import decide, feedback, review
 from app.core.database import read_together
 from app.core.errors import ClemError, NotFound
-from app.decision.engine import decide as make_card
-from app.decision.what_if import what_if
 from app.models import DecisionCard
 from app.report.case_report import case_report
 from app.report.workbook import EXCEL

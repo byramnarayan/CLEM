@@ -1,4 +1,9 @@
-"""What each option costs, if it turns out to be needed and if it does not."""
+"""
+File:    app/api/v1/decision/services/cost_calculator.py
+Feature: Decision card (4)
+Purpose: What each option costs, if it turns out to be needed and if it does not.
+Moved:   from app/decision/costs.py. Only the imports changed.
+"""
 from app.core.money import show_money
 
 DAYS_IN_YEAR = 360

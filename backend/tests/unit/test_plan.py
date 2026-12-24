@@ -5,9 +5,9 @@ from random import Random
 
 import pytest
 
-from app.decision.costs import borrowing_cost
-from app.decision.plan.combine import combine, plan_label
-from app.decision.plan.later import new_times
+from app.api.v1.decision.services.cost_calculator import borrowing_cost
+from app.api.v1.decision.services.funding_plan import combine, plan_label
+from app.api.v1.decision.services.plan_later import new_times
 
 NOW = datetime(2026, 1, 5, 8, 0, tzinfo=UTC)
 DUE = NOW + timedelta(minutes=60)

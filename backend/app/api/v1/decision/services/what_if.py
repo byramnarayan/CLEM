@@ -1,7 +1,12 @@
-"""Answers "what if?" by running the same rules on a changed copy of the facts."""
+"""
+File:    app/api/v1/decision/services/what_if.py
+Feature: Decision card (4)
+Purpose: Answers "what if?" by running the same rules on a changed copy of the facts.
+Moved:   from app/decision/what_if.py. Only the imports changed.
+"""
 from copy import deepcopy
 
-from app.decision.engine import decide
+from app.api.v1.decision.services.advice_rules import decide
 
 
 def what_if(inputs: dict, chance_not_arriving: float | None, cost_of_failing: float | None,

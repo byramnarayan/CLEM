@@ -11,12 +11,12 @@ from decimal import Decimal
 import numpy as np
 
 from app.api.v1.agent.services.tools.snapshot import Snapshot
+from app.api.v1.decision.services.advice_rules import decide
+from app.api.v1.decision.services.inputs import amount_inputs, funding_inputs
 from app.api.v1.proof.services.agent_cases import AgentCase
 from app.api.v1.simulator.services.bank_data import ACCOUNTS, FEEDS, PARTIES, past_delays
 from app.core.clock import at_local, local_today
 from app.core.settings_store import CATALOGUE
-from app.decision.engine import decide
-from app.decision.inputs import amount_inputs, funding_inputs
 from app.models import (
     Account,
     BankMessage,

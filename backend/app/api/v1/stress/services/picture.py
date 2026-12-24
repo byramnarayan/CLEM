@@ -7,7 +7,7 @@ Moved:   from app/stress/picture.py. Only the imports changed.
 """
 from datetime import timedelta
 
-from app.decision.inputs import is_late
+from app.api.v1.decision.services.inputs import is_late
 from app.models import ExpectedFlow
 from app.worker.day import Day
 

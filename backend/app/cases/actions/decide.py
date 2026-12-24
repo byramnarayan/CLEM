@@ -2,6 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from app.api.v1.decision.services.cost_calculator import FUNDING
 from app.api.v1.simulator.services.approved import bank_answers_hold
 from app.cases.actions.common import find_open_case, need_reason
 from app.cases.actions.funding import start_funding
@@ -9,7 +10,6 @@ from app.cases.history import record
 from app.cases.roles import need
 from app.core.errors import ClemError, Conflict, NotAllowed
 from app.core.money import money, show_money
-from app.decision.costs import FUNDING
 from app.models import Case, Proposal, User
 from app.worker.day import Day
 

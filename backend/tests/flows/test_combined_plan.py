@@ -1,10 +1,10 @@
 """The combined plan on the demo day: propose once, approve once, and follow every part."""
 import pytest
 
+from app.api.v1.decision.services.advice_rules import decide
 from app.api.v1.simulator.services.demo_buttons import _add_cash
 from app.api.v1.value.services.value_report import value_today
 from app.core.errors import ClemError, Conflict, NotAllowed
-from app.decision.engine import decide
 from app.models import CaseEvent, DecisionCard, ExpectedFlow, Proposal, SimEvent
 from app.worker.engine import change_bank_plan, change_now, changing
 
@@ -167,7 +167,7 @@ def test_cash_can_move_from_the_source_only_once(demo):
     case = demo.play("low_borrowing").go("14:00").case()
     demo.propose("treasurer", case, "plan")
     demo.answer("checker", case)
-    from app.decision.plan.facts import spare_accounts
+    from app.api.v1.decision.services.plan_facts import spare_accounts
     left = change_now(lambda p: spare_accounts(p.day, case.account_id))
     used = {p.get("account") for p in demo.rows(Proposal)[0].parts}
     assert all(s["account"] not in used or s["amount"] < 100_000 for s in left)

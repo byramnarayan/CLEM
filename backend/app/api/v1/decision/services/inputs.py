@@ -1,8 +1,13 @@
-"""Collects the facts for a decision card. The result is saved with the card."""
+"""
+File:    app/api/v1/decision/services/inputs.py
+Feature: Decision card (4)
+Purpose: Collects the facts for a decision card. The result is saved with the card.
+Moved:   from app/decision/inputs.py. Only the imports changed.
+"""
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from app.decision.plan.facts import cash_after, flexible_payments, spare_accounts
+from app.api.v1.decision.services.plan_facts import cash_after, flexible_payments, spare_accounts
 from app.estimates.arrival.estimator import arrival_chance
 from app.estimates.arrival.stress import many_are_late
 from app.estimates.flows.service import SLOT

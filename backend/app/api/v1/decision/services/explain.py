@@ -1,4 +1,10 @@
-"""The "How is this calculated?" notes for one decision card. They use the numbers saved with the card."""
+"""
+File:    app/api/v1/decision/services/explain.py
+Feature: Decision card (4)
+Purpose: The "How is this calculated?" notes for one decision card. They use the numbers saved with
+         the card.
+Moved:   from app/decision/explain.py. Only the imports changed.
+"""
 from datetime import datetime
 
 from app.core.clock import show_time
