@@ -170,30 +170,31 @@ The browser only talks to Next.js. Next.js passes each call under `/api` to Fast
 backend/app/
   core/        settings, database, sign-in, errors
   models/      database tables
-  facts/       reads bank messages and uploaded files, finds duplicates, matches cash to the plan, watches feeds
-  estimates/   chance that late money arrives, balance forecast, unusual cash, learning
-  decision/    costs, the advice and the decision card (fixed rules, no AI)
-               plan/ joins several sources when no single one is enough
-  stress/      tests a bad day on a copy of today's plan, and keeps saved scenarios
-  checks/      checks on CLEM's own records
-  report/      the Excel case report
-  cases/       owner, clock, steps, approval, reviews, closing
-  value/       what the advice was worth today
-  proof/       tests of the forecast and the AI agent, and their saved results
-  agent/       the AI agent: Groq keys, read-only tools, checks on what it says, template
+  api/         deps.py, errors.py, and the web addresses. Each feature is one folder in api/v1/
+    v1/<feature>/routes.py     the web addresses of the feature
+    v1/<feature>/schemas.py    what each request must contain
+    v1/<feature>/service.py    the front door: other code imports the feature from here
+    v1/<feature>/services/     the work itself, in files of one job each
   worker/      runs the steps in order, one change at a time
-  simulator/   the made-up bank and the demo buttons
-  api/         web addresses, checks on input, and what each screen shows
-frontend/src/
-  app/         the addresses. (screens)/ has one folder for each page, api/ is the one door to FastAPI
-  api/         every call to the backend. One folder for each subject:
-               requests.ts (the calls), types.ts (the shapes), hooks.ts (loading data in a screen)
-               core/ sends the request, turns a failure into an error, and refreshes the screens
-  server/      gateway/ runs only on the Next.js server: passes calls to FastAPI, safe headers, time limit, log
-  features/    what each screen shows: login, exceptions, case, position, stress, value, feeds, checks, ...
-  components/  parts that several screens use: layout, ui, charts, demo, guide, explain
-  auth/  lib/  styles/
 ```
+
+The features in `api/v1`, with the part of CLEM they are:
+
+| Folder | What it does |
+|---|---|
+| `facts` | reads bank messages and uploaded files, finds duplicates, matches cash to the plan, watches feeds |
+| `estimates` | chance that late money arrives, balance forecast, unusual cash. `estimates/learning` learns from reviews |
+| `decision` | costs, the advice and the decision card (fixed rules, no AI). Joins several sources when no single one is enough |
+| `cases` | owner, clock, steps, approval, reviews, closing |
+| `agent` | the AI agent: Groq keys, read-only tools, checks on what it says, template |
+| `value` | what the advice was worth today |
+| `proof` | tests of the forecast and the AI agent, and their saved results |
+| `stress` | tests a bad day on a copy of today's plan, and keeps saved scenarios |
+| `checks` | checks on CLEM's own records |
+| `report` | the Excel case report |
+| `simulator` | the made-up bank and the demo buttons |
+
+Files in `api/routes` and `api/views` (sign-in, settings, cash position, feeds, live updates) have not moved yet.
 
 The API list is at <http://localhost:8000/api/docs>.
 
@@ -218,7 +219,7 @@ The API list is at <http://localhost:8000/api/docs>.
 - **New test case for the AI agent:** add it to `proof/agent/cases.py`.
 - **New demo button:** add one function and one line in `simulator/scenarios.py`.
 - **Costs and limits:** change them on the **Settings** screen. A second person approves.
-- **Other language model:** change `GROQ_MODEL`. `backend/app/agent/llm/` is the only place that calls it.
+- **Other language model:** change `GROQ_MODEL`. `backend/app/api/v1/agent/services/groq_client.py` is the only place that calls it.
 - **New table or column:** change `models/`, then in `backend` run
   `uv run alembic revision --autogenerate -m "what changed"`. CLEM applies it at the next start.
 - **New backend call in the frontend:** add its shape to `types.ts` and one line to `requests.ts` in the right folder of
