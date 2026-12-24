@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/value/components/ValueFigures.tsx
+ * Feature: value
+ * Moved:   from src/features/value/ValueFigures.tsx. Only the imports changed.
+ */
 import type { ValueTotals } from "@/api/value/types";
 import { Panel } from "@/components/ui/Panel";
 import { exactMoney, span } from "@/lib/format";

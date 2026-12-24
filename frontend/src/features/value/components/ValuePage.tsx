@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/value/components/ValuePage.tsx
+ * Feature: value
+ * Moved:   from src/features/value/ValuePage.tsx. Only the imports changed.
+ */
 "use client";
 
 import { useState } from "react";

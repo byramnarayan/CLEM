@@ -1,3 +1,8 @@
+/*
+ * File:    src/features/value/components/value.css
+ * Feature: value
+ * Moved:   from src/features/value/value.css. Only the folder changed.
+ */
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
 .figure { display: grid; gap: 3px; align-content: start; text-align: left; background: #f6f8fa; border: 1px solid var(--line); border-radius: 9px; padding: 11px 13px; cursor: pointer; }
 .figure:hover:not(:disabled), .figure[aria-pressed="true"] { border-color: var(--navy); background: #f1f6fb; }

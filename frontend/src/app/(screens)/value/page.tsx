@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ValuePage } from "@/features/value/ValuePage";
+import { ValuePage } from "@/features/value/components/ValuePage";
 
 export const metadata: Metadata = { title: "Value" };
 

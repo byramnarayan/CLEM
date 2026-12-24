@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/value/components/ValueCases.tsx
+ * Feature: value
+ * Moved:   from src/features/value/ValueCases.tsx. Only the imports changed.
+ */
 import Link from "next/link";
 import type { ValueCase, ValueResult } from "@/api/value/types";
 import { Badge, type Tone } from "@/components/ui/Badge";

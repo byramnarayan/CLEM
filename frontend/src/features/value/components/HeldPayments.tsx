@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/value/components/HeldPayments.tsx
+ * Feature: value
+ * Moved:   from src/features/value/HeldPayments.tsx. Only the imports changed.
+ */
 import Link from "next/link";
 import type { ValueView } from "@/api/value/types";
 import { Panel } from "@/components/ui/Panel";
