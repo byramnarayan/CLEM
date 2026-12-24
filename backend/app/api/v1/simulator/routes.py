@@ -1,15 +1,20 @@
-"""The demo control panel: the clock, and what the simulated bank does."""
+"""
+File:    app/api/v1/simulator/routes.py
+Feature: Demo bank (12)
+Purpose: The demo control panel: the clock, and what the simulated bank does.
+Moved:   from app/api/routes/demo.py. Only the imports changed.
+"""
 from fastapi import APIRouter
 
 from app.agent.jobs import agent_jobs
 from app.api.deps import CurrentUser
-from app.api.schemas.requests import Jump, Run
+from app.api.v1.simulator.schemas import Jump, Run
+from app.api.v1.simulator.service import SCENARIOS, play
 from app.core.clock import at_local, zone
 from app.core.database import read_together
 from app.core.errors import ClemError
 from app.models import AppState
 from app.setup import new_demo_day
-from app.simulator.scenarios import SCENARIOS, play
 from app.worker.engine import change_bank_plan, changing, move_clock, read_clock, save_clock
 from app.worker.scheduler import scheduler
 

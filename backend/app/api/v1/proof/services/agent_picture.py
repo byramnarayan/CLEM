@@ -12,6 +12,7 @@ import numpy as np
 
 from app.agent.tools.snapshot import Snapshot
 from app.api.v1.proof.services.agent_cases import AgentCase
+from app.api.v1.simulator.services.bank_data import ACCOUNTS, FEEDS, PARTIES, past_delays
 from app.core.clock import at_local, local_today
 from app.core.settings_store import CATALOGUE
 from app.decision.engine import decide
@@ -27,7 +28,6 @@ from app.models import (
     PaymentInstruction,
 )
 from app.reference_cache import Reference
-from app.simulator.bank_data import ACCOUNTS, FEEDS, PARTIES, past_delays
 from app.worker.day import Day
 
 NOW = "13:30"

@@ -1,4 +1,9 @@
-"""Writes the bank messages that the simulated bank sends, in the real camt.054 format."""
+"""
+File:    app/api/v1/simulator/services/messages.py
+Feature: Demo bank (12)
+Purpose: Writes the bank messages that the simulated bank sends, in the real camt.054 format.
+Moved:   from app/simulator/messages.py. Only the imports changed.
+"""
 from datetime import datetime
 from decimal import Decimal
 from xml.sax.saxutils import escape

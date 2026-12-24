@@ -52,7 +52,7 @@ def test_unusual_cash_with_no_payment_left_is_ignored(demo):
 
 
 def _credit(demo, reference: str, amount: str) -> None:
-    from app.simulator.scenarios import _add_cash
+    from app.api.v1.simulator.services.demo_buttons import _add_cash
     from app.worker.engine import change_bank_plan
     change_bank_plan(lambda session, now: _add_cash(
         session, now, "manual", account="NOSTRO-USD-1", direction="in", amount=amount,

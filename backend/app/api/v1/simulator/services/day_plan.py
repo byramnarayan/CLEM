@@ -1,4 +1,9 @@
-"""The demo day: what the bank expects, and what the simulated bank will really do."""
+"""
+File:    app/api/v1/simulator/services/day_plan.py
+Feature: Demo bank (12)
+Purpose: The demo day: what the bank expects, and what the simulated bank will really do.
+Moved:   from app/simulator/day_plan.py. Only the imports changed.
+"""
 from datetime import date, datetime
 
 from app.core.clock import at_local

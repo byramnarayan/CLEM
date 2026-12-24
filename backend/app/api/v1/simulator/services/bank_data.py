@@ -1,4 +1,9 @@
-"""Made-up accounts, banks and history. No real bank or person is used."""
+"""
+File:    app/api/v1/simulator/services/bank_data.py
+Feature: Demo bank (12)
+Purpose: Made-up accounts, banks and history. No real bank or person is used.
+Moved:   from app/simulator/bank_data.py. Only the imports changed.
+"""
 from dataclasses import dataclass
 from datetime import date, timedelta
 

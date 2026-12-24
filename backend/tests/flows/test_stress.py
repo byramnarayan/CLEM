@@ -6,11 +6,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.api.deps import login_guard
+from app.api.v1.simulator.services.seed import DAY_TABLES
 from app.core.clock import local_today
 from app.core.database import session_scope
 from app.main import app
 from app.setup import new_demo_day
-from app.simulator.seed import DAY_TABLES
 
 LATER = (local_today() + timedelta(days=30)).isoformat()
 
@@ -139,7 +139,7 @@ def test_a_passed_review_date_is_shown_and_the_test_still_runs(client):
 
 
 def test_an_old_database_gets_the_new_setting(demo):
-    from app.simulator.seed import add_new_settings
+    from app.api.v1.simulator.services.seed import add_new_settings
     with session_scope() as session:
         session.execute(text("DELETE FROM clem.setting WHERE key = 'realistic_loss_share'"))
     for _ in range(2):  # safe to run at every start

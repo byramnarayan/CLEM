@@ -55,16 +55,6 @@ class SettingAsk(BaseModel):
     reason: str = Text
 
 
-class Jump(BaseModel):
-    to: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
-    minutes: int | None = Field(default=None, ge=1, le=240)
-
-
-class Run(BaseModel):
-    running: bool
-    speed: int = Field(default=1, ge=1, le=60)
-
-
 class BankFile(BaseModel):
     format: str = Field(max_length=20)
     source: str = Field(min_length=2, max_length=40)

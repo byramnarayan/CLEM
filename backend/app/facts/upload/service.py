@@ -1,6 +1,7 @@
 """Checks a file, and loads it when every row is right. Both use the same checks."""
 from sqlalchemy import select
 
+from app.api.v1.simulator.services.uploads import will_settle
 from app.core.database import read_together
 from app.core.errors import ClemError
 from app.facts.upload.check import SOURCE, Checked, check_rows
@@ -8,7 +9,6 @@ from app.facts.upload.columns import KINDS
 from app.facts.upload.numbers import FORMATS
 from app.facts.upload.read_file import Row, read_rows
 from app.models import Event
-from app.simulator.uploads import will_settle
 from app.worker.day import Day
 from app.worker.engine import change_now, read_clock
 from app.worker.pipeline import Pipeline

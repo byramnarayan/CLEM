@@ -1,6 +1,9 @@
-"""How the simulated bank reacts after two people approve something.
-
-In a real bank, these answers would come from the funding desk and the payment queue.
+"""
+File:    app/api/v1/simulator/services/approved.py
+Feature: Demo bank (12)
+Purpose: How the simulated bank reacts after two people approve something. In a real bank, these
+         answers would come from the funding desk and the payment queue.
+Moved:   from app/simulator/approved.py. Only the imports changed.
 """
 from datetime import datetime
 from decimal import Decimal
@@ -8,8 +11,8 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.v1.simulator.services.day_plan import cash, instruction
 from app.models import ExpectedFlow, SimEvent
-from app.simulator.day_plan import cash, instruction
 
 
 def bank_answers_funding(session: Session, at: datetime, account: str, source: str | None,

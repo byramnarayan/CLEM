@@ -1,4 +1,9 @@
-"""Lets the simulated bank pay the outgoing payments that came from a file."""
+"""
+File:    app/api/v1/simulator/services/uploads.py
+Feature: Demo bank (12)
+Purpose: Lets the simulated bank pay the outgoing payments that came from a file.
+Moved:   from app/simulator/uploads.py. Only the imports changed.
+"""
 from datetime import datetime
 
 from sqlalchemy.orm import Session

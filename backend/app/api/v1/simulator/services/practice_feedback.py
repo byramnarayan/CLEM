@@ -1,7 +1,11 @@
-"""Made-up reviews, so the learning screen can be shown before real reviews exist.
-
-They are marked as synthetic everywhere. The hidden pattern: people call a case critical when the
-amount is large, and time is short or the bank is often late, even without a fixed deadline. The fixed rule misses this.
+"""
+File:    app/api/v1/simulator/services/practice_feedback.py
+Feature: Demo bank (12)
+Purpose: Made-up reviews, so the learning screen can be shown before real reviews exist. They are
+         marked as synthetic everywhere. The hidden pattern: people call a case critical when the
+         amount is large, and time is short or the bank is often late, even without a fixed
+         deadline. The fixed rule misses this.
+Moved:   from app/simulator/practice_feedback.py. Only the imports changed.
 """
 from datetime import timedelta
 

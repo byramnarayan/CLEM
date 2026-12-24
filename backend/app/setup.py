@@ -11,11 +11,11 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import select
 
+from app.api.v1.simulator.services.day_plan import START_CLOCK
+from app.api.v1.simulator.services.seed import add_new_settings, seed_reference, start_day
 from app.core.clock import at_local, zone
 from app.core.logging import setup_logging
 from app.models import AppState
-from app.simulator.day_plan import START_CLOCK
-from app.simulator.seed import add_new_settings, seed_reference, start_day
 from app.worker.engine import changing, move_clock, read_clock
 
 log = logging.getLogger("clem.setup")

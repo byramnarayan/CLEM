@@ -2,11 +2,11 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from app.api.v1.simulator.services.approved import bank_answers_delay, bank_answers_funding
 from app.cases.history import SYSTEM, record
 from app.core.clock import minutes, show_time
 from app.core.money import money
 from app.models import Case, ExpectedFlow, Proposal
-from app.simulator.approved import bank_answers_delay, bank_answers_funding
 from app.worker.day import Day, funding_reference
 
 

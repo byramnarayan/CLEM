@@ -1,6 +1,7 @@
 """P1.7 and P1.8: corrections are kept, help the next similar case, and train a tested model."""
 import pytest
 
+from app.api.v1.simulator.services.practice_feedback import add_practice_feedback
 from app.api.views.cases import case_detail
 from app.cases.actions.feedback import review_mark
 from app.core.errors import ClemError
@@ -8,7 +9,6 @@ from app.estimates.learning import service
 from app.estimates.learning.limits import answer_suggestion
 from app.models import Counterparty, Feedback, FeedbackResult, LimitSuggestion, ModelVersion
 from app.setup import new_demo_day
-from app.simulator.practice_feedback import add_practice_feedback
 from app.worker.engine import change_now, changing
 
 

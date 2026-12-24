@@ -1,10 +1,10 @@
 import pytest
 
+from app.api.v1.simulator.services.bank_data import KESTREL_DELAYS
 from app.estimates.arrival.estimator import arrival_chance
 from app.estimates.arrival.stress import many_are_late
 from app.estimates.flows import baseline
 from app.estimates.position.projector import Receipt, project
-from app.simulator.bank_data import KESTREL_DELAYS
 
 
 def test_worked_example():

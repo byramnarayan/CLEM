@@ -9,9 +9,9 @@ from datetime import date
 
 import numpy as np
 
+from app.api.v1.simulator.services.bank_data import past_unscheduled
 from app.estimates.flows import baseline
 from app.estimates.flows.service import SLOTS_PER_DAY
-from app.simulator.bank_data import past_unscheduled
 
 LINES = {"low": 0.1, "middle": 0.5, "high": 0.9}
 CUTS = {0: "Start of the day", 6: "11:00", 12: "14:00"}  # how many half hours are already known

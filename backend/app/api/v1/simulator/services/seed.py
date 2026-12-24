@@ -1,10 +1,26 @@
-"""Creates the made-up bank. Reference data is made once. The demo day can be reset at any time."""
+"""
+File:    app/api/v1/simulator/services/seed.py
+Feature: Demo bank (12)
+Purpose: Creates the made-up bank. Reference data is made once. The demo day can be reset at any
+         time.
+Moved:   from app/simulator/seed.py. Only the imports changed.
+"""
 from datetime import timedelta
 
 import numpy as np
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.api.v1.simulator.services.bank_data import (
+    ACCOUNTS,
+    FEEDS,
+    PARTIES,
+    past_delays,
+    past_unscheduled,
+    today_unscheduled,
+)
+from app.api.v1.simulator.services.day_plan import expected_events, planned_events
+from app.api.v1.simulator.services.people import PEOPLE
 from app.core.clock import at_local, local_today, real_now
 from app.core.config import get_settings
 from app.core.database import SCHEMA
@@ -24,16 +40,6 @@ from app.models import (
     User,
 )
 from app.reference_cache import reference_cache
-from app.simulator.bank_data import (
-    ACCOUNTS,
-    FEEDS,
-    PARTIES,
-    past_delays,
-    past_unscheduled,
-    today_unscheduled,
-)
-from app.simulator.day_plan import expected_events, planned_events
-from app.simulator.people import PEOPLE
 
 # Cleared by a reset. Users, settings, feedback and trained models are kept.
 DAY_TABLES = ("investigation", "outcome", "case_event", "proposal", "decision_card", "case", "match",

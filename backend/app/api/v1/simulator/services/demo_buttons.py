@@ -1,4 +1,9 @@
-"""The buttons on the demo control panel. Each one changes what the simulated bank does next."""
+"""
+File:    app/api/v1/simulator/services/demo_buttons.py
+Feature: Demo bank (12)
+Purpose: The buttons on the demo control panel. Each one changes what the simulated bank does next.
+Moved:   from app/simulator/scenarios.py. Only the imports changed.
+"""
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -6,11 +11,11 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.v1.simulator.services.day_plan import cash
 from app.core.clock import at_local, zone
 from app.core.errors import ClemError
 from app.facts.events.ids import load_ids
 from app.models import AppState, Counterparty, ExpectedFlow, SimEvent
-from app.simulator.day_plan import cash
 from app.worker.day import BORROW_TODAY
 
 HERO, HERO_PAYMENT, FLEXIBLE = "KST-88210", "CLR-4471", "SUP-7720"

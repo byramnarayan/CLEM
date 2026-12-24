@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.v1.simulator.services.fake_bank import SimulatedBank
 from app.cases.clocks import reminder_time
 from app.core.clock import minutes
 from app.core.database import read_together, session_scope
@@ -14,7 +15,6 @@ from app.core.errors import ClemError
 from app.core.live import live
 from app.models import AppState, ModelVersion
 from app.reference_cache import reference_cache
-from app.simulator.bank import SimulatedBank
 from app.worker.pipeline import Pipeline
 
 GRID = timedelta(minutes=15)  # look at everything at least this often

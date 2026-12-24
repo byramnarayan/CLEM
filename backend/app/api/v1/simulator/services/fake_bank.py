@@ -1,15 +1,20 @@
-"""The simulated bank. It sends messages, settles payments and answers approved requests."""
+"""
+File:    app/api/v1/simulator/services/fake_bank.py
+Feature: Demo bank (12)
+Purpose: The simulated bank. It sends messages, settles payments and answers approved requests.
+Moved:   from app/simulator/bank.py. Only the imports changed.
+"""
 from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.v1.simulator.services.day_plan import cash
+from app.api.v1.simulator.services.messages import camt054
 from app.facts.adapters.base import NormalEvent
 from app.facts.adapters.registry import read_message
 from app.models import AppState, Feed, SimEvent
-from app.simulator.day_plan import cash
-from app.simulator.messages import camt054
 from app.worker.day import Day
 
 RETRY = timedelta(minutes=5)
