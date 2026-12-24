@@ -1,11 +1,14 @@
-"""Stress the day. These addresses never change a case, a payment, a clock or an approval."""
+"""
+File:    app/api/v1/stress/routes.py
+Feature: Stress the day (10)
+Purpose: Stress the day. These addresses never change a case, a payment, a clock or an approval.
+Moved:   from app/api/routes/stress.py. Only the imports changed.
+"""
 from fastapi import APIRouter
 
 from app.api.deps import CurrentUser
-from app.api.schemas.stress import ProblemChoice, ScenarioChange, ScenarioSave
-from app.stress.scenarios.save import run_scenario, save_scenario
-from app.stress.scenarios.view import saved_run
-from app.stress.service import stress_page, try_problems
+from app.api.v1.stress.schemas import ProblemChoice, ScenarioChange, ScenarioSave
+from app.api.v1.stress.service import run_scenario, save_scenario, saved_run, stress_page, try_problems
 
 router = APIRouter(prefix="/stress", tags=["Stress the day"])
 

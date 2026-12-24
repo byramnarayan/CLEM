@@ -1,9 +1,14 @@
-"""The "How is this calculated?" notes on the stress page."""
+"""
+File:    app/api/v1/stress/services/explain.py
+Feature: Stress the day (10)
+Purpose: The "How is this calculated?" notes on the stress page.
+Moved:   from app/stress/explain.py. Only the imports changed.
+"""
 from decimal import Decimal
 
+from app.api.v1.stress.services.weakest_point_finder import smallest_problems
 from app.core.explain import note
 from app.core.money import show_money
-from app.stress.calculate.smallest import smallest_problems
 
 
 def stress_explained(picture: dict) -> list[dict]:

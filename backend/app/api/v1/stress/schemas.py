@@ -1,9 +1,14 @@
-"""What a stress test request must contain."""
+"""
+File:    app/api/v1/stress/schemas.py
+Feature: Stress the day (10)
+Purpose: What a stress test request must contain.
+Moved:   from app/api/schemas/stress.py. Only the imports changed.
+"""
 from datetime import date
 
 from pydantic import BaseModel, Field
 
-from app.stress.calculate.problems import Problems, read_problems
+from app.api.v1.stress.services.problems import Problems, read_problems
 
 
 class ProblemChoice(BaseModel):

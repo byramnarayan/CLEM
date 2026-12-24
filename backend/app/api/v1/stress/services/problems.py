@@ -1,4 +1,9 @@
-"""The problems a person can choose, and what each one changes."""
+"""
+File:    app/api/v1/stress/services/problems.py
+Feature: Stress the day (10)
+Purpose: The problems a person can choose, and what each one changes.
+Moved:   from app/stress/calculate/problems.py. Only the imports changed.
+"""
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 

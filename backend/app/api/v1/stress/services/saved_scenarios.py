@@ -1,16 +1,21 @@
-"""Saves scenarios and their runs. An old version is never changed."""
+"""
+File:    app/api/v1/stress/services/saved_scenarios.py
+Feature: Stress the day (10)
+Purpose: Saves scenarios and their runs. An old version is never changed.
+Moved:   from app/stress/scenarios/save.py. Only the imports changed.
+"""
 from datetime import date
 
 from sqlalchemy import func, select
 
+from app.api.v1.stress.services.problems import NO_PROBLEM, Problems, read_problems
+from app.api.v1.stress.services.result import test_day
+from app.api.v1.stress.services.stress_run import check_feeds, picture_now
 from app.cases.actions.common import need_reason
 from app.cases.roles import need
 from app.core.clock import local_today, real_now
 from app.core.errors import ClemError, Conflict, NotFound
 from app.models import StressRun, StressScenario, User
-from app.stress.calculate.problems import NO_PROBLEM, Problems, read_problems
-from app.stress.calculate.result import test_day
-from app.stress.service import check_feeds, picture_now
 from app.worker.engine import changing
 
 

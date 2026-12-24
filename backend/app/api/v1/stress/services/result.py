@@ -1,8 +1,13 @@
-"""Turns two plays of the day into one plain answer for each payment."""
+"""
+File:    app/api/v1/stress/services/result.py
+Feature: Stress the day (10)
+Purpose: Turns two plays of the day into one plain answer for each payment.
+Moved:   from app/stress/calculate/result.py. Only the imports changed.
+"""
 from decimal import Decimal
 
-from app.stress.calculate.problems import Problems, notes
-from app.stress.calculate.run_day import make_plan, play
+from app.api.v1.stress.services.bad_day_test import make_plan, play
+from app.api.v1.stress.services.problems import Problems, notes
 
 PAYS, FAILS, CANNOT_CONFIRM = "pays", "fails", "cannot_confirm"
 

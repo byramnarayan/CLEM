@@ -1,13 +1,15 @@
 """
-Works backwards: what is the smallest problem that breaks each payment?
-
-Three answers for each payment: one late receipt, cash that leaves the account, or a pair of the two.
+File:    app/api/v1/stress/services/weakest_point_finder.py
+Feature: Stress the day (10)
+Purpose: Works backwards: what is the smallest problem that breaks each payment? Three answers for
+         each payment: one late receipt, cash that leaves the account, or a pair of the two.
+Moved:   from app/stress/calculate/smallest.py. Only the imports changed.
 """
 from decimal import Decimal
 from itertools import combinations
 
-from app.stress.calculate.problems import Problems
-from app.stress.calculate.run_day import ZERO, Plan, make_plan, play
+from app.api.v1.stress.services.bad_day_test import ZERO, Plan, make_plan, play
+from app.api.v1.stress.services.problems import Problems
 
 MOST_PAIR_RECEIPTS = 30  # keeps the search fast on a busy day. The largest receipts are tried.
 

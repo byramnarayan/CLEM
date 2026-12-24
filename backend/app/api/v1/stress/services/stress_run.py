@@ -1,14 +1,20 @@
-"""What the stress page asks for. It only reads the day. Nothing here can change a case or reach a bank."""
+"""
+File:    app/api/v1/stress/services/stress_run.py
+Feature: Stress the day (10)
+Purpose: What the stress page asks for. It only reads the day. Nothing here can change a case or
+         reach a bank.
+Moved:   from app/stress/service.py. Only the imports changed.
+"""
+from app.api.v1.stress.services.explain import stress_explained
+from app.api.v1.stress.services.picture import take_picture
+from app.api.v1.stress.services.problems import NO_PROBLEM, Problems
+from app.api.v1.stress.services.result import test_day
+from app.api.v1.stress.services.saved_scenarios_view import all_scenarios
+from app.api.v1.stress.services.weakest_point_finder import smallest_problems
 from app.cases.roles import may
 from app.core.database import read_together
 from app.core.errors import ClemError
 from app.models import User
-from app.stress.calculate.problems import NO_PROBLEM, Problems
-from app.stress.calculate.result import test_day
-from app.stress.calculate.smallest import smallest_problems
-from app.stress.explain import stress_explained
-from app.stress.picture import take_picture
-from app.stress.scenarios.view import all_scenarios
 from app.worker.day import Day
 from app.worker.engine import read_clock
 

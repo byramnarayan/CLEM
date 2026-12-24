@@ -4,11 +4,11 @@ from random import Random
 
 import pytest
 
+from app.api.v1.stress.services.bad_day_test import make_plan, play
+from app.api.v1.stress.services.problems import NO_PROBLEM, Problems, read_problems
+from app.api.v1.stress.services.result import test_day as run_test
+from app.api.v1.stress.services.weakest_point_finder import smallest_problems
 from app.core.errors import ClemError
-from app.stress.calculate.problems import NO_PROBLEM, Problems, read_problems
-from app.stress.calculate.result import test_day as run_test
-from app.stress.calculate.run_day import make_plan, play
-from app.stress.calculate.smallest import smallest_problems
 
 
 def day(balance, *flows, feed_ok=True, share="50"):

@@ -1,14 +1,17 @@
 """
-Plays the rest of the day with planned cash only. No chances and no AI: the same picture always gives the same result.
-
-Payments leave in time order. A payment without enough cash does not leave, so its cash stays for the next one.
+File:    app/api/v1/stress/services/bad_day_test.py
+Feature: Stress the day (10)
+Purpose: Plays the rest of the day with planned cash only. No chances and no AI: the same picture
+         always gives the same result. Payments leave in time order. A payment without enough cash
+         does not leave, so its cash stays for the next one.
+Moved:   from app/stress/calculate/run_day.py. Only the imports changed.
 """
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
+from app.api.v1.stress.services.problems import NO_PROBLEM, Problems
 from app.core.money import CENT
-from app.stress.calculate.problems import NO_PROBLEM, Problems
 
 ZERO = Decimal(0)
 

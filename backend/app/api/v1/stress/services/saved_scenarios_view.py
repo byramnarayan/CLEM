@@ -1,14 +1,19 @@
-"""Reads saved scenarios for the screen."""
+"""
+File:    app/api/v1/stress/services/saved_scenarios_view.py
+Feature: Stress the day (10)
+Purpose: Reads saved scenarios for the screen.
+Moved:   from app/stress/scenarios/view.py. Only the imports changed.
+"""
 from collections import defaultdict
 
 from sqlalchemy import select
 
+from app.api.v1.stress.services.problems import read_problems
+from app.api.v1.stress.services.result import test_day
 from app.core.clock import local_today
 from app.core.database import read_together
 from app.core.errors import NotFound
 from app.models import StressRun, StressScenario
-from app.stress.calculate.problems import read_problems
-from app.stress.calculate.result import test_day
 
 
 def all_scenarios() -> list[dict]:

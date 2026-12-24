@@ -1,4 +1,10 @@
-"""A small copy of today's planned cash. It is saved with a test, so the result can be worked out again later."""
+"""
+File:    app/api/v1/stress/services/picture.py
+Feature: Stress the day (10)
+Purpose: A small copy of today's planned cash. It is saved with a test, so the result can be worked
+         out again later.
+Moved:   from app/stress/picture.py. Only the imports changed.
+"""
 from datetime import timedelta
 
 from app.decision.inputs import is_late
