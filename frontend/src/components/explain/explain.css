@@ -1,6 +1,5 @@
-.explain summary { cursor: pointer; font-weight: 600; }
-.explain > summary { color: var(--blue); }
-.explain-list { display: grid; gap: 8px; margin-top: 8px; border-left: 3px solid var(--line); padding-left: 14px; }
+.explain > summary { color: var(--link); }
+.explain-list { display: grid; gap: 8px; margin-top: 10px; border-left: 1px solid var(--line-strong); padding-left: 16px; }
 .explain-list p { max-width: 72ch; margin: 6px 0; }
-.explain-list td { padding: 4px 8px; font-size: 14px; }
+.explain-list td { padding: 5px 8px; font-size: 14px; }
 .explain-list .number { white-space: normal; }

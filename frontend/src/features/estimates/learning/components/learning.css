@@ -3,6 +3,6 @@
  * Feature: estimates
  * Moved:   from src/features/learning/learning.css. Only the folder changed.
  */
-.model { border: 1px solid var(--line); border-radius: 9px; padding: 12px 15px; display: grid; gap: 8px; }
+.model { border: 1px solid var(--line-strong); background: var(--field); padding: 14px 16px; display: grid; gap: 8px; }
 .compare { max-width: 480px; }
-.compare td, .compare th { padding: 5px 8px; }
+.compare td, .compare th { padding: 6px 8px; }

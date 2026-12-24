@@ -11,18 +11,18 @@ import { ReadList } from "./ReadList";
 export function HowItWorked({ found }: { found: Investigation }) {
   if (found.mode === "template" && found.tool_calls.length === 0) {
     return (
-      <section className="how">
-        <h3>How the AI worked</h3>
+      <details className="how">
+        <summary>How the AI worked</summary>
         <p><strong>No AI was used for this explanation.</strong> {found.note}</p>
         <p className="small soft">Fixed rules wrote it from the records above. You can open each one.</p>
-      </section>
+      </details>
     );
   }
   const rejected = found.rejected_claims;
   const answered = found.mode === "agent" || rejected.length > 0;
   return (
-    <section className="how">
-      <h3>How the AI worked</h3>
+    <details className="how">
+      <summary>How the AI worked</summary>
       {found.mode === "template"
         ? <p><strong>The AI's answer was not used for this explanation.</strong> {found.note}</p>
         : <p className="small soft">{found.model} answered in {found.seconds} seconds. It can only read. {found.note}</p>}
@@ -37,6 +37,6 @@ export function HowItWorked({ found }: { found: Investigation }) {
             : <p className="small">Nothing. Every claim passed the checks.</p>}
         </>
       )}
-    </section>
+    </details>
   );
 }

@@ -6,7 +6,7 @@ import "./charts.css";
 
 const WIDTH = 760;
 const HEIGHT = 250;
-const EDGE = { left: 62, right: 16, top: 26, bottom: 26 };
+const EDGE = { left: 62, right: 26, top: 26, bottom: 26 };
 const HOUR = 3_600_000;
 
 /** The balance so far (solid) and the plan if late money does not come (dashed). */
@@ -26,6 +26,8 @@ export function BalanceChart({ account, now }: { account: AccountView; now: stri
     points.map((p, i) => (i === 0 ? `M${x(p.t)},${y(p.v)}` : `H${x(p.t)}V${y(p.v)}`)).join("");
   const last = planned[planned.length - 1];
   const lowest = planned.reduce((a, b) => (b.v < a.v ? b : a));
+
+  const labelLeft = x(lowest.t) > EDGE.left + 120; // left of the point, where the plan line does not run
 
   function move(event: PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();
@@ -58,7 +60,7 @@ export function BalanceChart({ account, now }: { account: AccountView; now: stri
         {lowest.v < 0 && (
           <g>
             <circle className="chart-short" cx={x(lowest.t)} cy={y(lowest.v)} r={5} />
-            <text className="chart-strong" x={Math.min(x(lowest.t) + 10, WIDTH - 110)} y={y(lowest.v) - 6}>
+            <text className="chart-strong" x={x(lowest.t) + (labelLeft ? -11 : 11)} y={y(lowest.v) + 4} textAnchor={labelLeft ? "end" : "start"}>
               {money(-lowest.v, account.currency)} short
             </text>
           </g>
@@ -79,6 +81,7 @@ export function BalanceChart({ account, now }: { account: AccountView; now: stri
       <figcaption className="chart-key small soft">
         <span><i className="key-line" /> Confirmed balance</span>
         <span><i className="key-line key-plan" /> Plan, if late money does not arrive</span>
+        {low < 0 && <span><i className="key-below" /> Below zero</span>}
       </figcaption>
     </figure>
   );

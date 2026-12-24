@@ -25,7 +25,7 @@ export function ExceptionsPage() {
         const closed = cases.filter((c) => c.step === "closed");
         return (
           <div className="stack">
-            <h1>{headline(open)}</h1>
+            <Today open={open} closed={closed.length} />
             <Panel title="Open cases">
               {open.length ? <CaseTable cases={open} now={now} /> : (
                 <Empty>Every expected receipt is on time so far. Open "Demo controls" and jump to 13:15 to see the first problem.</Empty>
@@ -36,6 +36,20 @@ export function ExceptionsPage() {
         );
       }}
     </Loaded>
+  );
+}
+
+function Today({ open, closed }: { open: CaseRow[]; closed: number }) {
+  const critical = open.filter((c) => c.critical).length;
+  return (
+    <header className="today deep corners">
+      <h1>{headline(open)}</h1>
+      <div className="today-count">
+        <span className={critical ? "today-critical" : undefined}><strong>{critical}</strong>Critical</span>
+        <span><strong>{open.length}</strong>Open</span>
+        <span><strong>{closed}</strong>Closed today</span>
+      </div>
+    </header>
   );
 }
 

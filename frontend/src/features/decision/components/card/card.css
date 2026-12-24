@@ -3,14 +3,19 @@
  * Feature: decision
  * Moved:   from src/features/case/card/card.css. Only the folder changed.
  */
-.card { border-left: 6px solid #a9b6c3; display: grid; gap: 13px; }
-.card-act, .card-hold { border-color: var(--red); }
-.card-wait { border-color: #d28a12; }
-.card-accept_risk { border-color: var(--blue); }
-.card-no_action { border-color: var(--green); }
-.card-headline { font-size: 27px; line-height: 1.2; }
-.card-why { font-size: 16px; max-width: 66ch; }
+.card { --tone: var(--line-strong); display: grid; gap: 12px; }
+.card td, .card th { padding-top: 8px; padding-bottom: 8px; }
+.card-act, .card-hold { --tone: var(--exception); }
+.card-wait { --tone: #ecc250; }
+.card-accept_risk { --tone: #9fc0cf; }
+.card-no_action { --tone: #a9cc2e; }
+/* The advice itself: the first thing to read on a case. */
+.card-top { margin: -18px -20px 2px; padding: 24px 28px 26px; display: grid; gap: 8px; }
+.card-headline { display: flex; align-items: baseline; gap: 14px; margin-top: 2px; font-size: clamp(26px, 2.6vw, 34px); line-height: 1.1; }
+.card-headline::before { content: ""; flex: none; width: 24px; height: 10px; translate: 0 -0.28em; background: linear-gradient(to right, var(--tone) 10px, transparent 10px 14px, var(--tone) 14px); }
+.card-why { font-size: 16.5px; max-width: 62ch; color: var(--on-deep-soft); }
 .option-off { color: var(--ink-soft); }
 .option-off strong { font-weight: 500; }
-.facts { max-height: 300px; overflow: auto; background: #f6f8fa; padding: 10px; font-size: 12px; border-radius: 7px; }
-input[type="range"] { width: 100%; accent-color: var(--navy); }
+.facts { max-height: 300px; overflow: auto; background: var(--sand); padding: 12px; font-family: var(--mono); font-size: 12px; }
+input[type="range"] { width: 100%; }
+@media (max-width: 600px) { .card-top { padding: 26px 24px 28px; } }

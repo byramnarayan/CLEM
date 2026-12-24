@@ -7,6 +7,7 @@ import { useLiveUpdates } from "@/api/core/useLiveUpdates";
 import { DemoClock } from "@/components/demo/DemoClock";
 import { DemoDrawer } from "@/components/demo/DemoDrawer";
 import { GuidePanel } from "@/components/guide/GuidePanel";
+import { Logo } from "@/components/ui/Logo";
 import { UserMenu } from "./UserMenu";
 import "./Shell.css";
 
@@ -19,26 +20,35 @@ const PAGES = [
 export function Shell({ children }: { children: ReactNode }) {
   const here = usePathname();
   const [side, setSide] = useState<"demo" | "guide" | null>(null);
-  const toggle = (name: "demo" | "guide") => setSide(side === name ? null : name);
+  // What the side panel shows. It stays while the panel slides out.
+  const [content, setContent] = useState<"demo" | "guide">("guide");
+  const toggle = (name: "demo" | "guide") => {
+    setSide(side === name ? null : name);
+    setContent(name);
+  };
   useLiveUpdates();
   return (
     <div className="shell">
       <header className="top">
-        <div className="brand">CLEM <span>Cash and liquidity exceptions</span></div>
+        <div className="top-row">
+          <div className="brand"><Logo /><span className="soft">Cash and liquidity exceptions</span></div>
+          <div className="top-side">
+            <button type="button" className="clock" onClick={() => toggle("guide")} aria-expanded={side === "guide"}>Guided demo</button>
+            <DemoClock open={side === "demo"} onToggle={() => toggle("demo")} />
+            <UserMenu />
+          </div>
+        </div>
         <nav aria-label="Main">
           {PAGES.map(([to, name]) => <Link key={to} href={to} aria-current={here === to ? "page" : undefined}>{name}</Link>)}
         </nav>
-        <div className="top-side">
-          <button type="button" className="clock" onClick={() => toggle("guide")} aria-expanded={side === "guide"}>Guided demo</button>
-          <DemoClock open={side === "demo"} onToggle={() => toggle("demo")} />
-          <UserMenu />
-        </div>
       </header>
       <div className={`body${side ? " body-demo" : ""}`}>
         <main>{children}</main>
-        {side === "demo" && <DemoDrawer onClose={() => setSide(null)} />}
-        {/* Hidden, not removed, so the guide remembers its step. */}
-        <div className="side-keep" hidden={side !== "guide"}><GuidePanel onClose={() => setSide(null)} /></div>
+        <div className="side" hidden={side === null}>
+          {content === "demo" && <DemoDrawer onClose={() => setSide(null)} />}
+          {/* Hidden, not removed, so the guide remembers its step. */}
+          <div hidden={content !== "guide"}><GuidePanel onClose={() => setSide(null)} /></div>
+        </div>
       </div>
     </div>
   );

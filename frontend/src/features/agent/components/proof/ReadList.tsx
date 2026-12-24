@@ -17,7 +17,7 @@ export function ReadList({ found }: { found: Investigation }) {
           <div className="row">
             <strong>{TOOL_NAMES[call.tool] ?? call.tool}</strong>
             {call.chosen_by && (
-              <Badge tone={call.chosen_by === "model" ? "teal" : "grey"}>{call.chosen_by === "model" ? "Chosen by the AI" : "Always read first"}</Badge>
+              <Badge tone={call.chosen_by === "model" ? "blue" : "grey"}>{call.chosen_by === "model" ? "Chosen by the AI" : "Always read first"}</Badge>
             )}
           </div>
           <div>

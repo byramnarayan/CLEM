@@ -3,9 +3,9 @@
  * Feature: proof
  * Moved:   from src/features/proof/proof.css. Only the folder changed.
  */
-.proof-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-.proof-figure { display: grid; gap: 3px; align-content: start; background: #f6f8fa; border: 1px solid var(--line); border-radius: 9px; padding: 11px 13px; font-size: 13.5px; font-weight: 600; }
-.proof-figure strong { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.proof-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.proof-figure { display: grid; gap: 4px; align-content: start; background: var(--card); padding: 15px 17px; border: 1px solid var(--line-strong); font-size: 13.5px; font-weight: 600; }
+.proof-figure strong { font-size: 28px; font-weight: 500; font-variation-settings: "FLAR" 100; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .proof-figure .small { font-weight: 400; }
 .proof-cases { margin-top: 10px; font-size: 14px; }
 .proof-cases td { min-width: 150px; }

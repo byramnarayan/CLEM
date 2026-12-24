@@ -25,16 +25,18 @@ export function DecisionCard({ data, card }: { data: CaseDetail; card: Card }) {
   const money_ = (v: number) => money(v, data.currency);
   return (
     <section className={`panel card card-${card.advice}`}>
-      <div className="row between small soft">
-        <span>Decision card {card.version}, made at {time(card.made_at)}</span>
-        {card.confidence && (
-          <Badge tone={card.confidence === "solid" ? ADVICE_TONE.no_action : "amber"}>
-            {card.confidence === "solid" ? "Same advice across the likely range" : "Close call: a person should look closely"}
-          </Badge>
-        )}
+      <div className="card-top deep corners">
+        <div className="row between small soft">
+          <span>Decision card {card.version}, made at {time(card.made_at)}</span>
+          {card.confidence && (
+            <Badge tone={card.confidence === "solid" ? ADVICE_TONE.no_action : "amber"}>
+              {card.confidence === "solid" ? "Same advice across the likely range" : "Close call: a person should look closely"}
+            </Badge>
+          )}
+        </div>
+        <h2 className="card-headline">{card.headline}</h2>
+        <p className="card-why">{why(card, money_)}</p>
       </div>
-      <h2 className="card-headline">{card.headline}</h2>
-      <p className="card-why">{why(card, money_)}</p>
 
       {card.kind === "funding" && card.chance !== null && card.shortfall > 0 && (
         <div>

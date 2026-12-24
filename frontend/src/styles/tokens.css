@@ -1,23 +1,51 @@
 /* Every colour and size used by the screens. Change them here. */
 :root {
-  --navy: #12304f;
-  --navy-soft: #1d4469;
-  --teal: #0f766e;
-  --teal-soft: #dff3f0;
-  --ink: #16202b;
-  --ink-soft: #536273;
-  --line: #d9e0e8;
-  --page: #f3f6f9;
-  --card: #ffffff;
-  --red: #b42318;
-  --red-soft: #fdeceA;
-  --amber: #8a5300;
-  --amber-soft: #fff2d9;
-  --green: #18713f;
-  --green-soft: #e2f5e9;
-  --blue: #2a6fc4;
-  --blue-soft: #e5effb;
-  --radius: 10px;
-  --shadow: 0 1px 2px rgb(18 48 79 / 8%), 0 1px 6px rgb(18 48 79 / 5%);
-  --font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Surfaces: paper for reading, deep green for what needs a decision. */
+  --page: #e4dcc7;
+  --card: #f7f2e4;
+  --field: #fcf9ef;
+  --sand: #d9cfb4;
+  --grid-line: #dbd2ba;
+  --highlight: #f3dfa6;
+  --deep: #263406;
+  --deep-raised: #34450f;
+  --deep-line: #4b5a1c;
+
+  --ink: #2a261b;
+  --ink-soft: #524c3f;
+  --on-deep: #f7f2e4;
+  --on-deep-soft: #d6ceb7;
+  /* Hairlines inside a card, and the border around every card and control. */
+  --line: #cbc0a2;
+  --line-strong: #857a58;
+
+  /* Yellow marks the one thing to do. Orange marks the exception. */
+  --signal: #fff548;
+  --exception: #ff6d48;
+  --link: #476300;
+  --focus: #7a5200;
+
+  --red: #96290f;
+  --red-soft: #f6d5c8;
+  --amber: #654100;
+  --amber-soft: #f3dc9f;
+  --amber-mark: #dba400;
+  --green: #374e00;
+  --green-soft: #d9e3b4;
+  --blue: #264658;
+  --blue-soft: #cfdde0;
+
+  /* Balance chart: confirmed cash, and the plan. Checked for colour blindness on both chart surfaces. */
+  --chart-surface: #fbf8ef;
+  --chart-real: #4f7300;
+  --chart-plan: #1f6fb2;
+
+  --grid: 40px;
+  --top-height: 100px;
+  --font: var(--font-commissioner), var(--font-commissioner-more), ui-sans-serif, system-ui, sans-serif;
+  --mono: var(--font-geist-mono), ui-monospace, Consolas, monospace;
+
+  /* Motion. Only presses, dialogs, side panels and the sign-in picture move. Data never does. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }

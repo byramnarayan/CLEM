@@ -11,6 +11,7 @@ import type { CaseDetail } from "@/api/cases/types";
 import { Badge } from "@/components/ui/Badge";
 import { Panel } from "@/components/ui/Panel";
 import { Loaded, Notice } from "@/components/ui/Status";
+import { Tabs } from "@/components/ui/Tabs";
 import { STEP_NAMES, STEPS } from "@/components/ui/words";
 import { time, timeLeft } from "@/lib/format";
 import { AgentPanel } from "../../agent/components/AgentPanel";
@@ -25,14 +26,16 @@ import "./case.css";
 export function CasePage({ id }: { id: number }) {
   const query = useCase(id);
   return (
-    <div className="stack">
-      <Link href="/">Back to all cases</Link>
+    <div className="stack case">
+      <Link href="/" className="small">Back to all cases</Link>
       <Loaded query={query}>{(c) => <CaseView key={c.id} data={c} />}</Loaded>
     </div>
   );
 }
 
+/** First the advice with everything a person can do about it. Then the reading, one part at a time. */
 function CaseView({ data: c }: { data: CaseDetail }) {
+  const toMatch = c.can.match ? c.suggested_matches.length : 0;
   return (
     <>
       <Header data={c} />
@@ -40,22 +43,24 @@ function CaseView({ data: c }: { data: CaseDetail }) {
         <Notice tone="green"><strong>What really happened.</strong> {c.outcome.note}</Notice>
       )}
       <div className="split">
-        <div className="stack">
+        <div>
           {c.card ? <DecisionCard data={c} card={c.card} /> : (
             <Panel title="No payment decision is needed">
               <p>{c.timeline[0]?.text}</p>
             </Panel>
           )}
-          <DecisionPanel data={c} />
-          <AgentPanel data={c} />
         </div>
         <div className="stack">
+          <DecisionPanel data={c} />
           <MarkPanel data={c} />
-          <Evidence data={c} />
           <ReviewPanel data={c} />
-          <Timeline data={c} />
         </div>
       </div>
+      <Tabs label="More about this case" tabs={[
+        { id: "why", name: "Why did this happen?", content: <AgentPanel data={c} /> },
+        ...(c.expected ? [{ id: "money", name: "The missing money", alert: toMatch ? `${toMatch} to check` : undefined, content: <Evidence data={c} /> }] : []),
+        { id: "history", name: "History", content: <Timeline data={c} /> },
+      ]} />
     </>
   );
 }
@@ -65,7 +70,7 @@ function Header({ data: c }: { data: CaseDetail }) {
   return (
     <Panel>
       <div className="row between">
-        <div>
+        <div className="case-title">
           <h1>{c.title}</h1>
           <div className="row soft small">
             {c.critical && <Badge tone="red">Critical</Badge>}

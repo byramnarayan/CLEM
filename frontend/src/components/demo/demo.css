@@ -1,13 +1,19 @@
-.clock { display: flex; align-items: center; gap: 8px; border: 1px solid #44688c; background: var(--navy-soft); color: #fff; border-radius: 7px; padding: 6px 11px; cursor: pointer; font-size: 14px; }
-.clock strong { font-size: 17px; font-variant-numeric: tabular-nums; }
-.clock-light { width: 9px; height: 9px; border-radius: 50%; background: #8aa3bb; }
-.clock-on { background: #45d1a0; }
-.drawer { background: #fff; border-left: 1px solid var(--line); padding: 16px; overflow-y: auto; position: sticky; top: 53px; height: calc(100vh - 53px); }
-.drawer h3 { margin-bottom: 6px; }
-.big-clock { font-size: 40px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.clock {
+  display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 14px; cursor: pointer; background: var(--sand); color: var(--ink); border: 1px solid var(--line-strong);
+  font-family: var(--mono); font-size: 12.5px; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap;
+}
+.clock:hover { border-color: var(--deep); }
+.clock[aria-expanded="true"] { background: var(--deep); color: var(--on-deep); }
+.clock strong { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.clock-light { width: 8px; height: 8px; background: var(--line-strong); }
+.clock-on { background: #8fb800; }
+.drawer { background: var(--page); border-left: 1px solid var(--line-strong); padding: 20px; overflow-y: auto; position: sticky; top: var(--top-height); height: calc(100vh - var(--top-height)); }
+.drawer h3 { margin-bottom: 8px; font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
+.drawer .button:not(.button-link) { padding: 8px 12px; }
+.big-clock { font-family: var(--mono); font-size: 44px; font-weight: 500; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .demo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.demo-list button { width: 100%; text-align: left; background: #f6f8fa; border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; cursor: pointer; display: grid; }
-.demo-list button:hover:not(:disabled) { border-color: var(--navy); }
+.demo-list button { width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line-strong); padding: 9px 12px; cursor: pointer; display: grid; }
+.demo-list button:hover:not(:disabled) { border-color: var(--deep); background: var(--highlight); }
 .demo-list button:disabled { opacity: 0.5; cursor: default; }
 .demo-list span { font-size: 12.5px; color: var(--ink-soft); }
-@media (max-width: 900px) { .drawer { position: static; height: auto; border-left: 0; border-top: 1px solid var(--line); } }
+@media (max-width: 900px) { .drawer { position: static; height: auto; border-left: 0; border-top: 1px solid var(--line-strong); } }

@@ -3,8 +3,15 @@
  * Feature: cases
  * Moved:   from src/features/exceptions/exceptions.css. Only the folder changed.
  */
+.today { padding: 40px 44px; display: flex; justify-content: space-between; align-items: end; gap: 16px 32px; flex-wrap: wrap; }
+.today h1 { font-size: clamp(28px, 3.4vw, 44px); line-height: 1.08; max-width: 20ch; }
+.today-count { display: flex; gap: 28px; font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.03em; text-transform: uppercase; color: var(--on-deep-soft); }
+.today-count strong { display: block; font-size: 28px; font-weight: 500; line-height: 1.2; color: var(--on-deep); font-variant-numeric: tabular-nums; }
+.today-count .today-critical strong { color: var(--exception); }
 .cases { min-width: 760px; }
-.case-link { font-weight: 700; text-decoration: none; font-size: 15.5px; }
+.cases td { padding-top: 14px; padding-bottom: 14px; }
+.case-link { font-weight: 600; text-decoration: none; font-size: 16.5px; color: var(--ink); }
 .case-link:hover { text-decoration: underline; }
-.case-critical td:first-child { box-shadow: inset 4px 0 0 var(--red); padding-left: 14px; }
+.case-critical td:first-child { box-shadow: inset 4px 0 0 var(--exception); padding-left: 18px; }
 .soon { color: var(--red); font-weight: 600; }
+@media (max-width: 600px) { .today { padding: 30px 26px; } }

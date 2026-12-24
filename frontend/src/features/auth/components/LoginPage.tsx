@@ -7,6 +7,8 @@ import { type FormEvent, useState } from "react";
 import { usePeople } from "@/api/auth/hooks";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui/Button";
+import { Logo } from "@/components/ui/Logo";
+import { PixelField } from "@/components/ui/PixelField";
 import { Problem } from "@/components/ui/Status";
 import "./login.css";
 
@@ -37,11 +39,15 @@ export function LoginPage() {
 
   return (
     <div className="login">
-      <form className="login-box stack" onSubmit={send}>
-        <div>
-          <h1>CLEM</h1>
-          <p className="soft">Shows which payments may be short of cash, what to do, and how long you can wait.</p>
+      <section className="login-story deep">
+        <PixelField />
+        <div className="login-words corners">
+          <h1>See which payments may be short of cash.</h1>
+          <p>What to do, and how long you can wait.</p>
         </div>
+      </section>
+      <form className="login-box stack" onSubmit={send}>
+        <Logo />
         <fieldset>
           <legend>Who are you?</legend>
           {(people.data ?? []).map((p) => (

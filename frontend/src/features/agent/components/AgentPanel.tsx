@@ -9,7 +9,6 @@ import type { CaseDetail } from "@/api/cases/types";
 import { useSend } from "@/api/core/useSend";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Panel } from "@/components/ui/Panel";
 import { Problem } from "@/components/ui/Status";
 import { DraftMessage } from "./DraftMessage";
 import { ClaimList } from "./proof/ClaimList";
@@ -28,19 +27,21 @@ export function AgentPanel({ data: c }: { data: CaseDetail }) {
     opinion.mutate(() => casesApi.opinion(c.id, { about: "explanation", useful, reason: "" }));
   };
   return (
-    <Panel title="Why did this happen?"
-      side={c.step !== "closed" && (
-        <Button disabled={busy} onClick={() => start.mutate(() => casesApi.investigate(c.id))}>
-          {busy ? "Looking…" : found ? "Look again" : "Investigate"}
-        </Button>
-      )}>
+    <div>
+      <div className="row between agent-top">
+        {found ? <p className="agent-cause">{found.cause}</p>
+          : <p className="soft">{busy ? "The agent is reading the records. This takes less than a minute." : "Nobody has looked into this yet."}</p>}
+        {c.step !== "closed" && (
+          <Button disabled={busy} onClick={() => start.mutate(() => casesApi.investigate(c.id))}>
+            {busy ? "Looking…" : found ? "Look again" : "Investigate"}
+          </Button>
+        )}
+      </div>
       <Problem error={start.error} />
-      {!found && <p className="soft">{busy ? "The agent is reading the records. This takes less than a minute." : "Nobody has looked into this yet."}</p>}
       {found && (
         <div className="stack">
-          <p className="agent-cause">{found.cause}</p>
           <ClaimList claims={found.claims} records={found.records} />
-          <div><Badge tone={found.mode === "agent" ? "teal" : "grey"}>{found.mode === "agent" ? "Written by AI" : "Fixed template"}</Badge></div>
+          <div><Badge tone={found.mode === "agent" ? "blue" : "grey"}>{found.mode === "agent" ? "Written by AI" : "Fixed template"}</Badge></div>
           <HowItWorked found={found} />
           <DraftMessage key={found.id} text={found.draft} />
           <div className="row small">
@@ -61,6 +62,6 @@ export function AgentPanel({ data: c }: { data: CaseDetail }) {
           {m.text}
         </blockquote>
       ))}
-    </Panel>
+    </div>
   );
 }

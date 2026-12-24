@@ -3,22 +3,27 @@
  * Feature: agent
  * Moved:   from src/features/case/agent/agent.css. Only the folder changed.
  */
-.agent-cause { font-size: 16.5px; font-weight: 600; }
-.claims { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
-.record { border: 1px solid #d3dce5; cursor: pointer; font-size: 11.5px; background: #edf1f5; color: #42505e; border-radius: 5px; padding: 1px 6px; margin-right: 4px; white-space: nowrap; }
-.record:hover { border-color: var(--navy); }
-.record-fields th { width: 40%; font-size: 13px; }
-.record-fields td, .record-fields th { padding: 6px 8px; overflow-wrap: anywhere; }
+.agent-top { flex-wrap: nowrap; align-items: start; margin-bottom: 12px; }
+.agent-top .button { flex: none; }
+.agent-cause { font-size: 18px; line-height: 1.4; font-weight: 500; max-width: 66ch; }
+.claims { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.claims li::marker { color: var(--amber-mark); }
+.record { border: 1px solid var(--line-strong); cursor: pointer; font-family: var(--mono); font-size: 11.5px; background: var(--field); color: var(--ink-soft); padding: 1px 6px; margin-right: 4px; white-space: nowrap; }
+.record:hover { border-color: var(--deep); color: var(--deep); background: var(--highlight); }
+.record-fields th { width: 40%; }
+.record-fields td, .record-fields th { padding: 7px 8px; overflow-wrap: anywhere; }
 .claim-problem { color: var(--red); }
-.how { border: 1px solid var(--line); border-radius: 9px; padding: 12px 15px; display: grid; gap: 8px; background: #fbfcfd; }
-.how h4 { margin: 4px 0 0; font-size: 13.5px; }
+.how { border: 1px solid var(--line-strong); padding: 11px 16px; background: var(--field); }
+.how > :not(summary) { margin-top: 8px; }
+.how > h4 { margin-top: 16px; }
+.how h4 { margin-bottom: 0; font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
 .reads { margin: 0; padding-left: 20px; display: grid; gap: 7px; }
 .reads .record { margin-top: 3px; }
-.checks { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 14px; }
-.checks li::before { content: "\2713"; color: var(--green); font-weight: 700; margin-right: 7px; }
+.checks { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
+.checks li::before { content: "\2713"; color: var(--green); font-weight: 700; margin-right: 8px; }
 .draft { margin-top: 8px; }
-summary { cursor: pointer; font-weight: 600; }
-blockquote { margin: 12px 0 0; padding: 9px 13px; border-left: 4px solid var(--line); background: #f8fafb; }
-.proposal { border: 1px solid var(--line); border-radius: 8px; padding: 9px 13px; }
-.choice { display: flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 15px; cursor: pointer; }
-.choice:has(input:checked) { border-color: var(--navy); background: #f1f6fb; }
+blockquote { margin: 12px 0 0; padding: 11px 15px; border-left: 3px solid var(--line-strong); background: var(--field); }
+.proposal { border: 1px solid var(--line-strong); background: var(--field); padding: 11px 14px; }
+.choice { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line-strong); padding: 10px 14px; font-size: 15px; cursor: pointer; }
+.choice:hover { border-color: var(--deep); }
+.choice:has(input:checked) { border-color: var(--deep); background: var(--highlight); }

@@ -1,6 +1,9 @@
-.guide-steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 12px; }
-.guide-steps li { counter-increment: step; position: relative; padding-left: 36px; min-height: 26px; color: var(--ink-soft); }
-.guide-steps li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center; background: #e8edf2; color: #42505e; font-weight: 700; font-size: 13px; }
+.guide-steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 14px; }
+.guide-steps li { counter-increment: step; position: relative; padding-left: 42px; min-height: 28px; color: var(--ink-soft); }
+.guide-steps li::before {
+  content: counter(step, decimal-leading-zero); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; display: grid; place-items: center;
+  background: var(--sand); color: var(--ink-soft); font-family: var(--mono); font-weight: 500; font-size: 12px;
+}
 .guide-steps .guide-done { color: var(--ink); }
-.guide-steps .guide-done::before { background: var(--navy); color: #fff; }
+.guide-steps .guide-done::before { background: var(--deep); color: var(--on-deep); }
 .guide-steps p { margin-top: 3px; }
