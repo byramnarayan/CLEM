@@ -207,9 +207,8 @@ The features in `api/v1`, with the part of CLEM they are:
 | `checks` | checks on CLEM's own records |
 | `report` | the Excel case report |
 | `simulator` | the made-up bank and the demo buttons |
-| `auth`, `settings`, `system` | sign-in, limits and costs, live updates and the health check |
 
-Three more folders are not features of the product: `auth` (sign-in), `settings` (limits and costs, with approval) and `system` (live updates and the health check).
+Three more folders are not features of the product: `auth` (sign-in), `settings` (limits and costs, with approval) and `system` (live updates and the health check). In the backend, paths such as `facts/services/readers/` are inside `backend/app/api/v1/`.
 
 The frontend folders:
 
@@ -240,15 +239,15 @@ The API list is at <http://localhost:8000/api/docs>.
 
 ## 5. Change or connect something
 
-- **New bank file format:** write one reader in `facts/adapters/` and add one line to `registry.py`.
+- **New bank file format:** write one reader in `facts/services/readers/` and add one line to `message_reader.py`.
   camt.052, camt.053, camt.054, MT940 and MT950 already work. Send files to `POST /api/bank-files`.
 - **Your own data:** on **Bank feeds**, download the sample CSV or Excel file, fill it in, and load it. CLEM lists every
   mistake with its row and how to fix it. One mistake means that nothing is loaded. The columns are in
-  `facts/upload/columns.py`.
-- **New check:** add one function and one line in `checks/rules.py`. It then appears on the Checks screen.
-- **New kind of problem for the stress test:** add it in `stress/calculate/problems.py` and use it in `run_day.py`.
-- **New test case for the AI agent:** add it to `proof/agent/cases.py`.
-- **New demo button:** add one function and one line in `simulator/scenarios.py`.
+  `facts/services/readers/upload/columns.py`.
+- **New check:** add one function and one line in `checks/services/record_checks.py`. It then appears on the Checks screen.
+- **New kind of problem for the stress test:** add it in `stress/services/problems.py` and use it in `bad_day_test.py`.
+- **New test case for the AI agent:** add it to `proof/services/agent_cases.py`.
+- **New demo button:** add one function and one line in `simulator/services/demo_buttons.py`.
 - **Costs and limits:** change them on the **Settings** screen. A second person approves.
 - **Other language model:** change `GROQ_MODEL`. `backend/app/api/v1/agent/services/groq_client.py` is the only place that calls it.
 - **New table or column:** change `models/`, then in `backend` run
