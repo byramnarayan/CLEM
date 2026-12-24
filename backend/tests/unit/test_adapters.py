@@ -3,9 +3,9 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.api.v1.facts.services.readers.base import BadMessage
+from app.api.v1.facts.services.readers.message_reader import read_message
 from app.api.v1.simulator.services.messages import camt054
-from app.facts.adapters.base import BadMessage
-from app.facts.adapters.registry import read_message
 
 MOMENT = datetime(2026, 1, 5, 8, 0, tzinfo=UTC)
 MT940 = """:20:STMT1

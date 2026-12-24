@@ -26,10 +26,10 @@ from app.api.v1.estimates.services.forecaster import (
     sums_by_slot,
     usual_range,
 )
+from app.api.v1.facts.services.matching.feed_monitor import check_feeds
+from app.api.v1.facts.services.matching.matcher import match_movements
 from app.core.clock import show_time
 from app.core.money import show_money
-from app.facts.feeds.monitor import check_feeds
-from app.facts.matching.matcher import match_movements
 from app.models import Case, ExpectedFlow, Forecast, Match, Movement, ReceiptHistory
 from app.worker.day import Day
 

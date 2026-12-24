@@ -11,6 +11,9 @@ import numpy as np
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.api.v1.facts.services.readers.base import NormalEvent
+from app.api.v1.facts.services.readers.event_ids import load_ids
+from app.api.v1.facts.services.readers.event_store import save_events
 from app.api.v1.simulator.services.bank_data import (
     ACCOUNTS,
     FEEDS,
@@ -26,9 +29,6 @@ from app.core.config import get_settings
 from app.core.database import SCHEMA
 from app.core.security import hash_password
 from app.core.settings_store import CATALOGUE
-from app.facts.adapters.base import NormalEvent
-from app.facts.events.ids import load_ids
-from app.facts.events.store import save_events
 from app.models import (
     Account,
     AppState,

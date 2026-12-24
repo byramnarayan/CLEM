@@ -1,4 +1,9 @@
-"""Says whether each bank feed is working. A quiet account is normal, so we use heartbeats."""
+"""
+File:    app/api/v1/facts/services/matching/feed_monitor.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Says whether each bank feed is working. A quiet account is normal, so we use heartbeats.
+Moved:   from app/facts/feeds/monitor.py. Only the imports changed.
+"""
 from datetime import datetime, timedelta
 
 from app.models import Feed

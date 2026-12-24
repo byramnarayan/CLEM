@@ -1,4 +1,9 @@
-"""One mistake in a file: where it is, and how to fix it."""
+"""
+File:    app/api/v1/facts/services/readers/upload/problems.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: One mistake in a file: where it is, and how to fix it.
+Moved:   from app/facts/upload/problems.py. Only the imports changed.
+"""
 from dataclasses import asdict, dataclass
 
 from app.core.errors import ClemError

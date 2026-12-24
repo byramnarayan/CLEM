@@ -1,4 +1,9 @@
-"""The columns of each kind of file. The sample files and the checks both use this list."""
+"""
+File:    app/api/v1/facts/services/readers/upload/columns.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: The columns of each kind of file. The sample files and the checks both use this list.
+Moved:   from app/facts/upload/columns.py. Only the imports changed.
+"""
 from dataclasses import dataclass
 
 

@@ -1,4 +1,10 @@
-"""Opens a CSV or Excel file safely and returns its rows. It does not look at what the values mean."""
+"""
+File:    app/api/v1/facts/services/readers/upload/read_file.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Opens a CSV or Excel file safely and returns its rows. It does not look at what the values
+         mean.
+Moved:   from app/facts/upload/read_file.py. Only the imports changed.
+"""
 import csv
 import io
 import zipfile
@@ -7,8 +13,8 @@ from itertools import islice
 
 from openpyxl import load_workbook
 
-from app.facts.upload.columns import Column
-from app.facts.upload.problems import BadFile
+from app.api.v1.facts.services.readers.upload.columns import Column
+from app.api.v1.facts.services.readers.upload.problems import BadFile
 
 MOST_BYTES = 5 * 1024 * 1024
 MOST_ROWS = 5000

@@ -6,10 +6,10 @@ from decimal import Decimal
 import pytest
 from openpyxl import Workbook
 
-from app.facts.upload import read_file
-from app.facts.upload.columns import KINDS
-from app.facts.upload.numbers import read_amount
-from app.facts.upload.problems import BadFile
+from app.api.v1.facts.services.readers.upload import read_file
+from app.api.v1.facts.services.readers.upload.columns import KINDS
+from app.api.v1.facts.services.readers.upload.numbers import read_amount
+from app.api.v1.facts.services.readers.upload.problems import BadFile
 
 COLUMNS = KINDS["bank_movements"]
 HEAD = ",".join(c.name for c in COLUMNS)

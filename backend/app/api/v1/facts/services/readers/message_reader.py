@@ -1,9 +1,14 @@
-"""Chooses the right reader for a message. Add a new message type here."""
+"""
+File:    app/api/v1/facts/services/readers/message_reader.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Chooses the right reader for a message. Add a new message type here.
+Moved:   from app/facts/adapters/registry.py. Only the imports changed.
+"""
 from collections.abc import Callable
 
-from app.facts.adapters.base import BadMessage, NormalEvent
-from app.facts.adapters.camt import parse_camt
-from app.facts.adapters.mt940 import parse_mt
+from app.api.v1.facts.services.readers.base import BadMessage, NormalEvent
+from app.api.v1.facts.services.readers.camt import parse_camt
+from app.api.v1.facts.services.readers.mt940 import parse_mt
 
 READERS: dict[str, Callable[[str, str], list[NormalEvent]]] = {
     "camt.052": parse_camt,

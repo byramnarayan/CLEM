@@ -1,17 +1,22 @@
-"""Load your own data from a CSV or Excel file."""
+"""
+File:    app/api/v1/facts/routes.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Load your own data from a CSV or Excel file.
+Moved:   from app/api/routes/uploads.py. Only the imports changed.
+"""
 from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
 from app.api.deps import CurrentUser
 from app.api.v1.cases.services.roles import need
+from app.api.v1.facts.services.readers.file_upload import check_file, load_file
+from app.api.v1.facts.services.readers.upload.columns import KINDS
+from app.api.v1.facts.services.readers.upload.problems import BadFile
+from app.api.v1.facts.services.readers.upload.read_file import MOST_BYTES
+from app.api.v1.facts.services.readers.upload.samples import sample
 from app.core.database import read_together
 from app.core.errors import NotFound
-from app.facts.upload.columns import KINDS
-from app.facts.upload.problems import BadFile
-from app.facts.upload.read_file import MOST_BYTES
-from app.facts.upload.samples import sample
-from app.facts.upload.service import check_file, load_file
 from app.worker.engine import read_clock
 
 router = APIRouter(prefix="/uploads", tags=["Uploads"])

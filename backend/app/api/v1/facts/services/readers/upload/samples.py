@@ -1,12 +1,18 @@
-"""Sample files that always work: they use today's demo date, and times that fit the demo clock."""
+"""
+File:    app/api/v1/facts/services/readers/upload/samples.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Sample files that always work: they use today's demo date, and times that fit the demo
+         clock.
+Moved:   from app/facts/upload/samples.py. Only the imports changed.
+"""
 import csv
 import io
 from datetime import datetime, timedelta
 
 from openpyxl import Workbook
 
+from app.api.v1.facts.services.readers.upload.columns import KINDS
 from app.core.clock import zone
-from app.facts.upload.columns import KINDS
 
 
 def sample(kind: str, ending: str, now: datetime) -> bytes:

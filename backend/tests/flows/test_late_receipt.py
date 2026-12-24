@@ -71,8 +71,8 @@ def test_receipt_that_lands_ends_the_case(demo):
 
 
 def test_same_bank_message_twice_is_saved_once(demo):
+    from app.api.v1.facts.services.readers.message_reader import read_message
     from app.api.v1.simulator.services.messages import camt054
-    from app.facts.adapters.registry import read_message
     from app.worker.engine import change_now
     xml = camt054("TWICE", "NOSTRO-USD-1", "USD", "in", "10", "X-1", "Aldgate Bank", demo.at("12:00"))
     events = read_message("camt.054", xml, "Meridian Bank")

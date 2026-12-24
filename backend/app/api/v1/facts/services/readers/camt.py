@@ -1,4 +1,10 @@
-"""Reads ISO 20022 cash messages: camt.052 (intraday), camt.053 (statement), camt.054 (notice)."""
+"""
+File:    app/api/v1/facts/services/readers/camt.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Reads ISO 20022 cash messages: camt.052 (intraday), camt.053 (statement), camt.054
+         (notice).
+Moved:   from app/facts/adapters/camt.py. Only the imports changed.
+"""
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from xml.etree.ElementTree import Element, ParseError
@@ -6,7 +12,7 @@ from xml.etree.ElementTree import Element, ParseError
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 
-from app.facts.adapters.base import BadMessage, NormalEvent
+from app.api.v1.facts.services.readers.base import BadMessage, NormalEvent
 
 CONTAINERS = ("Rpt", "Stmt", "Ntfctn")
 

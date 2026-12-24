@@ -1,4 +1,10 @@
-"""Reads an amount. The person chooses the format, because 1.234 means different things in different countries."""
+"""
+File:    app/api/v1/facts/services/readers/upload/numbers.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Reads an amount. The person chooses the format, because 1.234 means different things in
+         different countries.
+Moved:   from app/facts/upload/numbers.py. Only the imports changed.
+"""
 import re
 from decimal import Decimal
 

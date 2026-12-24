@@ -3,9 +3,9 @@ from decimal import Decimal
 
 import pytest
 
-from app.facts.upload.columns import KINDS
-from app.facts.upload.samples import sample
-from app.facts.upload.service import check_file, load_file
+from app.api.v1.facts.services.readers.file_upload import check_file, load_file
+from app.api.v1.facts.services.readers.upload.columns import KINDS
+from app.api.v1.facts.services.readers.upload.samples import sample
 from app.models import Event, ExpectedFlow, Movement
 from tests.flows.test_api import client, sign_in  # noqa: F401
 

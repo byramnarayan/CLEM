@@ -1,9 +1,14 @@
-"""Reads older SWIFT statements: MT940 and MT950."""
+"""
+File:    app/api/v1/facts/services/readers/mt940.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Reads older SWIFT statements: MT940 and MT950.
+Moved:   from app/facts/adapters/mt940.py. Only the imports changed.
+"""
 import re
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from app.facts.adapters.base import BadMessage, NormalEvent
+from app.api.v1.facts.services.readers.base import BadMessage, NormalEvent
 
 # :61: value date, optional booking date, credit or debit, amount, type, reference
 LINE_61 = re.compile(

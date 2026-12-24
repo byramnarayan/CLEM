@@ -6,7 +6,7 @@ from fastapi import APIRouter, FastAPI, Request
 from sqlalchemy.exc import OperationalError
 
 from app.api.errors import add_error_answers
-from app.api.routes import auth, overview, settings, uploads
+from app.api.routes import auth, overview, settings
 from app.api.v1.estimates.services.chronos_forecast import chronos
 from app.api.v1.router import FEATURE_ROUTERS
 from app.core.logging import setup_logging
@@ -39,7 +39,7 @@ app = FastAPI(title="CLEM", description="Cash and liquidity exception management
 api = APIRouter(prefix="/api")
 v1 = FEATURE_ROUTERS
 for part in (
-    auth, v1["cases"], v1["report"], overview, uploads, v1["stress"], v1["value"],
+    auth, v1["cases"], v1["report"], overview, v1["facts"], v1["stress"], v1["value"],
     v1["checks"], v1["proof"], v1["learning"], settings, v1["simulator"],
 ):
     api.include_router(getattr(part, "router", part))

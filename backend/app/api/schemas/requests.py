@@ -20,9 +20,3 @@ class SettingAsk(BaseModel):
     key: str = Field(max_length=60)
     value: Decimal
     reason: str = Text
-
-
-class BankFile(BaseModel):
-    format: str = Field(max_length=20)
-    source: str = Field(min_length=2, max_length=40)
-    text: str = Field(max_length=2_000_000)

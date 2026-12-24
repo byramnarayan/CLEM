@@ -1,11 +1,16 @@
-"""Checks one row. Each problem says what is wrong and how to fix it."""
+"""
+File:    app/api/v1/facts/services/readers/upload/fields.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Checks one row. Each problem says what is wrong and how to fix it.
+Moved:   from app/facts/upload/fields.py. Only the imports changed.
+"""
 from datetime import date, datetime, time
 from decimal import Decimal
 
+from app.api.v1.facts.services.readers.upload.numbers import read_amount
+from app.api.v1.facts.services.readers.upload.problems import RowProblem
+from app.api.v1.facts.services.readers.upload.read_file import Row
 from app.core.clock import at_local, show_time, zone
-from app.facts.upload.numbers import read_amount
-from app.facts.upload.problems import RowProblem
-from app.facts.upload.read_file import Row
 from app.reference_cache import Reference
 
 

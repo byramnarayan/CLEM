@@ -1,4 +1,9 @@
-"""Links money that moved to money we expected. Strong rules first, weak rules last."""
+"""
+File:    app/api/v1/facts/services/matching/matcher.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Links money that moved to money we expected. Strong rules first, weak rules last.
+Moved:   from app/facts/matching/matcher.py. Only the imports changed.
+"""
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import timedelta

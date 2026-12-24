@@ -8,12 +8,12 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.api.v1.cases.services.lifecycle import OPEN_STEPS
+from app.api.v1.facts.services.readers.base import NormalEvent
+from app.api.v1.facts.services.readers.event_ids import load_ids
+from app.api.v1.facts.services.readers.event_store import save_events
 from app.core.clock import at_local, zone
 from app.core.database import read_together
 from app.core.settings_store import current_settings, setting_values, value_or_default
-from app.facts.adapters.base import NormalEvent
-from app.facts.events.ids import load_ids
-from app.facts.events.store import save_events
 from app.models import (
     AppState,
     Case,

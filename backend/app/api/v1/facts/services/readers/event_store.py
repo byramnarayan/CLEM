@@ -1,12 +1,17 @@
-"""Saves each bank event once, then turns it into a movement, payment or message."""
+"""
+File:    app/api/v1/facts/services/readers/event_store.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Saves each bank event once, then turns it into a movement, payment or message.
+Moved:   from app/facts/events/store.py. Only the imports changed.
+"""
 from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
+from app.api.v1.facts.services.readers.base import BadMessage, NormalEvent
+from app.api.v1.facts.services.readers.event_ids import NUMBERED, NewIds
 from app.core.money import money
-from app.facts.adapters.base import BadMessage, NormalEvent
-from app.facts.events.ids import NUMBERED, NewIds
 from app.models import BankMessage, Event, ExpectedFlow, Movement, PaymentInstruction
 from app.reference_cache import Reference
 

@@ -1,11 +1,16 @@
-"""Turns the rows of a file into bank events, or into a list of problems. It saves nothing."""
+"""
+File:    app/api/v1/facts/services/readers/upload/check.py
+Feature: Read bank data and match feeds (1, 2)
+Purpose: Turns the rows of a file into bank events, or into a list of problems. It saves nothing.
+Moved:   from app/facts/upload/check.py. Only the imports changed.
+"""
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from app.facts.adapters.base import NormalEvent
-from app.facts.upload.fields import RowReader
-from app.facts.upload.problems import RowProblem
-from app.facts.upload.read_file import Row
+from app.api.v1.facts.services.readers.base import NormalEvent
+from app.api.v1.facts.services.readers.upload.fields import RowReader
+from app.api.v1.facts.services.readers.upload.problems import RowProblem
+from app.api.v1.facts.services.readers.upload.read_file import Row
 from app.worker.day import Day
 
 SOURCE = "uploaded file"
