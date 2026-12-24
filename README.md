@@ -8,16 +8,31 @@ All names, balances and history in this project are made up.
 
 ## 1. How to run it
 
-### Step 1: get the code
+### Step 1: install what you need once
+
+| Tool | For | How to get it on Windows |
+|---|---|---|
+| [Git](https://git-scm.com/downloads) | getting the code | download and install |
+| [uv](https://docs.astral.sh/uv/getting-started/installation/) | the backend (it also installs Python) | `winget install --id=astral-sh.uv -e` |
+| [Node.js](https://nodejs.org) 20.9 or newer | the frontend | download the LTS version |
+| A [Neon](https://neon.tech) database | CLEM's data | free account, see step 3 |
+| [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) | only for way A in step 4 | optional |
+
+Close and open PowerShell after installing, so it finds the new tools.
+
+### Step 2: get the code
 
 ```
-git clone -b spec-1-value-and-proof https://github.com/byramnarayan/CLEM.git
+git clone https://github.com/byramnarayan/CLEM.git
 cd CLEM
 ```
 
-Or open the `spec-1-value-and-proof` branch on GitHub, click **Code**, then **Download ZIP**, and unzip it.
+The code is on the `main` branch. To update it later, run `git pull` in the CLEM folder, then `uv sync` in `backend` and
+`npm install` in `frontend`.
 
-### Step 2: make your private settings file (needed for both ways)
+If you do not use Git, click **Code**, then **Download ZIP** on the GitHub page, and unzip it.
+
+### Step 3: make your private settings file (needed for both ways)
 
 1. In the CLEM folder, copy `.env.example` and name the copy `.env`.
    In PowerShell: `Copy-Item .env.example .env`. On Mac or Linux: `cp .env.example .env`.
@@ -31,9 +46,9 @@ Or open the `spec-1-value-and-proof` branch on GitHub, click **Code**, then **Do
 
 **Never commit `.env` or share it.** Git already ignores it.
 
-### Step 3, way A: run with Docker
+### Step 4, way A: run with Docker
 
-You need [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/), open and running.
+You need Docker Desktop, open and running.
 
 ```
 docker compose up --build
@@ -46,11 +61,10 @@ The first build takes a few minutes. It starts two containers: the backend and t
 - See the messages: `docker compose logs -f`
 - Stop: `docker compose down`
 
-### Step 3, way B: run without Docker
+### Step 4, way B: run without Docker
 
 The backend and the frontend are separate. Each one runs in its own terminal, and each terminal shows its own messages
-and errors. You need [uv](https://docs.astral.sh/uv/getting-started/installation/) for the backend
-(`winget install --id=astral-sh.uv -e`) and [Node.js](https://nodejs.org) 20.9 or newer for the frontend.
+and errors. You need uv and Node.js from step 1.
 
 **Terminal 1, the backend (FastAPI):**
 
