@@ -1,4 +1,9 @@
-"""Who may do what. Checked on the server for every action."""
+"""
+File:    app/api/v1/cases/services/roles.py
+Feature: Case handling (5)
+Purpose: Who may do what. Checked on the server for every action.
+Moved:   from app/cases/roles.py. Only the imports changed.
+"""
 from app.core.errors import NotAllowed
 from app.models import User
 

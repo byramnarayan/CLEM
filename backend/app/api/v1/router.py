@@ -4,15 +4,19 @@ Feature: All
 Purpose: Joins the routers of every feature into one list, in the order the web addresses were
          listed before.
 """
+from app.api.v1.cases import routes as cases
 from app.api.v1.checks import routes as checks
 from app.api.v1.proof import routes as proof
+from app.api.v1.report import routes as report
 from app.api.v1.simulator import routes as simulator
 from app.api.v1.stress import routes as stress
 from app.api.v1.value import routes as value
 
 FEATURE_ROUTERS = {
+    "cases": cases.router,
     "checks": checks.router,
     "proof": proof.router,
+    "report": report.router,
     "simulator": simulator.router,
     "stress": stress.router,
     "value": value.router,

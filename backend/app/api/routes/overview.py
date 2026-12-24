@@ -8,8 +8,8 @@ from sqlalchemy import text
 
 from app.api.deps import CurrentUser
 from app.api.schemas.requests import BankFile
+from app.api.v1.cases.services.roles import need
 from app.api.views.position import position_view
-from app.cases.roles import need
 from app.core.config import get_settings
 from app.core.database import read_together
 from app.core.errors import ClemError

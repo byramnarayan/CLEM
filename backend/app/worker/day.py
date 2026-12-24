@@ -7,7 +7,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from app.cases.lifecycle import OPEN_STEPS
+from app.api.v1.cases.services.lifecycle import OPEN_STEPS
 from app.core.clock import at_local, zone
 from app.core.database import read_together
 from app.core.settings_store import current_settings, setting_values, value_or_default

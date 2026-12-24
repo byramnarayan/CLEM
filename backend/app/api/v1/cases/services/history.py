@@ -1,9 +1,14 @@
-"""Writes the history of a case. Lines are only added, never changed."""
+"""
+File:    app/api/v1/cases/services/history.py
+Feature: Case handling (5)
+Purpose: Writes the history of a case. Lines are only added, never changed.
+Moved:   from app/cases/history.py. Only the imports changed.
+"""
 from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app.cases.lifecycle import check_move
+from app.api.v1.cases.services.lifecycle import check_move
 from app.models import Case, CaseEvent
 
 SYSTEM = "CLEM"

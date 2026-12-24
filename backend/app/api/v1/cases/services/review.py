@@ -1,9 +1,14 @@
-"""Confirm, dismiss, finish and close a case."""
-from app.cases.actions.common import find_open_case, need_reason
-from app.cases.actions.feedback import save_feedback
-from app.cases.history import move_case, record
-from app.cases.lifecycle import ACCEPTING, CLOSED, OWNER_ROLE
-from app.cases.roles import need
+"""
+File:    app/api/v1/cases/services/review.py
+Feature: Case handling (5)
+Purpose: Confirm, dismiss, finish and close a case.
+Moved:   from app/cases/actions/review.py. Only the imports changed.
+"""
+from app.api.v1.cases.services.common import find_open_case, need_reason
+from app.api.v1.cases.services.feedback import save_feedback
+from app.api.v1.cases.services.history import move_case, record
+from app.api.v1.cases.services.lifecycle import ACCEPTING, CLOSED, OWNER_ROLE
+from app.api.v1.cases.services.roles import need
 from app.core.errors import ClemError, Conflict, NotAllowed
 from app.estimates.learning.limits import suggest_limits
 from app.models import Match, User

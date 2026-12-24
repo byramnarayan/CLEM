@@ -3,8 +3,8 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, get_reference
 from app.api.schemas.requests import Answer, SettingAsk
+from app.api.v1.cases.services.settings_actions import answer_change, ask_change
 from app.api.views.common import person
-from app.cases.actions.settings import answer_change, ask_change
 from app.core.database import read_together
 from app.core.settings_store import CATALOGUE, current_settings
 from app.models import SettingChange

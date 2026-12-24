@@ -6,8 +6,8 @@ Moved:   from app/api/routes/proof.py. Only the imports changed.
 from fastapi import APIRouter
 
 from app.api.deps import CurrentUser
+from app.api.v1.cases.services.roles import need
 from app.api.v1.proof.service import proof_jobs, proof_view
-from app.cases.roles import need
 
 router = APIRouter(prefix="/proof", tags=["Model proof"])
 

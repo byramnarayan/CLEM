@@ -5,13 +5,13 @@ Purpose: What the stress page asks for. It only reads the day. Nothing here can 
          reach a bank.
 Moved:   from app/stress/service.py. Only the imports changed.
 """
+from app.api.v1.cases.services.roles import may
 from app.api.v1.stress.services.explain import stress_explained
 from app.api.v1.stress.services.picture import take_picture
 from app.api.v1.stress.services.problems import NO_PROBLEM, Problems
 from app.api.v1.stress.services.result import test_day
 from app.api.v1.stress.services.saved_scenarios_view import all_scenarios
 from app.api.v1.stress.services.weakest_point_finder import smallest_problems
-from app.cases.roles import may
 from app.core.database import read_together
 from app.core.errors import ClemError
 from app.models import User

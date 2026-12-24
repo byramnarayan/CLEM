@@ -8,11 +8,11 @@ from datetime import date
 
 from sqlalchemy import func, select
 
+from app.api.v1.cases.services.common import need_reason
+from app.api.v1.cases.services.roles import need
 from app.api.v1.stress.services.problems import NO_PROBLEM, Problems, read_problems
 from app.api.v1.stress.services.result import test_day
 from app.api.v1.stress.services.stress_run import check_feeds, picture_now
-from app.cases.actions.common import need_reason
-from app.cases.roles import need
 from app.core.clock import local_today, real_now
 from app.core.errors import ClemError, Conflict, NotFound
 from app.models import StressRun, StressScenario, User

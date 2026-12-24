@@ -13,7 +13,7 @@ from sqlalchemy import select
 from app.api.v1.agent.services.investigator import investigate
 from app.api.v1.agent.services.replies import CATEGORIES, read_reply
 from app.api.v1.agent.services.tools.snapshot import take_snapshot
-from app.cases.history import record
+from app.api.v1.cases.services.history import record
 from app.core.database import session_scope
 from app.models import BankMessage, Case, ExpectedFlow, Investigation
 from app.reference_cache import reference_cache

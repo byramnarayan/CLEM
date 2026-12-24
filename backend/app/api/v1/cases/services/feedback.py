@@ -1,9 +1,14 @@
-"""Saves what people say about CLEM's marks and advice. This is what CLEM learns from."""
+"""
+File:    app/api/v1/cases/services/feedback.py
+Feature: Case handling (5)
+Purpose: Saves what people say about CLEM's marks and advice. This is what CLEM learns from.
+Moved:   from app/cases/actions/feedback.py. Only the imports changed.
+"""
 from sqlalchemy import select
 
-from app.cases.actions.common import find_case, find_open_case, need_reason
-from app.cases.history import record
-from app.cases.roles import need
+from app.api.v1.cases.services.common import find_case, find_open_case, need_reason
+from app.api.v1.cases.services.history import record
+from app.api.v1.cases.services.roles import need
 from app.core.clock import real_now
 from app.core.errors import ClemError
 from app.models import Case, Feedback, Investigation, User

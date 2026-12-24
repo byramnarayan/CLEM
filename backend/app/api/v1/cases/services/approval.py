@@ -1,13 +1,18 @@
-"""Propose and approve. The two steps always need two different people."""
+"""
+File:    app/api/v1/cases/services/approval.py
+Feature: Case handling (5)
+Purpose: Propose and approve. The two steps always need two different people.
+Moved:   from app/cases/actions/decide.py. Only the imports changed.
+"""
 from datetime import timedelta
 from decimal import Decimal
 
+from app.api.v1.cases.services.common import find_open_case, need_reason
+from app.api.v1.cases.services.funding import start_funding
+from app.api.v1.cases.services.history import record
+from app.api.v1.cases.services.roles import need
 from app.api.v1.decision.services.cost_calculator import FUNDING
 from app.api.v1.simulator.services.approved import bank_answers_hold
-from app.cases.actions.common import find_open_case, need_reason
-from app.cases.actions.funding import start_funding
-from app.cases.history import record
-from app.cases.roles import need
 from app.core.errors import ClemError, Conflict, NotAllowed
 from app.core.money import money, show_money
 from app.models import Case, Proposal, User

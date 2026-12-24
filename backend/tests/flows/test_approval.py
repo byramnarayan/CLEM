@@ -78,7 +78,7 @@ def test_rejection_needs_a_reason_and_goes_back(demo):
 def test_large_amounts_need_the_senior(demo):
     from decimal import Decimal
 
-    from app.cases.actions.settings import answer_change, ask_change
+    from app.api.v1.cases.services.settings_actions import answer_change, ask_change
     from app.worker.engine import changing
     with changing() as session:
         change = ask_change(session, demo.users["treasurer"], "approval_limit", Decimal(1_000_000), "tighter")

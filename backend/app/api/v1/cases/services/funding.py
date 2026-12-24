@@ -1,9 +1,14 @@
-"""After approval: what CLEM now expects to happen. CLEM does not move money. The bank does."""
+"""
+File:    app/api/v1/cases/services/funding.py
+Feature: Case handling (5)
+Purpose: After approval: what CLEM now expects to happen. CLEM does not move money. The bank does.
+Moved:   from app/cases/actions/funding.py. Only the imports changed.
+"""
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from app.api.v1.cases.services.history import SYSTEM, record
 from app.api.v1.simulator.services.approved import bank_answers_delay, bank_answers_funding
-from app.cases.history import SYSTEM, record
 from app.core.clock import minutes, show_time
 from app.core.money import money
 from app.models import Case, ExpectedFlow, Proposal

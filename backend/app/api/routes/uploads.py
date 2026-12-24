@@ -4,7 +4,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
 from app.api.deps import CurrentUser
-from app.cases.roles import need
+from app.api.v1.cases.services.roles import need
 from app.core.database import read_together
 from app.core.errors import NotFound
 from app.facts.upload.columns import KINDS

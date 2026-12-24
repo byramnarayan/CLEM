@@ -1,9 +1,10 @@
 import pytest
 from sqlalchemy import select, text
 
+from app.api.v1.cases.services import approval as decide
+from app.api.v1.cases.services import review
 from app.api.v1.simulator.services.demo_buttons import play
 from app.api.v1.simulator.services.seed import seed_reference
-from app.cases.actions import decide, review
 from app.core.clock import at_local, zone
 from app.core.database import session_scope
 from app.models import Case, CaseEvent, DecisionCard, ExpectedFlow, Outcome, Proposal, User

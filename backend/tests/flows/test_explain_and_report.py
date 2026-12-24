@@ -69,7 +69,7 @@ def test_the_report_has_the_decision_evidence_and_approvals(client, demo):
 
 
 def test_bank_text_never_becomes_a_formula(client, demo):
-    from app.report.workbook import Report
+    from app.api.v1.report.services.workbook import Report
     report = Report()
     report.sheet("X", [10], [("t", [], [["=1+1"]])])
     cell = load_workbook(BytesIO(report.as_bytes()))["X"]["A2"]

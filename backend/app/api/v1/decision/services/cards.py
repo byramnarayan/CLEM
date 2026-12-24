@@ -6,8 +6,8 @@ Moved:   from app/decision/cards.py. Only the imports changed.
 """
 from datetime import datetime
 
+from app.api.v1.cases.services.history import SYSTEM, record
 from app.api.v1.decision.services.advice_rules import decide
-from app.cases.history import SYSTEM, record
 from app.models import Case, DecisionCard
 from app.worker.day import Day
 

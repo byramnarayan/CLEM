@@ -60,7 +60,7 @@ def _credit(demo, reference: str, amount: str) -> None:
 
 
 def test_weak_match_counts_only_after_a_person_agrees(demo):
-    from app.cases.actions.review import answer_match
+    from app.api.v1.cases.services.review import answer_match
     from app.worker.engine import change_now
     demo.go("13:30")
     _credit(demo, "UNKNOWN-1", "6000000")
@@ -72,7 +72,7 @@ def test_weak_match_counts_only_after_a_person_agrees(demo):
 
 
 def test_rejected_match_becomes_unexpected_cash(demo):
-    from app.cases.actions.review import answer_match
+    from app.api.v1.cases.services.review import answer_match
     from app.worker.engine import change_now
     demo.go("13:30")
     _credit(demo, "UNKNOWN-2", "6000000")

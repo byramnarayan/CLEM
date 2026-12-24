@@ -1,4 +1,10 @@
-"""The allowed steps of a case. No case is dropped: detect, assign, investigate, resolve, accept."""
+"""
+File:    app/api/v1/cases/services/lifecycle.py
+Feature: Case handling (5)
+Purpose: The allowed steps of a case. No case is dropped: detect, assign, investigate, resolve,
+         accept.
+Moved:   from app/cases/lifecycle.py. Only the imports changed.
+"""
 from app.core.errors import Conflict
 
 DETECTED = "detected"

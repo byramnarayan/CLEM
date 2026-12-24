@@ -1,12 +1,17 @@
-"""Saves what really happened beside what CLEM predicted, once the bank confirms it."""
+"""
+File:    app/api/v1/cases/services/outcomes.py
+Feature: Case handling (5)
+Purpose: Saves what really happened beside what CLEM predicted, once the bank confirms it.
+Moved:   from app/cases/outcomes.py. Only the imports changed.
+"""
 from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import select
 
+from app.api.v1.cases.services.history import SYSTEM, move_case, record
+from app.api.v1.cases.services.lifecycle import ACCEPTING
 from app.api.v1.decision.services.plan_progress import part_state
-from app.cases.history import SYSTEM, move_case, record
-from app.cases.lifecycle import ACCEPTING
 from app.core.money import money, show_money
 from app.models import (
     AppState,

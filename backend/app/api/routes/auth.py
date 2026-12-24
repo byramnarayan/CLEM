@@ -2,8 +2,8 @@ from fastapi import APIRouter, Response
 
 from app.api.deps import CurrentUser, get_reference, login_guard
 from app.api.schemas.requests import Login
+from app.api.v1.cases.services.roles import MAY, ROLE_NAMES, may
 from app.api.views.common import person
-from app.cases.roles import MAY, ROLE_NAMES, may
 from app.core.config import get_settings
 from app.core.errors import ClemError
 from app.core.security import COOKIE, MAX_AGE_SECONDS, check_password, make_token

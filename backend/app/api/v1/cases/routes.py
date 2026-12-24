@@ -1,18 +1,23 @@
-from fastapi import APIRouter, Response
+"""
+File:    app/api/v1/cases/routes.py
+Feature: Case handling (5)
+Moved:   from app/api/routes/cases.py. Only the imports changed.
+"""
+from fastapi import APIRouter
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser
-from app.api.schemas.requests import Answer, Dismiss, MarkReview, Note, Opinion, Propose, WhatIf
+from app.api.schemas.requests import Answer
 from app.api.v1.agent.services.agent_jobs import agent_jobs
+from app.api.v1.cases.schemas import Dismiss, MarkReview, Note, Opinion, Propose, WhatIf
+from app.api.v1.cases.services import approval as decide
+from app.api.v1.cases.services import feedback, review
+from app.api.v1.cases.services.case_view import case_detail, list_cases
 from app.api.v1.decision.services.advice_rules import decide as make_card
 from app.api.v1.decision.services.what_if import what_if
-from app.api.views.cases import case_detail, list_cases
-from app.cases.actions import decide, feedback, review
 from app.core.database import read_together
 from app.core.errors import ClemError, NotFound
 from app.models import DecisionCard
-from app.report.case_report import case_report
-from app.report.workbook import EXCEL
 from app.worker.day import Day
 from app.worker.engine import change_now, read_clock
 
@@ -28,13 +33,6 @@ def cases(user: CurrentUser) -> dict:
 @router.get("/{case_id}")
 def case(case_id: int, user: CurrentUser) -> dict:
     return case_detail(case_id, user)
-
-
-@router.get("/{case_id}/report")
-def report(case_id: int, user: CurrentUser) -> Response:
-    """The decision, evidence, approvals and history of one case, as an Excel file."""
-    return Response(case_report(case_detail(case_id, user, for_report=True)), media_type=EXCEL, headers={
-        "Content-Disposition": f'attachment; filename="CLEM-case-{case_id}.xlsx"'})
 
 
 @router.post("/{case_id}/confirm")

@@ -11,42 +11,9 @@ class Login(BaseModel):
     password: str = Field(max_length=200)
 
 
-class Note(BaseModel):
-    note: str = Text
-
-
-class Dismiss(BaseModel):
-    reason_code: str = Field(max_length=40)
-    reason: str = Text
-
-
-class Propose(BaseModel):
-    card_version: int
-    option: str = Field(max_length=30)
-    reason: str = Text
-
-
 class Answer(BaseModel):
     approve: bool
     reason: str = Text
-
-
-class MarkReview(BaseModel):
-    critical: bool
-    reason_code: str = Field(max_length=40)
-    reason: str = Text
-
-
-class Opinion(BaseModel):
-    about: str = Field(pattern="^(advice|explanation)$")
-    useful: bool
-    reason: str = Text
-
-
-class WhatIf(BaseModel):
-    chance_not_arriving: float | None = Field(default=None, ge=0, le=1)
-    cost_of_failing: float | None = Field(default=None, ge=0, le=1e9)
-    borrowing_rate: float | None = Field(default=None, ge=0, le=100)
 
 
 class SettingAsk(BaseModel):

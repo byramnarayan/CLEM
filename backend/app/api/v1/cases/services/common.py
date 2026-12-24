@@ -1,3 +1,8 @@
+"""
+File:    app/api/v1/cases/services/common.py
+Feature: Case handling (5)
+Moved:   from app/cases/actions/common.py. Only the imports changed.
+"""
 from app.core.errors import ClemError, Conflict, NotFound
 from app.models import Case
 from app.worker.day import Day

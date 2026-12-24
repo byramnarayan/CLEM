@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from sqlalchemy import select
 
-from app.cases.actions.common import find_case
+from app.api.v1.cases.services.common import find_case
 from app.core.clock import show_time
 from app.core.database import read_only_scope, read_together
 from app.core.money import show_money

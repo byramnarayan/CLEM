@@ -1,8 +1,13 @@
-"""Every open case has a clock. First a reminder, then the on-call senior takes over."""
+"""
+File:    app/api/v1/cases/services/deadline_clock.py
+Feature: Case handling (5)
+Purpose: Every open case has a clock. First a reminder, then the on-call senior takes over.
+Moved:   from app/cases/clocks.py. Only the imports changed.
+"""
 from datetime import datetime, timedelta
 
-from app.cases.history import SYSTEM, record
-from app.cases.lifecycle import ACCEPTING
+from app.api.v1.cases.services.history import SYSTEM, record
+from app.api.v1.cases.services.lifecycle import ACCEPTING
 from app.core.clock import show_time
 from app.models import Case, Proposal
 from app.worker.day import Day

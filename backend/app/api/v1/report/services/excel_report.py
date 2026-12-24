@@ -1,8 +1,13 @@
-"""One case as an Excel file: the decision, the evidence, the approvals and the history."""
+"""
+File:    app/api/v1/report/services/excel_report.py
+Feature: Checks and report (11)
+Purpose: One case as an Excel file: the decision, the evidence, the approvals and the history.
+Moved:   from app/report/case_report.py. Only the imports changed.
+"""
 from datetime import datetime
 
+from app.api.v1.report.services.workbook import Report
 from app.core.clock import zone
-from app.report.workbook import Report
 
 STATUS = {"pending": "Waiting for approval", "approved": "Approved", "rejected": "Rejected", "stale": "Out of date",
           "failed": "Funding did not arrive"}

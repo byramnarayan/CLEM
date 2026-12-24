@@ -3,8 +3,8 @@ from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, get_reference
 from app.api.schemas.requests import Answer
+from app.api.v1.cases.services.roles import need
 from app.api.v1.simulator.services.practice_feedback import add_practice_feedback
-from app.cases.roles import need
 from app.core.config import get_settings
 from app.core.database import read_together
 from app.estimates.learning import service

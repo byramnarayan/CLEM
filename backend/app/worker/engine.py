@@ -7,8 +7,8 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.v1.cases.services.deadline_clock import reminder_time
 from app.api.v1.simulator.services.fake_bank import SimulatedBank
-from app.cases.clocks import reminder_time
 from app.core.clock import minutes
 from app.core.database import read_together, session_scope
 from app.core.errors import ClemError

@@ -1,11 +1,16 @@
-"""Change a cost or limit. One person asks and another person approves."""
+"""
+File:    app/api/v1/cases/services/settings_actions.py
+Feature: Case handling (5)
+Purpose: Change a cost or limit. One person asks and another person approves.
+Moved:   from app/cases/actions/settings.py. Only the imports changed.
+"""
 from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.cases.actions.common import need_reason
-from app.cases.roles import need
+from app.api.v1.cases.services.common import need_reason
+from app.api.v1.cases.services.roles import need
 from app.core.clock import real_now
 from app.core.errors import ClemError, Conflict, NotAllowed
 from app.core.settings_store import CATALOGUE, current_settings

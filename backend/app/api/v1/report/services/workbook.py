@@ -1,4 +1,9 @@
-"""A small helper that writes plain, readable Excel sheets."""
+"""
+File:    app/api/v1/report/services/workbook.py
+Feature: Checks and report (11)
+Purpose: A small helper that writes plain, readable Excel sheets.
+Moved:   from app/report/workbook.py. Only the imports changed.
+"""
 from collections.abc import Iterable
 from datetime import datetime
 from io import BytesIO
