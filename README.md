@@ -193,8 +193,9 @@ The features in `api/v1`, with the part of CLEM they are:
 | `checks` | checks on CLEM's own records |
 | `report` | the Excel case report |
 | `simulator` | the made-up bank and the demo buttons |
+| `auth`, `settings`, `system` | sign-in, limits and costs, live updates and the health check |
 
-Files in `api/routes` and `api/views` (sign-in, settings, cash position, feeds, live updates) have not moved yet.
+Three more folders are not features of the product: `auth` (sign-in), `settings` (limits and costs, with approval) and `system` (live updates and the health check).
 
 The API list is at <http://localhost:8000/api/docs>.
 
