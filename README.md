@@ -197,6 +197,22 @@ The features in `api/v1`, with the part of CLEM they are:
 
 Three more folders are not features of the product: `auth` (sign-in), `settings` (limits and costs, with approval) and `system` (live updates and the health check).
 
+The frontend folders:
+
+```
+frontend/src/
+  app/         the addresses. (screens)/ has one folder for each page, api/ is the one door to FastAPI
+  api/         every call to the backend. One folder for each subject:
+               requests.ts (the calls), types.ts (the shapes), hooks.ts (loading data in a screen)
+               core/ sends the request, turns a failure into an error, and refreshes the screens
+  server/      gateway/ runs only on the Next.js server: passes calls to FastAPI, safe headers, time limit, log
+  features/    one folder for each part of CLEM: cases, agent, decision, facts, estimates (and estimates/learning),
+               value, proof, stress, checks, settings, auth. Each has components/ (what is shown)
+               and, where it has some, services/ (the words and rules for its screens)
+  components/  parts that several screens use: layout, ui, charts, demo, guide, explain
+  auth/  lib/  styles/
+```
+
 The API list is at <http://localhost:8000/api/docs>.
 
 | Job | What does it |
@@ -225,7 +241,7 @@ The API list is at <http://localhost:8000/api/docs>.
   `uv run alembic revision --autogenerate -m "what changed"`. CLEM applies it at the next start.
 - **New backend call in the frontend:** add its shape to `types.ts` and one line to `requests.ts` in the right folder of
   `src/api`. No other file in the frontend knows a backend address.
-- **New screen:** make its folder in `src/features`, a small `page.tsx` in `src/app/(screens)`, and one line in the menu
+- **New screen:** make its folder in `src/features/<feature>/components`, a small `page.tsx` in `src/app/(screens)`, and one line in the menu
   in `src/components/layout/Shell.tsx`.
 
 **Add Chronos.** It needs a few GB more space. In `backend`, run `uv sync --extra chronos`, then
