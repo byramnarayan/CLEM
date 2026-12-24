@@ -1,6 +1,11 @@
+/**
+ * File:    src/features/proof/components/agent/AgentCases.tsx
+ * Feature: proof
+ * Moved:   from src/features/proof/agent/AgentCases.tsx. Only the imports changed.
+ */
 import type { AgentCaseResult } from "@/api/proof/types";
 import { Badge } from "@/components/ui/Badge";
-import { caseVerdict } from "../words";
+import { caseVerdict } from "../../services/words";
 
 /** Every case with its right answer, so people can judge the marks themselves. Problems come first. */
 export function AgentCases({ cases }: { cases: AgentCaseResult[] }) {

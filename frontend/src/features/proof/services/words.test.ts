@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/proof/services/words.test.ts
+ * Feature: proof
+ * Moved:   from src/features/proof/words.test.ts. Only the imports changed.
+ */
 import { expect, test } from "vitest";
 import type { AgentCaseResult } from "@/api/proof/types";
 import { caseVerdict, modelName, rangeVerdict } from "./words";

@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/proof/components/TestHead.tsx
+ * Feature: proof
+ * Moved:   from src/features/proof/TestHead.tsx. Only the imports changed.
+ */
 import { useSend } from "@/api/core/useSend";
 import { proofApi } from "@/api/proof/requests";
 import type { SavedTest } from "@/api/proof/types";

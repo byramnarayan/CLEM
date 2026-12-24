@@ -1,9 +1,14 @@
+/**
+ * File:    src/features/proof/components/ForecastProof.tsx
+ * Feature: proof
+ * Moved:   from src/features/proof/ForecastProof.tsx. Only the imports changed.
+ */
 import type { ProofView } from "@/api/proof/types";
 import { Badge } from "@/components/ui/Badge";
 import { Panel } from "@/components/ui/Panel";
 import { percent } from "@/lib/format";
 import { TestHead } from "./TestHead";
-import { modelName, rangeVerdict } from "./words";
+import { modelName, rangeVerdict } from "../services/words";
 
 export function ForecastProof({ test, running }: { test: ProofView["forecast"]; running: string | null }) {
   const models = test?.result.models ?? [];

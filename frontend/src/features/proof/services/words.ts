@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/proof/services/words.ts
+ * Feature: proof
+ * Moved:   from src/features/proof/words.ts. Only the imports changed.
+ */
 import type { AgentCaseResult } from "@/api/proof/types";
 import type { Tone } from "@/components/ui/Badge";
 

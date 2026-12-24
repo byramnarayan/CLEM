@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/proof/components/LearningProof.tsx
+ * Feature: proof
+ * Moved:   from src/features/proof/LearningProof.tsx. Only the imports changed.
+ */
 import Link from "next/link";
 import type { ProofView } from "@/api/proof/types";
 import { Badge } from "@/components/ui/Badge";

@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/proof/components/ProofPage.tsx
+ * Feature: proof
+ * Moved:   from src/features/proof/ProofPage.tsx. Only the imports changed.
+ */
 "use client";
 
 import { useProof } from "@/api/proof/hooks";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ProofPage } from "@/features/proof/ProofPage";
+import { ProofPage } from "@/features/proof/components/ProofPage";
 
 export const metadata: Metadata = { title: "Proof" };
 

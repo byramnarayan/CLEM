@@ -1,3 +1,8 @@
+/**
+ * File:    src/features/proof/components/agent/AgentProof.tsx
+ * Feature: proof
+ * Moved:   from src/features/proof/agent/AgentProof.tsx. Only the imports changed.
+ */
 import type { ProofView } from "@/api/proof/types";
 import { Panel } from "@/components/ui/Panel";
 import { TestHead } from "../TestHead";
