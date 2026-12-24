@@ -6,8 +6,9 @@ from types import SimpleNamespace as Row
 import pytest
 from sqlalchemy import text
 
-from app.checks import rules, service
-from app.checks.facts import read_facts
+from app.api.v1.checks.services import check_run as service
+from app.api.v1.checks.services import record_checks as rules
+from app.api.v1.checks.services.check_facts import read_facts
 from app.core.database import session_scope
 
 

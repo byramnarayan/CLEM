@@ -1,8 +1,13 @@
-"""Runs every check and gives a plain answer: pass, fail or not checked."""
+"""
+File:    app/api/v1/checks/services/check_run.py
+Feature: Checks and report (11)
+Purpose: Runs every check and gives a plain answer: pass, fail or not checked.
+Moved:   from app/checks/service.py. Only the imports changed.
+"""
 import logging
 
-from app.checks.facts import CheckFacts, read_facts
-from app.checks.rules import CHECKS, Check
+from app.api.v1.checks.services.check_facts import CheckFacts, read_facts
+from app.api.v1.checks.services.record_checks import CHECKS, Check
 from app.core.clock import real_now
 
 log = logging.getLogger("clem.checks")

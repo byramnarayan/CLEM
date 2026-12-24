@@ -1,4 +1,10 @@
-"""Reads what the checks need: the day as CLEM uses it, and the same facts straight from the bank's messages."""
+"""
+File:    app/api/v1/checks/services/check_facts.py
+Feature: Checks and report (11)
+Purpose: Reads what the checks need: the day as CLEM uses it, and the same facts straight from the
+         bank's messages.
+Moved:   from app/checks/facts.py. Only the imports changed.
+"""
 from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal

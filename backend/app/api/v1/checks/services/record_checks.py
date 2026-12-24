@@ -1,7 +1,9 @@
 """
-The five checks. Each one returns the records that are wrong, and the records that it could not look at.
-
-Add a check here, and it appears on the page.
+File:    app/api/v1/checks/services/record_checks.py
+Feature: Checks and report (11)
+Purpose: The five checks. Each one returns the records that are wrong, and the records that it could
+         not look at. Add a check here, and it appears on the page.
+Moved:   from app/checks/rules.py. Only the imports changed.
 """
 from collections import defaultdict
 from collections.abc import Callable
@@ -9,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
 
-from app.checks.facts import CheckFacts, bank_balances
+from app.api.v1.checks.services.check_facts import CheckFacts, bank_balances
 from app.core.clock import show_time
 from app.core.money import show_money
 from app.worker.day import USABLE_IN
