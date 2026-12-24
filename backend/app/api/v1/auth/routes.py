@@ -1,9 +1,14 @@
+"""
+File:    app/api/v1/auth/routes.py
+Feature: Sign-in
+Moved:   from app/api/routes/auth.py. Only the imports changed.
+"""
 from fastapi import APIRouter, Response
 
 from app.api.deps import CurrentUser, get_reference, login_guard
-from app.api.schemas.requests import Login
+from app.api.v1.auth.schemas import Login
+from app.api.v1.cases.services.case_rows import person
 from app.api.v1.cases.services.roles import MAY, ROLE_NAMES, may
-from app.api.views.common import person
 from app.core.config import get_settings
 from app.core.errors import ClemError
 from app.core.security import COOKIE, MAX_AGE_SECONDS, check_password, make_token

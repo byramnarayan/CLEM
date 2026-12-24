@@ -10,14 +10,18 @@ from fastapi.responses import Response
 
 from app.api.deps import CurrentUser
 from app.api.v1.cases.services.roles import need
+from app.api.v1.facts.schemas import BankFile
+from app.api.v1.facts.services.readers.base import BadMessage
 from app.api.v1.facts.services.readers.file_upload import check_file, load_file
+from app.api.v1.facts.services.readers.message_reader import read_message
 from app.api.v1.facts.services.readers.upload.columns import KINDS
 from app.api.v1.facts.services.readers.upload.problems import BadFile
 from app.api.v1.facts.services.readers.upload.read_file import MOST_BYTES
 from app.api.v1.facts.services.readers.upload.samples import sample
 from app.core.database import read_together
-from app.core.errors import NotFound
-from app.worker.engine import read_clock
+from app.core.errors import ClemError, NotFound
+from app.worker.day import Day
+from app.worker.engine import change_now, read_clock
 
 router = APIRouter(prefix="/uploads", tags=["Uploads"])
 
@@ -59,3 +63,33 @@ async def _body(request: Request) -> bytes:
         if len(data) > MOST_BYTES:
             raise BadFile("The file is larger than 5 MB. Split it into smaller files.")
     return bytes(data)
+
+
+feeds_router = APIRouter(tags=["Overview"])  # /feeds and /bank-files have no prefix
+
+
+def _today() -> Day:
+    return Day(None, read_together(read_clock)[0]["now"])
+
+
+@feeds_router.get("/feeds")
+def feeds(user: CurrentUser) -> dict:
+    day = _today()
+    return {"now": day.now, "feeds": [{
+        "id": f.id, "code": f.code, "name": f.name, "state": f.state, "last_signal": f.last_heartbeat,
+        "limit_minutes": f.limit_minutes,
+        "accounts": [a.name for a in day.reference.accounts.values() if a.feed_id == f.id],
+    } for f in day.feeds.values()]}
+
+
+@feeds_router.post("/bank-files")
+def bank_file(body: BankFile, user: CurrentUser) -> dict:
+    """Read a real bank file: camt.052, camt.053, camt.054, MT940 or MT950. Reading it twice is safe."""
+    need(user, "load_files")
+    try:
+        events = read_message(body.format, body.text, body.source)
+
+        new = change_now(lambda pipeline: pipeline.day.save_events(events))
+    except BadMessage as error:
+        raise ClemError(str(error), "bad_message") from error
+    return {"entries": len(events), "new": new, "already_known": len(events) - new}

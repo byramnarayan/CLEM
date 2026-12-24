@@ -1,4 +1,10 @@
-"""Cash on every account: what is confirmed, what is expected, and what the balance may look like."""
+"""
+File:    app/api/v1/estimates/services/position_view.py
+Feature: Predict cash (3)
+Purpose: Cash on every account: what is confirmed, what is expected, and what the balance may look
+         like.
+Moved:   from app/api/views/position.py. Only the imports changed.
+"""
 from datetime import datetime, timedelta
 
 from app.api.v1.estimates.services.forecaster import SLOT

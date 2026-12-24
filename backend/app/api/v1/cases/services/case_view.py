@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.api.v1.agent.services.agent_jobs import agent_jobs
 from app.api.v1.agent.services.proof_records import CHECKS
 from app.api.v1.agent.services.replies import CATEGORIES
+from app.api.v1.cases.services.case_rows import case_row, person
 from app.api.v1.cases.services.common import find_case
 from app.api.v1.cases.services.feedback import MARK_REASONS
 from app.api.v1.cases.services.lifecycle import ACCEPTING, OWNER_ROLE
@@ -19,7 +20,6 @@ from app.api.v1.decision.services.plan_progress import parts_view
 from app.api.v1.estimates.learning.services.features import LABELS
 from app.api.v1.estimates.learning.services.similar_cases import similar_correction
 from app.api.v1.estimates.learning.services.small_model import why
-from app.api.views.common import case_row, person
 from app.core.database import read_together
 from app.models import (
     BankMessage,

@@ -1,3 +1,8 @@
+"""
+File:    app/api/v1/cases/services/case_rows.py
+Feature: Case handling (5)
+Moved:   from app/api/views/common.py. Only the imports changed.
+"""
 from app.models import Case, User
 from app.reference_cache import Reference
 
