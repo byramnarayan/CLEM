@@ -1,4 +1,5 @@
 /** The sentences of the guide. They are built from the case itself, so they are never out of date. */
+import type { StressResult } from "@/api/stress";
 import type { AccountView, CaseDetail, ValueCase } from "@/api/types";
 import { exactMoney, money, time } from "@/lib/format";
 
@@ -12,6 +13,14 @@ export function dayStarts(accounts: AccountView[]): string {
   if (!account || !payment || !receipt) throw new Error("The demo payments were not found. Please start again.");
   return `Our bank must pay ${money(payment.amount, account.currency)} at ${time(payment.due_at)}. ` +
     `It expects ${money(receipt.amount, account.currency)} from ${receipt.party} first.`;
+}
+
+export function ifMoneyIsLate(result: StressResult): string {
+  const payment = result.payments.find((p) => p.reference === PAYMENT);
+  if (!payment) throw new Error("The demo payment has already left. Please start the guide again.");
+  const name = `the ${money(payment.amount, payment.currency)} payment at ${time(payment.due_at)}`;
+  return payment.answer === "pays" ? `CLEM tests this before it happens. Without that receipt, ${name} still has enough cash.`
+    : `CLEM tests this before it happens. Without that receipt, ${name} is ${money(payment.short, payment.currency)} short.`;
 }
 
 export function moneyIsLate(c: CaseDetail): string {

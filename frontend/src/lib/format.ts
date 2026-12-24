@@ -18,6 +18,11 @@ export function dateTime(value: string): string {
   }).format(new Date(value));
 }
 
+/** A calendar date without a time, such as a review date. */
+export function date(value: string): string {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value));
+}
+
 const SYMBOLS: Record<string, string> = { USD: "$", INR: "₹" };
 
 /** money(3000000) is "$3M", money(441.67) is "$442". */

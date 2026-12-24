@@ -1,4 +1,5 @@
 import type { Card } from "@/api/types";
+import { PartList } from "../plan/PartList";
 import { Badge } from "@/components/ui/Badge";
 import { money } from "@/lib/format";
 
@@ -15,6 +16,7 @@ export function OptionsTable({ card, currency }: { card: Card; currency: string 
             <tr key={o.id} className={o.available ? "" : "option-off"}>
               <td>
                 <strong>{o.label}</strong> {o.id === card.option && <Badge tone="teal">{card.advice === "wait" ? "Ready if needed" : "Advised"}</Badge>}
+                {o.parts && <PartList parts={o.parts} currency={currency} />}
                 {o.why_not && <div className="small">Not available. {o.why_not}.</div>}
               </td>
               <td className="number">{money(o.cost_if_needed, currency)}</td>

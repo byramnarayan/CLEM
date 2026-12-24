@@ -44,14 +44,14 @@ def owners(facts: CheckFacts) -> Found:
         gone += ["no deadline"] if case.clock_ends_at is None else []
         if gone:
             found.wrong.append(f"Case {case.id} has {' and '.join(gone)}: {case.title}")
-    found.looked_at = f"{len(cases)} open cases"
+    found.looked_at = f"open cases: {len(cases)}"
     return found
 
 
 def two_people(facts: CheckFacts) -> Found:
     decided = [p for p in facts.proposals if p.decided_by_id is not None]
     users = facts.day.reference.users
-    return Found(f"{len(decided)} answered proposals", [
+    return Found(f"answered proposals: {len(decided)}", [
         f"Proposal {p.id} on case {p.case_id}: {users[p.decided_by_id].name} proposed it and also answered it"
         for p in decided if p.decided_by_id == p.proposed_by_id])
 
@@ -59,7 +59,7 @@ def two_people(facts: CheckFacts) -> Found:
 def counted_once(facts: CheckFacts) -> Found:
     """The same bank message, or the same money, must not add to a balance twice."""
     used = [m for m in facts.day.movements if m.direction == "out" or m.status in USABLE_IN]
-    found, by_message, matched = Found(f"{len(used)} movements that count in a balance"), defaultdict(list), \
+    found, by_message, matched = Found(f"movements that count in a balance: {len(used)}"), defaultdict(list), \
         defaultdict(Decimal)
     for m in used:
         by_message[m.event_id].append(m)
@@ -77,7 +77,7 @@ def counted_once(facts: CheckFacts) -> Found:
 
 
 def feeds(facts: CheckFacts) -> Found:
-    day, found = facts.day, Found(f"{len(facts.day.feeds)} bank feeds")
+    day, found = facts.day, Found(f"bank feeds: {len(facts.day.feeds)}")
     for feed in day.feeds.values():
         if day.now - feed.last_heartbeat > timedelta(minutes=feed.limit_minutes):
             found.wrong.append(f"{feed.name}: last signal at {show_time(feed.last_heartbeat)}, and its limit is "

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Card, CaseDetail } from "@/api/types";
 import { ChanceBar } from "@/components/charts/ChanceBar";
+import { HowCalculated } from "@/components/explain/HowCalculated";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -44,7 +45,9 @@ export function DecisionCard({ data, card }: { data: CaseDetail; card: Card }) {
           <Button onClick={() => setOpen("what-if")}>Try other numbers</Button>
         )}
         <Button onClick={() => setOpen("check")}>Check this card</Button>
+        <a className="button button-plain" href={`/api/cases/${data.id}/report`} download>Download the case report</a>
       </div>
+      <HowCalculated notes={card.explain} />
       {open === "what-if" && (
         <Dialog title="Try other numbers" onClose={() => setOpen(null)}><WhatIf id={data.id} card={card} currency={data.currency} /></Dialog>
       )}

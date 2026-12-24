@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import type { StressResult } from "@/api/stress";
 import type { CaseDetail, ValueCase } from "@/api/types";
 import { decideWithTwoPeople, moveClockTo, type Tools } from "./actions";
-import { moneyIsLate, theResult } from "./story";
+import { STEPS } from "./steps";
+import { ifMoneyIsLate, moneyIsLate, theResult } from "./story";
 
 /** A pretend server that keeps the same rules: one person asks, another approves. */
 function pretend(start: "none" | "pending" | "approved" = "none", canSwitch = true) {
@@ -48,6 +50,22 @@ describe("the clock", () => {
     expect(post).not.toHaveBeenCalled();
     await moveClockTo(tools, "14:35");
     expect(post).toHaveBeenCalledWith("/demo/jump", { to: "14:35" });
+  });
+});
+
+describe("the bad day step", () => {
+  it("only runs a test and opens the page with the same problem", async () => {
+    const payment = { reference: "CLR-4471", amount: 8e6, due_at: "2026-01-05T09:00:00Z", currency: "USD", answer: "fails", short: 3e6 };
+    const post = vi.fn(async () => ({ result: { payments: [payment] } }));
+    const open = vi.fn();
+    const step = STEPS.find((s) => s.title === "Test a bad day")!;
+    const { sentence } = await step.run({ get: vi.fn() as unknown as Tools["get"], post, switchTo: null, open });
+    expect(post.mock.calls).toEqual([["/stress/try", { late_receipts: ["KST-88210"] }]]);
+    expect(open).toHaveBeenCalledWith("/stress?late=KST-88210");
+    expect(sentence).toContain("the $8M payment at 14:30 is $3M short");
+  });
+  it("stops when the payment has already left", () => {
+    expect(() => ifMoneyIsLate({ payments: [] } as unknown as StressResult)).toThrow("start the guide again");
   });
 });
 

@@ -30,7 +30,7 @@ def test_a_healthy_day_passes(demo):
     demo.go("14:35")
     found = answers()
     assert {k: c["state"] for k, c in found.items()} == ALL_PASS
-    assert found["two_people"]["looked_at"] == "1 answered proposals"
+    assert found["two_people"]["looked_at"] == "answered proposals: 1"
     assert all(c["checked_at"] for c in found.values())
 
 

@@ -33,7 +33,7 @@ def case(case_id: int, user: CurrentUser) -> dict:
 @router.get("/{case_id}/report")
 def report(case_id: int, user: CurrentUser) -> Response:
     """The decision, evidence, approvals and history of one case, as an Excel file."""
-    return Response(case_report(case_detail(case_id, user)), media_type=EXCEL, headers={
+    return Response(case_report(case_detail(case_id, user, for_report=True)), media_type=EXCEL, headers={
         "Content-Disposition": f'attachment; filename="CLEM-case-{case_id}.xlsx"'})
 
 

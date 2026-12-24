@@ -5,9 +5,9 @@ import { STEPS } from "./steps";
 import { useGuide } from "./useGuide";
 import "./guide.css";
 
-const EXPLAIN_STEP = 3;
+const EXPLAIN_STEP = 4;
 
-/** Five steps for a person who is new to banking. One sentence and one button at a time. */
+/** Six steps for a person who is new to banking. One sentence and one button at a time. */
 export function GuidePanel({ onClose }: { onClose: () => void }) {
   const guide = useGuide();
   const { done, busy, next } = guide;
@@ -31,7 +31,7 @@ export function GuidePanel({ onClose }: { onClose: () => void }) {
           {next && <Button kind="main" disabled={busy} onClick={guide.runNext}>{guide.error ? "Try again" : next.button}</Button>}
           {(done.length > 0 || guide.error) && <Button disabled={busy} onClick={guide.startAgain}>Start again</Button>}
         </div>
-        {!next && <p className="small">That is the whole story: find it, explain it, decide together, and check the result.</p>}
+        {!next && <p className="small">That is the whole story: test the day, find the problem, explain it, decide together, and check the result.</p>}
       </div>
     </aside>
   );

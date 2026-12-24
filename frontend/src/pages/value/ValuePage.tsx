@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useValue } from "@/api/hooks";
+import { HowCalculated } from "@/components/explain/HowCalculated";
 import { Badge } from "@/components/ui/Badge";
 import { Panel } from "@/components/ui/Panel";
 import { Empty, Loaded } from "@/components/ui/Status";
@@ -25,6 +26,7 @@ export function ValuePage() {
             <ValueFigures key={t.currency} totals={t} chosen={chosen?.name ?? null}
               onChoose={(name, cases) => setChosen(chosen?.name === name ? null : { name, cases })} />
           ))}
+          {v.explain.length > 0 && <Panel><HowCalculated notes={v.explain} /></Panel>}
           {v.cases.length > 0 && <ValueCases rows={v.cases} only={chosen} onClear={() => setChosen(null)} />}
           {v.holds.length > 0 && <HeldPayments rows={v.holds} />}
         </div>

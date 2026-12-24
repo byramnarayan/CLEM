@@ -8,9 +8,8 @@ import { UserMenu } from "./UserMenu";
 import "./Shell.css";
 
 const PAGES = [
-  ["/", "Exceptions"], ["/position", "Cash position"], ["/value", "Value"], ["/feeds", "Bank feeds"], ["/learning", "Learning"],
-  ["/proof", "Proof"],
-  ["/settings", "Settings"],
+  ["/", "Exceptions"], ["/position", "Cash position"], ["/stress", "Stress the day"], ["/value", "Value"],
+  ["/feeds", "Bank feeds"], ["/checks", "Checks"], ["/learning", "Learning"], ["/proof", "Proof"], ["/settings", "Settings"],
 ];
 
 /** The frame around every page: menu, business clock, person and demo controls. */

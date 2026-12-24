@@ -2,6 +2,15 @@
 export interface Person { id: number; name: string; role: string; username: string; role_name?: string }
 export interface Me extends Person { role_name: string; may: string[]; timezone: string }
 
+/** One "How is this calculated?" note. */
+export interface Note { title: string; formula: string; figures: { name: string; value: string }[]; limit: string }
+
+/** One step of a combined funding plan. The state is there only after somebody proposed it. */
+export interface PlanPart {
+  kind: "borrow" | "own_cash" | "delay"; label: string; amount: number; cost: number;
+  state?: "planned" | "waiting" | "done" | "failed";
+}
+
 export type Advice = "wait" | "act" | "accept_risk" | "hold" | "no_action" | "no_advice";
 
 export interface CaseRow {
@@ -14,7 +23,7 @@ export interface CaseRow {
 
 export interface Option {
   id: string; label: string; cost_if_needed: number; cost_if_not_needed: number; available: boolean;
-  why_not: string | null;
+  why_not: string | null; parts?: PlanPart[];
 }
 
 export interface ArrivalFact {
@@ -31,10 +40,12 @@ export interface Card {
   payment: { reference: string; party: string; amount: number; due_at: string; hard_deadline: boolean } | null;
   receipts: { id: number; label: string; amount: number; late: boolean; chance: number }[];
   arrival_facts: ArrivalFact[]; feed_ok: boolean; many_late: boolean; scheduled?: number | null; actual?: number;
+  missing?: number; explain: Note[];
 }
 
 export interface Proposal {
-  id: number; card_version: number; option: string; amount: number; reason: string; status: string;
+  id: number; card_version: number; option: string; label: string; parts: PlanPart[] | null; amount: number;
+  reason: string; status: string;
   proposed_by: Person; proposed_at: string; decided_by: Person | null; decided_at: string | null;
   decision_reason: string | null;
 }
@@ -128,7 +139,7 @@ export interface ValueTotals {
   minutes_to_decide: { average: number | null; cases: number[] }; not_known: number[];
 }
 export interface ValueView {
-  now: string; totals: ValueTotals[]; cases: ValueCase[];
+  now: string; totals: ValueTotals[]; cases: ValueCase[]; explain: Note[];
   holds: { id: number; title: string; currency: string; actual: number | null; scheduled: number | null; decision: string | null }[];
 }
 

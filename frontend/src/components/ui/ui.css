@@ -6,7 +6,7 @@
 .badge-blue { background: var(--blue-soft); color: #1b5296; }
 .badge-teal { background: var(--teal-soft); color: #0b5b55; }
 
-.button { border-radius: 7px; border: 1px solid #b8c4d0; background: #fff; padding: 7px 14px; cursor: pointer; font-weight: 600; }
+.button { display: inline-block; text-decoration: none; color: inherit; font-size: inherit; border-radius: 7px; border: 1px solid #b8c4d0; background: #fff; padding: 7px 14px; cursor: pointer; font-weight: 600; }
 .button:hover:not(:disabled) { border-color: var(--navy); }
 .button:disabled { opacity: 0.55; cursor: default; }
 .button-main { background: var(--navy); border-color: var(--navy); color: #fff; }

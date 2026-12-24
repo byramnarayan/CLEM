@@ -1,7 +1,8 @@
-/** The five steps of the guided demo. Add, remove or reorder steps here. */
+/** The six steps of the guided demo. Add, remove or reorder steps here. */
+import type { Tested } from "@/api/stress";
 import type { AccountView, ValueView } from "@/api/types";
 import { decideWithTwoPeople, findCase, moveClockTo, type Tools } from "./actions";
-import { clemAdvises, dayStarts, moneyIsLate, theResult, twoPeopleDecide } from "./story";
+import { clemAdvises, dayStarts, ifMoneyIsLate, moneyIsLate, RECEIPT, theResult, twoPeopleDecide } from "./story";
 
 export interface StepResult { sentence: string; caseId?: number }
 export interface Step { title: string; button: string; run: (tools: Tools) => Promise<StepResult> }
@@ -14,6 +15,14 @@ export const STEPS: Step[] = [
       const { accounts } = await tools.get<{ accounts: AccountView[] }>("/position");
       tools.open("/position");
       return { sentence: dayStarts(accounts) };
+    },
+  },
+  {
+    title: "Test a bad day", button: "Next: what if the money is late?",
+    run: async (tools) => {
+      const { result } = await tools.post("/stress/try", { late_receipts: [RECEIPT] }) as Tested;
+      tools.open(`/stress?late=${RECEIPT}`);
+      return { sentence: ifMoneyIsLate(result) };
     },
   },
   {

@@ -60,6 +60,8 @@ def test_the_report_has_the_decision_evidence_and_approvals(client, demo):
     assert book.sheetnames == ["Decision", "Evidence", "Approvals", "History"]
     text = {name: "\n".join(str(c.value) for row in book[name].iter_rows() for c in row if c.value is not None)
             for name in book.sheetnames}
+    assert "The card that people decided on: card" in text["Decision"] and "The newest card" in text["Decision"]
+    assert "How is this calculated? Combined plan" in text["Decision"]
     assert "What really happened" in text["Decision"] and "KST-88210" in text["Evidence"]
     assert "under review by our compliance team" in text["Evidence"]
     assert "Part: Borrow $1." in text["Approvals"] and "Done" in text["Approvals"]

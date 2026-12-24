@@ -101,7 +101,7 @@ The name list at the top right lets you switch between people during a demo.
 
 ## 3. The five-minute demo
 
-**The easy way:** sign in and click **Guided demo** at the top. It has five steps. Each button opens the right page
+**The easy way:** sign in and click **Guided demo** at the top. It has six steps. Each button opens the right page
 and moves the clock, and one plain sentence says what happened. It also works without the AI.
 
 **By hand:**
@@ -120,10 +120,29 @@ and moves the clock, and one plain sentence says what happened. It also works wi
 
 | Screen | What it shows |
 |---|---|
+| **Stress the day** | Test a bad day: a late receipt, less cash, or a bank feed that stops. It also shows the smallest problem that breaks each payment. Nothing here changes a case |
 | **Value** | Cash at risk, cost of the fix, cost avoided and time to decide. Click a figure to see its cases |
 | **A case**, "How the AI worked" | Every record the AI read, the proof for each claim, and what CLEM rejected |
 | **Proof** | Chronos against the simple forecast, the AI agent on 20 cases with known answers, and the learning result |
+| **Checks** | Five checks on CLEM's own records. A check that cannot run says "Not checked", never "Pass" |
 | **Bank feeds** | Load your own CSV or Excel file |
+
+Cases, Value and Stress the day also have **How is this calculated?** notes. A case has a **Download the case report**
+button. It gives an Excel file with the decision, the evidence, the approvals and the history.
+
+**Stress the day, by hand.** Start the day again and stay at 12:30. These are the right answers:
+
+| Problem | What fails |
+|---|---|
+| None | Nothing |
+| Kestrel's $6M is late | The $8M payment at 14:30, $3M short |
+| 20% less cash | The $3M margin call at 17:00, $1.2M short |
+| Meridian feed stops | The $8M payment "cannot be confirmed", $3M |
+| Kestrel late and 20% less cash | The $8M payment, $4M short, and the margin call, $1.2M short |
+
+**Combined funding plan, by hand.** Start the day again. Press **Only $2M can be borrowed** and
+**Add a flexible payment at 14:15**. Jump to **14:00**. No single source is enough now, so the card joins several. One
+approval covers the whole plan, and each part shows if it is done.
 
 More buttons in **Demo controls** (start the day again before each one):
 
@@ -131,6 +150,8 @@ More buttons in **Demo controls** (start the day again before each one):
 |---|---|
 | Break the Meridian feed | After 15 minutes of silence, CLEM stops saying "wait" |
 | Send $900M instead of $7.8M | CLEM advises a hold before release |
+| Only $2M can be borrowed | CLEM combines our own accounts and borrowing in one plan |
+| Add a flexible payment at 14:15 | CLEM can also pay it later today, for a $50 charge |
 | Make many receipts late | CLEM stops trusting history for today |
 | Make the $8M payment flexible | Being late costs $500, so waiting is cheaper than borrowing |
 | Kestrel Bank sends a reply | The AI agent uses the reply to explain the delay |
@@ -146,6 +167,10 @@ backend/app/
   facts/       reads bank messages and uploaded files, finds duplicates, matches cash to the plan, watches feeds
   estimates/   chance that late money arrives, balance forecast, unusual cash, learning
   decision/    costs, the advice and the decision card (fixed rules, no AI)
+               plan/ joins several sources when no single one is enough
+  stress/      tests a bad day on a copy of today's plan, and keeps saved scenarios
+  checks/      checks on CLEM's own records
+  report/      the Excel case report
   cases/       owner, clock, steps, approval, reviews, closing
   value/       what the advice was worth today
   proof/       tests of the forecast and the AI agent, and their saved results
@@ -155,8 +180,8 @@ backend/app/
   api/         web addresses, checks on input, and what each screen shows
 frontend/src/
   api/  auth/  lib/  styles/
-  components/  layout, ui, charts, demo, guide
-  pages/       login, exceptions, case, position, value, feeds, learning, proof, settings
+  components/  layout, ui, charts, demo, guide, explain
+  pages/       login, exceptions, case, position, stress, value, feeds, checks, learning, proof, settings
 ```
 
 The API list is at <http://localhost:8000/api/docs>.
@@ -177,6 +202,8 @@ The API list is at <http://localhost:8000/api/docs>.
 - **Your own data:** on **Bank feeds**, download the sample CSV or Excel file, fill it in, and load it. CLEM lists every
   mistake with its row and how to fix it. One mistake means that nothing is loaded. The columns are in
   `facts/upload/columns.py`.
+- **New check:** add one function and one line in `checks/rules.py`. It then appears on the Checks screen.
+- **New kind of problem for the stress test:** add it in `stress/calculate/problems.py` and use it in `run_day.py`.
 - **New test case for the AI agent:** add it to `proof/agent/cases.py`.
 - **New demo button:** add one function and one line in `simulator/scenarios.py`.
 - **Costs and limits:** change them on the **Settings** screen. A second person approves.
@@ -215,6 +242,7 @@ If the requests run out, it stops, and you can go on later.
   When the limit is reached, CLEM shows the fixed template and everything else still works.
 - Run only **one** copy of CLEM on a database. It makes one change at a time inside the program.
 - Every number here comes from made-up data. Accuracy on a real bank's data is not known.
+- The stress test uses planned cash only. It is a test, not a prediction.
 - CLEM drafts messages and records decisions. It does not send messages or payments.
 - Before real use, replace the demo sign-in with the bank's own sign-in, and take out the `simulator` folder and the demo routes.
 

@@ -22,33 +22,41 @@ def case_report(case: dict) -> bytes:
 
 
 def _decision(case: dict) -> list:
-    card, outcome = case["card"], case["outcome"]
+    decided, newest, outcome = case["decided_card"], case["card"], case["outcome"]
     facts = [["Case", f"{case['id']}: {case['title']}"], ["Type", case["type_name"]], ["Step", case["step"]],
              ["Critical", "Yes" if case["critical"] else "No"], ["Why it has this mark", case["why_marked"]],
              ["Owner", case["owner"]["name"]], ["Account", case["account"] or "None"], ["Currency", case["currency"]],
              ["Opened", _time(case["opened_at"])], ["Closed", _time(case["closed_at"]) or "Still open"],
              ["Report made at (demo clock)", _time(case["now"])], ["Data", "Made-up demo data"]]
     blocks = [("Case", [], facts)]
-    if card:
-        payment = card["payment"]
-        blocks.append((f"Decision card {card['version']}", [], [
-            ["Advice", card["headline"]], ["Made at", _time(card["made_at"])],
-            ["Shortfall or amount at risk", float(card["shortfall"])],
-            ["Payment at risk", f"{payment['reference']} to {payment['party']}" if payment else "None"],
-            ["Payment amount", float(payment["amount"]) if payment else "None"],
-            ["Chance of a shortfall", _percent(card["chance"], 0)],
-            ["Acting is worth it above", _percent(card["break_even"], 1)],
-            ["Decide by", _time(card["decide_by"]) or "No time limit"], *[["Note", n] for n in card["notes"]]]))
-        blocks.append(("Choices", ["Choice", "Can it be used?", "Cost if needed", "Cost if not needed"], [
-            [o["label"], "Yes" if o["available"] else f"No. {o['why_not']}", float(o["cost_if_needed"]),
-             float(o["cost_if_not_needed"])] for o in card["options"]]))
-        for item in card["explain"]:
-            blocks.append((f"How is this calculated? {item['title']}", [], [
-                ["Rule", item["formula"]], *[[f["name"], f["value"]] for f in item["figures"]],
-                ["What it does not know", item["limit"]]]))
+    if decided:
+        blocks += _card("The card that people decided on", decided)
+    if newest and (decided is None or newest["version"] != decided["version"]):
+        blocks += _card("The newest card", newest)
     if outcome:
         blocks.append(("What really happened", [], [
             ["Result", outcome["note"]], ["Real cost", float(outcome["actual_cost"])]]))
+    return blocks
+
+
+def _card(name: str, card: dict) -> list:
+    payment = card["payment"]
+    blocks = []
+    blocks.append((f"{name}: card {card['version']}", [], [
+        ["Advice", card["headline"]], ["Made at", _time(card["made_at"])],
+        ["Shortfall or amount at risk", float(card["shortfall"])],
+        ["Payment at risk", f"{payment['reference']} to {payment['party']}" if payment else "None"],
+        ["Payment amount", float(payment["amount"]) if payment else "None"],
+        ["Chance of a shortfall", _percent(card["chance"], 0)],
+        ["Acting is worth it above", _percent(card["break_even"], 1)],
+        ["Decide by", _time(card["decide_by"]) or "No time limit"], *[["Note", n] for n in card["notes"]]]))
+    blocks.append(("Choices", ["Choice", "Can it be used?", "Cost if needed", "Cost if not needed"], [
+        [o["label"], "Yes" if o["available"] else f"No. {o['why_not']}", float(o["cost_if_needed"]),
+         float(o["cost_if_not_needed"])] for o in card["options"]]))
+    for item in card["explain"]:
+        blocks.append((f"How is this calculated? {item['title']}", [], [
+            ["Rule", item["formula"]], *[[f["name"], f["value"]] for f in item["figures"]],
+            ["What it does not know", item["limit"]]]))
     return blocks
 
 

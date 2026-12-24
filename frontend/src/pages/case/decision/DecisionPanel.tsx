@@ -7,17 +7,13 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Panel } from "@/components/ui/Panel";
 import { Problem } from "@/components/ui/Status";
 import { ReasonForm } from "@/components/ui/ReasonForm";
-import { money, time } from "@/lib/format";
+import { time } from "@/lib/format";
+import { PartList } from "../plan/PartList";
 import { ProposeForm } from "./ProposeForm";
 
 const STATUS: Record<string, [string, Tone]> = {
   pending: ["Waiting for approval", "amber"], approved: ["Approved", "green"], rejected: ["Rejected", "red"],
   stale: ["Out of date", "grey"], failed: ["Funding did not arrive", "red"],
-};
-
-const OPTIONS: Record<string, (amount: string) => string> = {
-  borrow: (amount) => `Borrow ${amount}`, own_cash: (amount) => `Move ${amount} from our own account`,
-  wait: () => "Wait and accept the risk", hold: () => "Hold the payment", release: () => "Release the payment",
 };
 
 /** Two people: one proposes, a different one approves. */
@@ -36,7 +32,8 @@ export function DecisionPanel({ data: c }: { data: CaseDetail }) {
           const [words, tone] = STATUS[p.status];
           return (
             <div key={p.id} className="proposal">
-              <div className="row between"><strong>{OPTIONS[p.option]?.(money(p.amount, c.currency))}</strong><Badge tone={tone}>{words}</Badge></div>
+              <div className="row between"><strong>{p.label}</strong><Badge tone={tone}>{words}</Badge></div>
+              {p.parts && <PartList parts={p.parts} currency={c.currency} />}
               <p className="small soft">
                 Proposed by {p.proposed_by.name} at {time(p.proposed_at)}.{p.reason && ` Reason: ${p.reason}`}
                 {p.decided_by && ` ${p.status === "rejected" ? "Rejected" : "Approved"} by ${p.decided_by.name} at ${time(p.decided_at)}.`}

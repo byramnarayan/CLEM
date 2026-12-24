@@ -41,7 +41,7 @@ def list_cases(day: Day) -> list[dict]:
     return rows
 
 
-def case_detail(case_id: int, user: User) -> dict:
+def case_detail(case_id: int, user: User, for_report: bool = False) -> dict:
     now = read_together(read_clock)[0]["now"]
     day = Day(None, now)
     case = find_case(day, case_id)
@@ -68,6 +68,7 @@ def case_detail(case_id: int, user: User) -> dict:
         **case_row(day.reference, case, card),
         "now": now,
         "card": card and card_view(card),
+        "decided_card": _decided_card(cards, proposals) if for_report else None,
         "versions": [{"version": c.version, "made_at": c.made_at, "headline": c.headline, "advice": c.advice,
                       "chance": c.result["chance"], "shortfall": c.result["shortfall"]} for c in cards],
         "expected": flow and {
@@ -109,6 +110,12 @@ def _label(cards: list[DecisionCard], proposal: Proposal) -> str:
     """The option in the words of the card that it was proposed on."""
     card = next(c for c in cards if c.version == proposal.card_version)
     return next(o["label"] for o in card.result["options"] if o["id"] == proposal.option)
+
+
+def _decided_card(cards: list[DecisionCard], proposals: list[Proposal]) -> dict | None:
+    """The card that people decided on. After approval the newest card shows no shortfall any more."""
+    last = next((p for p in reversed(proposals) if p.status in ("approved", "failed")), None)
+    return card_view(next(c for c in cards if c.version == last.card_version)) if last else None
 
 
 def card_view(card: DecisionCard) -> dict:
