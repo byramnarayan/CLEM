@@ -67,6 +67,7 @@ class Proposal(Base):
     card_version: Mapped[int]
     option: Mapped[str] = mapped_column(String(30))
     amount: Mapped[Decimal] = mapped_column(Money)
+    parts: Mapped[list | None] = mapped_column(JSONB)  # the steps of a combined plan. None for a single option
     reason: Mapped[str] = mapped_column(String(400), default="")
     status: Mapped[str] = mapped_column(String(20), default="pending")  # pending, approved, rejected, stale, failed
     proposed_by_id: Mapped[int] = mapped_column(ForeignKey(User.id))

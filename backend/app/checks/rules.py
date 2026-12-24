@@ -1,0 +1,103 @@
+"""
+The five checks. Each one returns the records that are wrong, and the records that it could not look at.
+
+Add a check here, and it appears on the page.
+"""
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import timedelta
+from decimal import Decimal
+
+from app.checks.facts import CheckFacts, bank_balances
+from app.core.clock import show_time
+from app.core.money import show_money
+from app.worker.day import USABLE_IN
+
+
+@dataclass
+class Found:
+    looked_at: str  # what was checked, in words
+    wrong: list[str] = field(default_factory=list)
+    not_seen: list[str] = field(default_factory=list)  # parts that could not be checked, and why
+
+
+def balances(facts: CheckFacts) -> Found:
+    day, found, counted = facts.day, Found(""), 0
+    for account_id, expected in bank_balances(facts).items():
+        account, shown = day.reference.accounts[account_id], day.balance(account_id)
+        if shown != expected:
+            found.wrong.append(f"{account.name}: CLEM shows {show_money(shown, account.currency)}, but the bank's "
+                               f"messages give {show_money(expected, account.currency)}")
+        elif not day.feed_ok(account_id):
+            found.not_seen.append(f"{account.name}: its bank feed is silent, so new movements cannot be seen")
+        else:
+            counted += 1
+    found.looked_at = f"{counted} of {len(day.reference.accounts)} accounts agree with the bank's messages"
+    return found
+
+
+def owners(facts: CheckFacts) -> Found:
+    cases, found = list(facts.day.open_cases()), Found("")
+    for case in cases:
+        gone = ["no owner"] if case.owner_id not in facts.day.reference.users else []
+        gone += ["no deadline"] if case.clock_ends_at is None else []
+        if gone:
+            found.wrong.append(f"Case {case.id} has {' and '.join(gone)}: {case.title}")
+    found.looked_at = f"{len(cases)} open cases"
+    return found
+
+
+def two_people(facts: CheckFacts) -> Found:
+    decided = [p for p in facts.proposals if p.decided_by_id is not None]
+    users = facts.day.reference.users
+    return Found(f"{len(decided)} answered proposals", [
+        f"Proposal {p.id} on case {p.case_id}: {users[p.decided_by_id].name} proposed it and also answered it"
+        for p in decided if p.decided_by_id == p.proposed_by_id])
+
+
+def counted_once(facts: CheckFacts) -> Found:
+    """The same bank message, or the same money, must not add to a balance twice."""
+    used = [m for m in facts.day.movements if m.direction == "out" or m.status in USABLE_IN]
+    found, by_message, matched = Found(f"{len(used)} movements that count in a balance"), defaultdict(list), \
+        defaultdict(Decimal)
+    for m in used:
+        by_message[m.event_id].append(m)
+    for event_id, rows in by_message.items():
+        if len(rows) > 1:
+            found.wrong.append(f"Bank message EV-{event_id} was counted {len(rows)} times, as "
+                               + ", ".join(f"MV-{m.id}" for m in rows))
+    for link in facts.matches:
+        matched[link.movement_id] += link.amount
+    for m in used:
+        if matched[m.id] > m.amount:
+            found.wrong.append(f"MV-{m.id} ({m.reference}) is {show_money(m.amount)}, but {show_money(matched[m.id])} "
+                               "of expected cash was matched to it")
+    return found
+
+
+def feeds(facts: CheckFacts) -> Found:
+    day, found = facts.day, Found(f"{len(facts.day.feeds)} bank feeds")
+    for feed in day.feeds.values():
+        if day.now - feed.last_heartbeat > timedelta(minutes=feed.limit_minutes):
+            found.wrong.append(f"{feed.name}: last signal at {show_time(feed.last_heartbeat)}, and its limit is "
+                               f"{feed.limit_minutes} minutes")
+    return found
+
+
+@dataclass(frozen=True)
+class Check:
+    key: str
+    name: str
+    why: str
+    run: Callable[[CheckFacts], Found]
+
+
+CHECKS = (
+    Check("balances", "Balances are right", "Each balance equals the opening balance plus the movements that the bank "
+          "confirmed.", balances),
+    Check("owners", "No case is forgotten", "Every open case has an owner and a deadline.", owners),
+    Check("two_people", "Two people decided", "Nobody approved their own proposal.", two_people),
+    Check("counted_once", "Cash is counted once", "No bank movement is counted twice.", counted_once),
+    Check("feeds", "Every feed is heard", "Every bank feed gave a signal within its limit.", feeds),
+)

@@ -7,6 +7,7 @@ from sqlalchemy import select
 from app.cases.history import SYSTEM, move_case, record
 from app.cases.lifecycle import ACCEPTING
 from app.core.money import money, show_money
+from app.decision.plan.progress import part_state
 from app.models import (
     AppState,
     Case,
@@ -14,6 +15,7 @@ from app.models import (
     Feedback,
     FeedbackResult,
     Outcome,
+    Proposal,
 )
 from app.worker.day import Day
 
@@ -70,8 +72,7 @@ def _drop_open_proposal(day: Day, case: Case) -> None:
 
 def _receipt_landed(day: Day, case: Case, receipt: ExpectedFlow, now: datetime) -> None:
     """The money came by itself. If funding was already approved, its cost is real."""
-    funding = day.funding_for(case)
-    if funding and funding.status == "open":
+    if day.open_funding(case):
         return  # wait for the bank to confirm the funding, then record both
     event_id = _event_for(day, receipt)
     case.confirming_event_id = event_id
@@ -88,7 +89,8 @@ def _finish(day: Day, case: Case, now: datetime, payment: ExpectedFlow, short: b
     event_id = _event_for(day, payment)
     case.confirming_event_id = event_id
     _drop_open_proposal(day, case)
-    funded = bool(day.funding_for(case))
+    approved = day.approved_proposal(case)
+    funded = bool(day.funding_for(case)) or bool(approved and approved.option == "plan")
     cost, note = _cost(day, case, short)
     happened = short or funded and not _receipt_in_time(day, case, payment)
     text = (f"{payment.reference} did not settle by its deadline." if short
@@ -106,21 +108,30 @@ def _receipt_in_time(day: Day, case: Case, payment: ExpectedFlow) -> bool:
 def _cost(day: Day, case: Case, short: bool) -> tuple[Decimal, str]:
     card = day.cards.get(case.id)
     approved = day.approved_proposal(case)
-    total, notes = Decimal(0), []
-    if approved and approved.option in ("borrow", "own_cash"):
-        price = _approved_price(day, approved)
-        total += price
-        notes.append(f"Funding cost {show_money(price)}.")
+    total, notes = funding_cost(day, case, approved), []
+    if total:
+        notes.append(f"Funding cost {show_money(total)}.")
     if short and card and card.result["cost_of_failing"]:
         total += money(card.result["cost_of_failing"])
         notes.append(f"Missing the deadline cost {show_money(card.result['cost_of_failing'])}.")
     return total, " ".join(notes)
 
 
-def _approved_price(day: Day, approved) -> Decimal:
-    if approved.option == "own_cash":
-        return money(day.setting("transfer_fee"))
-    return money(approved.amount * day.setting("overnight_rate") / 100 / 360)
+def funding_cost(day: Day, case: Case, approved: Proposal | None) -> Decimal:
+    """The approved fix, and the finished steps of an earlier plan that failed half way."""
+    total = Decimal(0)
+    if approved and approved.option == "plan":
+        total += sum((money(p["cost"]) for p in approved.parts), Decimal(0))
+    elif approved and approved.option == "own_cash":
+        total += money(day.setting("transfer_fee"))
+    elif approved and approved.option == "borrow":
+        total += money(approved.amount * day.setting("overnight_rate") / 100 / 360)
+    return total + sum((finished_cost(day, p) for p in day.failed_proposals(case)), Decimal(0))
+
+
+def finished_cost(day: Day, failed: Proposal) -> Decimal:
+    """What the finished steps of a plan cost, when another step of it failed."""
+    return sum((money(p["cost"]) for p in failed.parts or [] if part_state(day.flows, p) == "done"), Decimal(0))
 
 
 def save_outcome(day: Day, case: Case, now: datetime, happened: bool | None, cost: Decimal, note: str) -> None:

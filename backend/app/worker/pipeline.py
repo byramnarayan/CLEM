@@ -274,24 +274,40 @@ class Pipeline:
                 move_case(self.session, case, RESOLVING, SYSTEM, now, "A decision card is ready.")
             self._score(case, inputs, result, now)
             set_clock(self.day, case, result, now)
+            if result.get("missing"):
+                self._send_to_senior(case, result, now)
+
+    def _send_to_senior(self, case: Case, result: dict, now: datetime) -> None:
+        """No mix of sources is enough, so a person with more authority must take over now."""
+        if case.escalated:
+            return
+        senior = self.day.reference.first_user("senior")
+        case.escalated, case.owner_id = True, senior.id
+        missing = show_money(result["missing"], self._currency(case.account_id))
+        record(self.session, case, "escalated", SYSTEM, now,
+               f"All sources together are {missing} short. {senior.name} now owns this case.",
+               [f"CARD-{case.id}.{self.day.cards[case.id].version}"])
 
     def _check_funding(self, case: Case, now: datetime) -> None:
         """Approved funding that never arrives sends the case back, with the time that is left."""
-        funding = self.day.funding_for(case)
-        if funding is None or funding.status != "open":
-            return
         limit = timedelta(minutes=float(self.day.setting("confirm_minutes")))
-        if now <= funding.due_at + limit:
+        missing = [f for f in self.day.open_funding(case) if now > f.due_at + limit]
+        if not missing:
             return
-        funding.status = "failed"
+        for funding in missing:
+            funding.status = "failed"
         approved = self.day.approved_proposal(case)
         if approved:
             approved.status = "failed"
-        text = f"The funding {funding.reference} was not confirmed in time. Choose again."
+        names, evidence = " and ".join(f.reference for f in missing), [f"FL-{f.id}" for f in missing]
+        text = f"The funding {names} was not confirmed in time. Choose again."
+        if approved and approved.parts:
+            text = f"One part of the plan failed: {names} was not confirmed in time. The finished parts stay. " \
+                   "Choose again for the cash that is still missing."
         if case.step == "accepting":
-            move_case(self.session, case, RESOLVING, SYSTEM, now, text, [f"FL-{funding.id}"])
+            move_case(self.session, case, RESOLVING, SYSTEM, now, text, evidence)
         else:
-            record(self.session, case, "funding_failed", SYSTEM, now, text, [f"FL-{funding.id}"])
+            record(self.session, case, "funding_failed", SYSTEM, now, text, evidence)
 
     def _inputs(self, case: Case, now: datetime) -> dict | None:
         if case.type == "wrong_amount":

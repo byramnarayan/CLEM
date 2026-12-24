@@ -12,8 +12,14 @@ SHOWN_FIELDS = (*KEY_FIELDS, "headline", "chance", "break_even", "notes", "cause
                 "options")
 
 
+def plan_parts(result: dict) -> list[dict] | None:
+    """The steps of the combined plan on this card, if it has one."""
+    return next((o["parts"] for o in result["options"] if o["id"] == "plan"), None)
+
+
 def same_advice(first: dict, second: dict) -> bool:
-    return all(first[field] == second[field] for field in KEY_FIELDS)
+    """A plan can keep its total while its parts change. The checker must then see the new plan."""
+    return all(first[field] == second[field] for field in KEY_FIELDS) and plan_parts(first) == plan_parts(second)
 
 
 def _stop_old_decisions(day: Day, case: Case, card: DecisionCard, now: datetime) -> None:

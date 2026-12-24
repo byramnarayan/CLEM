@@ -2,6 +2,7 @@
 from app.core.money import show_money
 
 DAYS_IN_YEAR = 360
+FUNDING = ("borrow", "own_cash", "plan")  # options that bring cash to the payment
 
 
 def borrowing_cost(amount: float, rate: float) -> float:

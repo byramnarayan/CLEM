@@ -1,4 +1,6 @@
 """The web addresses: sign-in, roles, and the main story from start to finish."""
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -22,7 +24,7 @@ def test_everything_needs_a_sign_in(client):
         if path in open_paths:
             continue
         for method in methods:
-            answer = client.request(method, path.replace("{case_id}", "1").replace("{version}", "1"), json={})
+            answer = client.request(method, re.sub(r"{\w+}", "1", path), json={})
             assert answer.status_code in (401, 422), (method, path, answer.status_code)
 
 

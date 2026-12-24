@@ -17,3 +17,10 @@ def show_money(value, currency: str = "USD") -> str:
     else:
         text = f"{size:,.0f}"
     return f"{'-' if amount < 0 else ''}{symbol}{text}"
+
+
+def exact_money(value, currency: str = "USD") -> str:
+    """With cents, for places where people may check the sum by hand."""
+    amount = money(value)
+    symbol = {"USD": "$", "INR": "₹"}.get(currency, currency + " ")
+    return f"{'-' if amount < 0 else ''}{symbol}{abs(amount):,.2f}"

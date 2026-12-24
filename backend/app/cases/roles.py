@@ -19,6 +19,7 @@ MAY: dict[str, tuple[str, ...]] = {
     "give_feedback": tuple(ROLE_NAMES),
     "change_setting": ("treasurer", "checker", "senior"),
     "load_files": ("data_owner", "analyst", "senior"),
+    "save_scenario": ("treasurer", "senior"),
     "manage_learning": ("model_owner",),
     "change_limit": ("treasurer", "senior"),
 }

@@ -11,6 +11,8 @@ from app.cases.actions.review import DISMISS_REASONS
 from app.cases.lifecycle import ACCEPTING, OWNER_ROLE
 from app.cases.roles import may
 from app.core.database import read_together
+from app.decision.explain import card_explained
+from app.decision.plan.progress import parts_view
 from app.estimates.learning.features import LABELS
 from app.estimates.learning.model import why
 from app.estimates.learning.similar import similar_correction
@@ -76,6 +78,7 @@ def case_detail(case_id: int, user: User) -> dict:
         "past_delays": day.reference.delays.get(party_id, []) if party_id else [],
         "proposals": [{
             "id": p.id, "card_version": p.card_version, "option": p.option, "amount": float(p.amount),
+            "parts": parts_view(day.flows, p), "label": _label(cards, p),
             "reason": p.reason, "status": p.status, "proposed_by": person(users[p.proposed_by_id]),
             "proposed_at": p.proposed_at, "decided_by": person(users.get(p.decided_by_id)),
             "decided_at": p.decided_at, "decision_reason": p.decision_reason} for p in proposals],
@@ -102,6 +105,12 @@ def case_detail(case_id: int, user: User) -> dict:
     }
 
 
+def _label(cards: list[DecisionCard], proposal: Proposal) -> str:
+    """The option in the words of the card that it was proposed on."""
+    card = next(c for c in cards if c.version == proposal.card_version)
+    return next(o["label"] for o in card.result["options"] if o["id"] == proposal.option)
+
+
 def card_view(card: DecisionCard) -> dict:
     inputs = card.inputs
     return {
@@ -116,6 +125,7 @@ def card_view(card: DecisionCard) -> dict:
         "feed_ok": inputs.get("feed_ok", True),
         "many_late": inputs.get("many_late", False),
         "forecast_model": inputs.get("forecast_model"),
+        "explain": card_explained(card),
     }
 
 

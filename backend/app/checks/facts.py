@@ -1,0 +1,40 @@
+"""Reads what the checks need: the day as CLEM uses it, and the same facts straight from the bank's messages."""
+from collections import defaultdict
+from dataclasses import dataclass
+from decimal import Decimal
+
+from sqlalchemy import select
+
+from app.core.database import read_together
+from app.models import Event, Match, Proposal
+from app.worker.day import USABLE_IN, Day
+from app.worker.engine import read_clock
+
+
+@dataclass(frozen=True)
+class CheckFacts:
+    day: Day
+    booked: dict[int, dict]  # bank message id: what the bank really said about one movement
+    matches: list[Match]
+    proposals: list[Proposal]
+
+
+def read_facts() -> CheckFacts:
+    day = Day(None, read_together(read_clock)[0]["now"])
+    booked, matches, proposals = read_together(
+        lambda s: {i: p for i, p in s.execute(select(Event.id, Event.payload).where(Event.type == "cash_movement"))},
+        lambda s: list(s.scalars(select(Match).where(Match.status == "confirmed").order_by(Match.id))),
+        lambda s: list(s.scalars(select(Proposal).order_by(Proposal.id))),
+    )
+    return CheckFacts(day, booked, matches, proposals)
+
+
+def bank_balances(facts: CheckFacts) -> dict[int, Decimal]:
+    """Opening balance plus confirmed movements, added up from the bank's own messages."""
+    totals = defaultdict(Decimal)
+    for m in facts.day.movements:
+        if m.direction == "out" or m.status in USABLE_IN:
+            said = facts.booked.get(m.event_id)
+            amount = Decimal(str(said["amount"])) if said else Decimal(0)
+            totals[m.account_id] += amount if m.direction == "in" else -amount
+    return {a.id: a.opening_balance + totals[a.id] for a in facts.day.reference.accounts.values()}

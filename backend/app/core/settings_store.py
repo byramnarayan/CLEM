@@ -53,6 +53,8 @@ CATALOGUE: dict[str, SettingInfo] = {
               "10000000000", "Above this, the on-call senior must approve."),
         _info("cash_buffer", "Cash we keep on every account", "money", "500000", "0", "1000000000",
               "Never offered as spare cash."),
+        _info("realistic_loss_share", "Largest realistic cash loss in a stress test", "% of the balance", "50", "0",
+              "100", "Used on the Stress page. A payment that needs a bigger loss than this to fail is called safe."),
     )
 }
 

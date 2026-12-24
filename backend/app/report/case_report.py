@@ -1,0 +1,99 @@
+"""One case as an Excel file: the decision, the evidence, the approvals and the history."""
+from datetime import datetime
+
+from app.core.clock import zone
+from app.report.workbook import Report
+
+STATUS = {"pending": "Waiting for approval", "approved": "Approved", "rejected": "Rejected", "stale": "Out of date",
+          "failed": "Funding did not arrive"}
+
+
+def case_report(case: dict) -> bytes:
+    """`case` is the same data as the case screen, so the two always agree."""
+    report = Report()
+    report.sheet("Decision", [44, 40, 24, 24], _decision(case))
+    report.sheet("Evidence", [34, 60, 24, 24], _evidence(case))
+    report.sheet("Approvals", [40, 18, 24, 22, 24, 22, 46], _approvals(case))
+    report.sheet("History", [22, 20, 18, 80, 40], [(
+        "Everything that happened", ["Time", "Step", "By", "What", "Records"],
+        [[_time(e["at"]), e["move"].replace("_", " "), e["by"], e["text"], ", ".join(e["evidence"])]
+         for e in case["timeline"]])])
+    return report.as_bytes()
+
+
+def _decision(case: dict) -> list:
+    card, outcome = case["card"], case["outcome"]
+    facts = [["Case", f"{case['id']}: {case['title']}"], ["Type", case["type_name"]], ["Step", case["step"]],
+             ["Critical", "Yes" if case["critical"] else "No"], ["Why it has this mark", case["why_marked"]],
+             ["Owner", case["owner"]["name"]], ["Account", case["account"] or "None"], ["Currency", case["currency"]],
+             ["Opened", _time(case["opened_at"])], ["Closed", _time(case["closed_at"]) or "Still open"],
+             ["Report made at (demo clock)", _time(case["now"])], ["Data", "Made-up demo data"]]
+    blocks = [("Case", [], facts)]
+    if card:
+        payment = card["payment"]
+        blocks.append((f"Decision card {card['version']}", [], [
+            ["Advice", card["headline"]], ["Made at", _time(card["made_at"])],
+            ["Shortfall or amount at risk", float(card["shortfall"])],
+            ["Payment at risk", f"{payment['reference']} to {payment['party']}" if payment else "None"],
+            ["Payment amount", float(payment["amount"]) if payment else "None"],
+            ["Chance of a shortfall", _percent(card["chance"], 0)],
+            ["Acting is worth it above", _percent(card["break_even"], 1)],
+            ["Decide by", _time(card["decide_by"]) or "No time limit"], *[["Note", n] for n in card["notes"]]]))
+        blocks.append(("Choices", ["Choice", "Can it be used?", "Cost if needed", "Cost if not needed"], [
+            [o["label"], "Yes" if o["available"] else f"No. {o['why_not']}", float(o["cost_if_needed"]),
+             float(o["cost_if_not_needed"])] for o in card["options"]]))
+        for item in card["explain"]:
+            blocks.append((f"How is this calculated? {item['title']}", [], [
+                ["Rule", item["formula"]], *[[f["name"], f["value"]] for f in item["figures"]],
+                ["What it does not know", item["limit"]]]))
+    if outcome:
+        blocks.append(("What really happened", [], [
+            ["Result", outcome["note"]], ["Real cost", float(outcome["actual_cost"])]]))
+    return blocks
+
+
+def _evidence(case: dict) -> list:
+    expected, work = case["expected"], case["investigation"]
+    blocks = []
+    if expected:
+        blocks.append(("Expected cash", [], [
+            ["Reference", expected["reference"]], ["From", expected["party"]],
+            ["Clearing agent", expected["clearing_agent"]], ["Amount", float(expected["amount"])],
+            ["Arrived so far", float(expected["settled"])], ["Due", _time(expected["due_at"])],
+            ["Status", expected["status"]]]))
+    if work:
+        who = "The AI agent, checked by CLEM" if work["mode"] == "agent" else "CLEM's fixed text, without AI"
+        blocks.append(("Explanation", [], [["Written by", who], ["Likely cause", work["cause"]]]))
+        blocks.append(("Claims and their records", ["Records", "Claim"],
+                       [[", ".join(c["records"]), c["text"]] for c in work["claims"]]))
+    blocks.append(("Messages from banks", ["Time", "Message", "Read as"],
+                   [[_time(m["received_at"]), m["text"], m["category"]] for m in case["messages"]]))
+    blocks.append(("Every version of the advice", ["Made at", "Advice", "Shortfall", "Chance"],
+                   [[_time(v["made_at"]), f"Card {v['version']}: {v['headline']}", float(v["shortfall"]),
+                     "" if v["chance"] is None else f"{v['chance'] * 100:.0f}%"] for v in case["versions"]]))
+    return blocks
+
+
+def _approvals(case: dict) -> list:
+    columns = ["What", "Amount", "Proposed by", "Proposed at", "Answered by", "Answered at", "Status and reasons"]
+    rows = []
+    for p in case["proposals"]:
+        by = p["decided_by"]
+        said = " ".join(filter(None, [f"{STATUS[p['status']]}.", p["reason"], p["decision_reason"]]))
+        rows.append([p["label"], float(p["amount"]), p["proposed_by"]["name"], _time(p["proposed_at"]),
+                     by["name"] if by else "", _time(p["decided_at"]), said])
+        rows += [[f"   Part: {part['label']}", float(part["amount"]), "", "", "", "", part["state"].capitalize()]
+                 for part in p["parts"] or []]
+    return [("Who proposed and who approved", columns, rows)]
+
+
+def _percent(share: float | None, digits: int) -> str:
+    return "Not used" if share is None else f"{share * 100:.{digits}f}%"
+
+
+def _time(moment: datetime | str | None) -> str:
+    if not moment:
+        return ""
+    if isinstance(moment, str):
+        moment = datetime.fromisoformat(moment)
+    return moment.astimezone(zone()).strftime("%d %b %Y %H:%M")

@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from app.decision.plan.facts import cash_after, flexible_payments, spare_accounts
 from app.estimates.arrival.estimator import arrival_chance
 from app.estimates.arrival.stress import many_are_late
 from app.estimates.flows.service import SLOT
@@ -46,22 +47,9 @@ def _unscheduled(day: Day, account_id: int, now: datetime, until: datetime) -> t
     return slots, forecast.model
 
 
-def spare_cash(day: Day, account_id: int) -> dict:
-    """The most cash we can move from one of our other accounts in the same currency."""
-    mine = day.reference.accounts[account_id]
-    best = {"account": None, "account_id": None, "amount": 0.0}
-    for other in day.reference.accounts.values():
-        if other.id == mine.id or other.currency != mine.currency or not day.feed_ok(other.id):
-            continue
-        leaving = sum((f.remaining for f in day.open_flows(other.id, "out")), Decimal(0))
-        spare = day.balance(other.id) - leaving - day.setting("cash_buffer")
-        forecast = day.forecasts.get(other.id)
-        if forecast:  # plan for the low end of the forecast
-            spare += Decimal(str(round(min(0.0, sum(s["low"] for s in forecast.slots)), 2)))
-        if spare > best["amount"]:
-            best = {"account": other.name, "account_id": other.id,
-                    "amount": float(spare)}
-    return best
+def spare_cash(sources: list[dict]) -> dict:
+    """The most cash we can move from one of our other accounts."""
+    return sources[0] if sources else {"account": None, "account_id": None, "amount": 0.0}
 
 
 def funding_inputs(day: Day, account_id: int, now: datetime) -> dict:
@@ -105,6 +93,7 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
         if late:
             facts.append({"party": party.name, "flow_id": flow.id, "waited": round(waited),
                           "left": round(left), **chance.as_dict()})
+    sources = spare_accounts(day, account_id)
     unscheduled, model = _unscheduled(day, account_id, now, until) if payment else ([], "none")
     return {
         "kind": "funding",
@@ -129,7 +118,11 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
         "feed_ok": day.feed_ok(account_id),
         "feed_silent_at": day.feed_silent_at(account_id).isoformat(),
         "many_late": many_late_today(day, now),
-        "spare_cash": spare_cash(day, account_id),
+        "spare_cash": spare_cash(sources),
+        # What a combined plan may use when no single option is enough. Older cards do not have these.
+        "sources": sources,
+        "delays": flexible_payments(day, payment, now) if payment else [],
+        "later": cash_after(day, payment, now) if payment else [],
         "settings": _settings(day),
     }
 

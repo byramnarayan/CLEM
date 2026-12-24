@@ -11,8 +11,9 @@ from app.core.errors import ClemError
 from app.facts.events.ids import load_ids
 from app.models import AppState, Counterparty, ExpectedFlow, SimEvent
 from app.simulator.day_plan import cash
+from app.worker.day import BORROW_TODAY
 
-HERO, HERO_PAYMENT = "KST-88210", "CLR-4471"
+HERO, HERO_PAYMENT, FLEXIBLE = "KST-88210", "CLR-4471", "SUP-7720"
 Scenario = Callable[[Session, datetime], None]
 
 
@@ -112,11 +113,37 @@ def bank_reply(session: Session, now: datetime) -> None:
                          payload={"counterparty": "Kestrel Bank", "text": text}))
 
 
+def low_borrowing(session: Session, now: datetime) -> None:
+    """The bank that lends to us offers only $2M today, so borrowing alone cannot cover the gap."""
+    session.merge(AppState(key=BORROW_TODAY, value={"limit": "2000000"}))
+
+
+def flexible_payment(session: Session, now: datetime) -> None:
+    """A $400,000 supplier payment is added at 14:15. It may leave later today for a $50 charge."""
+    due = at_local(now.astimezone(zone()).date(), "14:15")
+    if now >= due - timedelta(minutes=15):
+        raise ClemError("It is too late to add this payment. Reset the demo day to try it again.", "too_late")
+    if session.scalar(select(ExpectedFlow.id).where(ExpectedFlow.reference == FLEXIBLE)):
+        raise ClemError("This payment was already added.", "too_late")
+    main = session.scalar(select(ExpectedFlow).where(ExpectedFlow.reference == HERO_PAYMENT))
+    party = session.scalar(select(Counterparty).where(Counterparty.name == "Fenwick Trust"))
+    session.add(ExpectedFlow(
+        id=load_ids(session).next(ExpectedFlow), reference=FLEXIBLE, account_id=main.account_id,
+        counterparty_id=party.id, direction="out", kind="Supplier payment", amount=Decimal(400_000), due_at=due,
+        hard_deadline=False, late_charge=Decimal(50), settled_amount=Decimal(0), status="open"))
+    session.add(SimEvent(due_at=due, kind="settle", label=FLEXIBLE, done=False, payload={
+        "account": "NOSTRO-USD-1", "reference": FLEXIBLE, "party": party.name}))
+
+
 SCENARIOS: dict[str, tuple[str, str, Scenario]] = {
     "receipt_lands": ("The late $6M lands at 13:50", "The case ends with no borrowing.", receipt_lands),
     "part_payment": ("Send $4M of the $6M", "The shortfall is worked out again.", part_payment),
     "flexible_deadline": ("Make the $8M payment flexible", "Being late costs only $500, so waiting "
                           "becomes the better choice.", flexible_deadline),
+    "low_borrowing": ("Only $2M can be borrowed", "No single source is enough, so CLEM combines several.",
+                      low_borrowing),
+    "flexible_payment": ("Add a flexible payment at 14:15", "$400,000 that can leave later for a $50 charge.",
+                         flexible_payment),
     "break_feed": ("Break the Meridian feed", "After 15 minutes of silence, CLEM stops saying wait.",
                    break_feed),
     "restore_feed": ("Restore the feed", "Missed messages are read in order.", restore_feed),

@@ -74,6 +74,13 @@ def seed_reference(session: Session) -> bool:
     return True
 
 
+def add_new_settings(session: Session) -> None:
+    """A newer CLEM can bring a new setting. An older database gets its usual value here."""
+    known = set(session.scalars(select(Setting.key)))
+    session.add_all(Setting(key=s.key, version=1, value=s.default, set_by="Setup", approved_by="Setup",
+                            valid_from=real_now()) for s in CATALOGUE.values() if s.key not in known)
+
+
 def start_day(session: Session) -> None:
     """Clear the last demo day and plan a new one. The caller then moves the clock."""
     tables = ", ".join(f'{SCHEMA}."{name}"' for name in DAY_TABLES)

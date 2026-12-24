@@ -5,6 +5,7 @@ In a real bank, these answers would come from the funding desk and the payment q
 from datetime import datetime
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import ExpectedFlow, SimEvent
@@ -19,6 +20,13 @@ def bank_answers_funding(session: Session, at: datetime, account: str, source: s
         name = f"{reference}-OUT"
         session.add(SimEvent(due_at=at, kind="cash", label=name, done=False,
                              payload=cash(source, "out", str(amount), name, "Our bank")))
+
+
+def bank_answers_delay(session: Session, reference: str, new_time: datetime) -> None:
+    """The bank's payment queue now sends this payment later."""
+    waiting = select(SimEvent).where(SimEvent.kind == "settle", SimEvent.label == reference, SimEvent.done.is_(False))
+    for event in session.scalars(waiting):
+        event.due_at = new_time
 
 
 def bank_answers_hold(session: Session, at: datetime, account: str, planned: ExpectedFlow,

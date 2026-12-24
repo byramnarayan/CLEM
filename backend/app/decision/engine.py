@@ -11,6 +11,7 @@ from app.core.clock import show_time
 from app.core.money import show_money
 from app.core.settings_store import CATALOGUE, NEEDED_FOR_ADVICE
 from app.decision.costs import failing_cost, funding_options
+from app.decision.plan.combine import combine, plan_label
 from app.estimates.position.projector import Receipt, project
 
 WAIT, ACT, ACCEPT = "wait", "act", "accept_risk"
@@ -51,6 +52,13 @@ def decide_funding(inputs: dict) -> dict:
 
     fail = failing_cost(amount, payment, settings)
     options = funding_options(amount, inputs["spare_cash"], settings, currency)
+    plan = None
+    if not options[0]["available"] and "sources" in inputs:  # one source is not enough, so join several
+        plan = combine(amount, inputs)
+        if plan["parts"] and not plan["missing"]:
+            options.insert(0, {
+                "id": "plan", "label": plan_label(plan["parts"], amount, currency), "cost_if_needed": plan["cost"],
+                "cost_if_not_needed": plan["cost"], "available": True, "why_not": None, "parts": plan["parts"]})
     best = options[0] if options[0]["available"] else None
     needed_minutes = sum(settings[k] for k in ("approval_minutes", "funding_minutes", "confirm_minutes"))
     decide_by = due - timedelta(minutes=needed_minutes)
@@ -77,6 +85,9 @@ def decide_funding(inputs: dict) -> dict:
     }
     if best is None:
         figures["notes"].insert(0, "No option can cover this shortfall. Ask the on-call senior.")
+        if plan:
+            figures["missing"], figures["found"] = plan["missing"], plan["parts"]
+            figures["notes"][0] = _not_enough(plan, currency)
         return _card(NO_ADVICE, f"{show_money(amount, currency)} short at {show_time(due)}. "
                                 "No funding option is available.", **figures)
 
@@ -122,6 +133,13 @@ def decide_payment_amount(inputs: dict) -> dict:
 
 def decide(inputs: dict) -> dict:
     return decide_payment_amount(inputs) if inputs["kind"] == "amount" else decide_funding(inputs)
+
+
+def _not_enough(plan: dict, currency: str) -> str:
+    """A part of the money is never shown as a solution."""
+    late = "" if plan["in_time"] else " Borrowed or moved cash would now arrive after the deadline."
+    return (f"All sources together cover {show_money(plan['covered'], currency)}. "
+            f"{show_money(plan['missing'], currency)} is still missing.{late} The on-call senior must decide.")
 
 
 def _card(advice: str, headline: str, **figures) -> dict:

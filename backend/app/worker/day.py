@@ -15,6 +15,7 @@ from app.facts.adapters.base import NormalEvent
 from app.facts.events.ids import load_ids
 from app.facts.events.store import save_events
 from app.models import (
+    AppState,
     Case,
     DecisionCard,
     Event,
@@ -31,6 +32,7 @@ from app.reference_cache import reference_cache
 
 # Money in counts only when it is matched to something we expected, or is normal unscheduled cash.
 USABLE_IN = ("matched", "unscheduled", "accepted")
+BORROW_TODAY = "borrow_today"  # what the lender offers today, when that is less than our limit
 
 
 def _all(statement: Select) -> Callable[[Session], list]:
@@ -52,7 +54,8 @@ class Day:
         newest_card = select(DecisionCard).ext(distinct_on(DecisionCard.case_id)).order_by(
             DecisionCard.case_id, DecisionCard.version.desc())
         (self.reference, settings, feeds, flows, movements, instructions, cases, cards, proposals,
-         forecasts, self.matches, self.failures, self.ids, self.known_messages, self.with_outcome) = read_together(
+         forecasts, self.matches, self.failures, self.ids, self.known_messages, self.with_outcome,
+         lender_limit) = read_together(
             reference_cache.get,
             current_settings,
             _all(select(Feed).order_by(Feed.id)),
@@ -62,18 +65,21 @@ class Day:
                  .order_by(PaymentInstruction.id)),
             _all(select(Case).order_by(Case.id)),
             _all(newest_card),
-            _all(select(Proposal).where(Proposal.status.in_(("pending", "approved"))).order_by(Proposal.id)),
+            _all(select(Proposal).where(Proposal.status.in_(("pending", "approved", "failed"))).order_by(Proposal.id)),
             _all(select(Forecast).where(Forecast.made_at >= self.start).order_by(Forecast.made_at)),
             _all(select(Match).where(Match.status == "confirmed").order_by(Match.id)),
             _all(select(Event).where(Event.type == "payment_failed").order_by(Event.id)),
             load_ids,
             lambda s: {(source, message) for source, message in s.execute(select(Event.source, Event.message_id))},
             lambda s: set(s.scalars(select(Outcome.case_id))),
+            lambda s: s.scalar(select(AppState.value["limit"].astext).where(AppState.key == BORROW_TODAY)),
         )
         if session is not None:
             for rows in (feeds, flows, movements, instructions, cases, cards, proposals):
                 session.add_all(rows)
         self.settings = setting_values(settings)
+        if lender_limit is not None:  # the bank that lends to us offers less than our own limit today
+            self.settings["borrow_limit"] = min(self.setting("borrow_limit"), Decimal(lender_limit))
         self.feeds: dict[int, Feed] = {f.id: f for f in feeds}
         self.flows: dict[int, ExpectedFlow] = {f.id: f for f in flows}
         self.movements: list[Movement] = movements
@@ -146,10 +152,16 @@ class Day:
         return next((p for p in reversed(self.proposals)
                      if p.case_id == case.id and p.status == "approved"), None)
 
-    def funding_for(self, case: Case) -> ExpectedFlow | None:
+    def failed_proposals(self, case: Case) -> list[Proposal]:
+        return [p for p in self.proposals if p.case_id == case.id and p.status == "failed"]
+
+    def funding_for(self, case: Case) -> list[ExpectedFlow]:
+        """Every step that brings approved cash to this case. A combined plan can have several."""
         prefix = funding_reference(case.id, "")
-        found = [f for f in self.flows.values() if f.direction == "in" and f.reference.startswith(prefix)]
-        return found[-1] if found else None
+        return [f for f in self.flows.values() if f.direction == "in" and f.reference.startswith(prefix)]
+
+    def open_funding(self, case: Case) -> list[ExpectedFlow]:
+        return [f for f in self.funding_for(case) if f.status == "open"]
 
 
 def funding_reference(case_id: int, number: int | str) -> str:

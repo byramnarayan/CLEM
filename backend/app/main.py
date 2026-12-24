@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import InterfaceError, OperationalError
 
-from app.api.routes import auth, cases, demo, learning, overview, proof, settings, uploads, value
+from app.api.routes import auth, cases, checks, demo, learning, overview, proof, settings, stress, uploads, value
 from app.core.errors import ClemError, NotFound
 from app.core.logging import setup_logging
 from app.estimates.flows.chronos import chronos
@@ -43,7 +43,7 @@ app = FastAPI(title="CLEM", description="Cash and liquidity exception management
               docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
 
 api = APIRouter(prefix="/api")
-for part in (auth, cases, overview, uploads, value, proof, learning, settings, demo):
+for part in (auth, cases, overview, uploads, stress, value, checks, proof, learning, settings, demo):
     api.include_router(part.router)
 app.include_router(api)
 

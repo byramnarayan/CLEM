@@ -15,7 +15,7 @@ from app.core.clock import at_local, zone
 from app.core.logging import setup_logging
 from app.models import AppState
 from app.simulator.day_plan import START_CLOCK
-from app.simulator.seed import seed_reference, start_day
+from app.simulator.seed import add_new_settings, seed_reference, start_day
 from app.worker.engine import changing, move_clock, read_clock
 
 log = logging.getLogger("clem.setup")
@@ -37,6 +37,7 @@ def prepare(reset: bool = False) -> None:
     with changing() as session:
         if seed_reference(session):
             log.info("The made-up bank was created")
+        add_new_settings(session)
         started = session.scalar(select(AppState.key).where(AppState.key == "clock"))
     if reset or not started:
         new_demo_day()

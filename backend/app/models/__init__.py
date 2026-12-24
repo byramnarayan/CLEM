@@ -13,13 +13,15 @@ from app.models.facts import (
 from app.models.learning import Feedback, FeedbackResult, LimitSuggestion, ModelVersion
 from app.models.proof import ModelTest
 from app.models.reference import Account, Counterparty, Feed, Setting, SettingChange, User
+from app.models.stress import StressRun, StressScenario
 from app.models.system import AppState, SimEvent
 
 __all__ = [
     "Account", "AppState", "BankMessage", "Case", "CaseEvent", "Counterparty", "DecisionCard",
     "Event", "ExpectedFlow", "Feed", "Feedback", "FeedbackResult", "Forecast", "Investigation",
     "LimitSuggestion", "Match", "ModelTest", "ModelVersion", "Movement", "Outcome", "PaymentInstruction",
-    "Proposal", "ReceiptHistory", "Setting", "SettingChange", "SimEvent", "UnscheduledDay", "User",
+    "Proposal", "ReceiptHistory", "Setting", "SettingChange", "SimEvent", "StressRun", "StressScenario",
+    "UnscheduledDay", "User",
 ]
 
 # Links between tables are checked once, when a change is saved. So rows can be written in any order.

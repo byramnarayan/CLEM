@@ -3,14 +3,15 @@ from datetime import timedelta
 from decimal import Decimal
 
 from app.cases.actions.common import find_open_case, need_reason
+from app.cases.actions.funding import start_funding
 from app.cases.history import record
 from app.cases.roles import need
-from app.core.clock import minutes
 from app.core.errors import ClemError, Conflict, NotAllowed
-from app.core.money import show_money
-from app.models import Case, ExpectedFlow, Proposal, User
-from app.simulator.approved import bank_answers_funding, bank_answers_hold
-from app.worker.day import Day, funding_reference
+from app.core.money import money, show_money
+from app.decision.costs import FUNDING
+from app.models import Case, Proposal, User
+from app.simulator.approved import bank_answers_hold
+from app.worker.day import Day
 
 
 def propose(day: Day, user: User, case_id: int, card_version: int, option_id: str,
@@ -32,7 +33,10 @@ def propose(day: Day, user: User, case_id: int, card_version: int, option_id: st
     if option_id != card.option:
         reason = need_reason(reason)
 
-    proposal = Proposal(case_id=case.id, card_version=card.version, option=option_id, amount=card.amount,
+    parts = option.get("parts")
+    # The approval limit looks at everything that moves, not at one part.
+    amount = sum((money(p["amount"]) for p in parts), Decimal(0)) if parts else card.amount
+    proposal = Proposal(case_id=case.id, card_version=card.version, option=option_id, amount=amount, parts=parts,
                         reason=reason.strip()[:400], status="pending", proposed_by_id=user.id,
                         proposed_at=day.now)
     day.session.add(proposal)
@@ -65,43 +69,17 @@ def answer(day: Day, user: User, case_id: int, proposal_id: int, approve: bool, 
     label = next(o["label"] for o in card.result["options"] if o["id"] == proposal.option)
     record(day.session, case, "approved", user.name, day.now, f"Approved: {label}.",
            [f"CARD-{case.id}.{proposal.card_version}"])
-    if proposal.option in ("borrow", "own_cash"):
-        _expect_funding(day, case, proposal)
+    if proposal.option in FUNDING:
+        start_funding(day, case, proposal)
     elif proposal.option in ("hold", "release"):
         _answer_queue(day, case, proposal)
 
 
 def _check_limit(day: Day, user: User, proposal: Proposal) -> None:
     limit = day.setting("approval_limit")
-    moves_cash = proposal.option in ("borrow", "own_cash", "release")
+    moves_cash = proposal.option in (*FUNDING, "release")
     if user.role == "checker" and moves_cash and proposal.amount > limit:
         raise NotAllowed(f"This is above {show_money(limit)}. The on-call senior must approve it.")
-
-
-def _expect_funding(day: Day, case: Case, proposal: Proposal) -> None:
-    """CLEM does not move money. It writes down the funding it now expects to see."""
-    prefix = funding_reference(case.id, "")
-    earlier = sum(f.reference.startswith(prefix) and f.direction == "in" for f in day.flows.values())
-    reference = funding_reference(case.id, earlier + 1)
-    due = day.now + minutes(day.setting("funding_minutes"))
-    account = day.reference.accounts[case.account_id]
-    source = None
-    if proposal.option == "own_cash":
-        source = day.reference.accounts[day.cards[case.id].inputs["spare_cash"]["account_id"]]
-    party = day.reference.party_by_name["Our bank"]
-
-    def flow(account_id: int, direction: str, name: str) -> None:
-        day.add([ExpectedFlow(
-            id=day.ids.next(ExpectedFlow), reference=name, account_id=account_id, counterparty_id=party.id,
-            direction=direction, kind="funding", amount=proposal.amount, due_at=due, hard_deadline=False,
-            late_charge=Decimal(0) if direction == "out" else None, settled_amount=Decimal(0),
-            status="open")])
-
-    flow(account.id, "in", reference)
-    if source:
-        flow(source.id, "out", f"{reference}-OUT")
-    bank_answers_funding(day.session, due - timedelta(minutes=2), account.code,
-                         source.code if source else None, proposal.amount, reference)
 
 
 def _answer_queue(day: Day, case: Case, proposal: Proposal) -> None:
