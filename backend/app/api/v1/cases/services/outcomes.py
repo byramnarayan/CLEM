@@ -11,11 +11,15 @@ from sqlalchemy import select
 
 from app.api.v1.cases.services.history import SYSTEM, move_case, record
 from app.api.v1.cases.services.lifecycle import ACCEPTING
+from app.api.v1.decision.services.advice_rules import decide
+from app.api.v1.decision.services.cost_calculator import FUNDING
+from app.api.v1.decision.services.inputs import payment_gap as gap_inputs
 from app.api.v1.decision.services.plan_progress import part_state
 from app.core.money import money, show_money
 from app.models import (
     AppState,
     Case,
+    CasePayment,
     ExpectedFlow,
     Feedback,
     FeedbackResult,
@@ -31,14 +35,52 @@ def settle_cases(day: Day, now: datetime) -> None:
             _payment_released(day, case, now)
         if case.confirming_event_id or case.type not in ("late_receipt", "unusual_cash"):
             continue
-        payment = day.flows.get(case.payment_id) if case.payment_id else None
+        if day.open_funding(case):
+            continue  # first the bank confirms the funding, then its cost and the result are saved together
+        links = day.payments_of(case)
+        finished = [link for link in links if link.result is None and _payment_result(day, case, link, now)]
+        left = [link for link in links if link.result is None]
         receipt = day.flows.get(case.expected_id) if case.expected_id else None
-        if payment and payment.status == "settled":
-            _finish(day, case, now, payment, short=False)
-        elif payment and payment.status == "failed":
-            _finish(day, case, now, payment, short=True)
-        elif receipt and receipt.status == "settled":
-            _receipt_landed(day, case, receipt, now)
+        landed = receipt is not None and receipt.status == "settled"
+        if links and not left:
+            _finish(day, case, now, finished or links)
+        elif landed and not any(payment_gap(day, day.flows[link.payment_id], now) > 0 for link in left):
+            _receipt_landed(day, case, receipt, left, now)
+        else:  # another payment of this case is still at risk, so the case stays open
+            for link in finished:
+                payment = day.flows[link.payment_id]
+                record(day.session, case, "confirmed", SYSTEM, now, _what_happened(payment, link),
+                       _evidence(payment, link))
+
+
+def payment_gap(day: Day, payment: ExpectedFlow, now: datetime) -> float:
+    return decide(gap_inputs(day, payment, now))["shortfall"]
+
+
+def _payment_result(day: Day, case: Case, link: CasePayment, now: datetime) -> bool:
+    """The bank record of the payment is its result. Returns False while there is none."""
+    payment = day.flows.get(link.payment_id)
+    if payment is None or payment.status not in ("settled", "failed"):
+        return False
+    short = payment.status == "failed"
+    funded = any(p.option in FUNDING for p in _decisions(day, case, link.payment_id))
+    link.result, link.finished_at, link.event_id = payment.status, now, _event_for(day, payment)
+    link.shortfall_happened = short or funded and not _receipt_in_time(day, case, payment)
+    link.cost, link.note = _cost(day, case, link, short)
+    return True
+
+
+def _decisions(day: Day, case: Case, payment_id: int) -> list[Proposal]:
+    return day.live_decisions(case, payment_id) + day.failed_proposals(case, payment_id)
+
+
+def _what_happened(payment: ExpectedFlow, link: CasePayment) -> str:
+    return (f"{payment.reference} did not settle by its deadline." if link.result == "failed"
+            else f"{payment.reference} settled.")
+
+
+def _evidence(payment: ExpectedFlow, link: CasePayment) -> list[str]:
+    return [f"FL-{payment.id}"] + ([f"EV-{link.event_id}"] if link.event_id else [])
 
 
 def _payment_released(day: Day, case: Case, now: datetime) -> None:
@@ -75,34 +117,39 @@ def _drop_open_proposal(day: Day, case: Case) -> None:
         waiting.status = "stale"
 
 
-def _receipt_landed(day: Day, case: Case, receipt: ExpectedFlow, now: datetime) -> None:
-    """The money came by itself. If funding was already approved, its cost is real."""
-    if day.open_funding(case):
-        return  # wait for the bank to confirm the funding, then record both
+def _receipt_landed(day: Day, case: Case, receipt: ExpectedFlow, left: list[CasePayment], now: datetime) -> None:
+    """The money came by itself, and no payment is short now. If funding was already approved, its cost is real."""
     event_id = _event_for(day, receipt)
     case.confirming_event_id = event_id
     _drop_open_proposal(day, case)
-    cost, note = _cost(day, case, short=False)
-    if cost:
-        note = f"The money arrived after we funded the gap. The funding was not needed. {note}"
-    save_outcome(day, case, now, False, cost, note or "The money arrived. No funding was needed.")
+    for link in left:
+        link.result, link.finished_at, link.shortfall_happened = "safe", now, False
+        link.cost, link.note = _cost(day, case, link, short=False)
+        if link.cost:
+            link.note = f"The money arrived after we funded the gap. The funding was not needed. {link.note}"
+    links = day.payments_of(case)
+    notes = " ".join(link.note for link in links if link.note)
+    save_outcome(day, case, now, any(link.shortfall_happened for link in links), _total(links),
+                 notes or "The money arrived. No funding was needed.")
     _to_accept(day, case, now, f"{receipt.reference} arrived in full. No more action is needed.",
                [f"EV-{event_id}", f"FL-{receipt.id}"])
 
 
-def _finish(day: Day, case: Case, now: datetime, payment: ExpectedFlow, short: bool) -> None:
-    event_id = _event_for(day, payment)
-    case.confirming_event_id = event_id
+def _total(links: list[CasePayment]) -> Decimal:
+    return sum((link.cost or Decimal(0) for link in links), Decimal(0))
+
+
+def _finish(day: Day, case: Case, now: datetime, finished: list[CasePayment]) -> None:
+    """The bank confirmed the result of every payment in this case."""
+    case.confirming_event_id = finished[-1].event_id
     _drop_open_proposal(day, case)
-    approved = day.approved_proposal(case)
-    funded = bool(day.funding_for(case)) or bool(approved and approved.option == "plan")
-    cost, note = _cost(day, case, short)
-    happened = short or funded and not _receipt_in_time(day, case, payment)
-    text = (f"{payment.reference} did not settle by its deadline." if short
-            else f"{payment.reference} settled.")
-    save_outcome(day, case, now, happened, cost, f"{text} {note}".strip())
-    evidence = [f"FL-{payment.id}"] + ([f"EV-{event_id}"] if event_id else [])
-    _to_accept(day, case, now, text, evidence)
+    links = day.payments_of(case)
+    paid = [(day.flows[link.payment_id], link) for link in links if link.payment_id in day.flows]
+    save_outcome(day, case, now, any(link.shortfall_happened for link in links), _total(links),
+                 " ".join(f"{_what_happened(p, link)} {link.note}".strip() for p, link in paid))
+    new = [(p, link) for p, link in paid if link in finished]
+    _to_accept(day, case, now, " ".join(_what_happened(p, link) for p, link in new),
+               [name for p, link in new for name in _evidence(p, link)])
 
 
 def _receipt_in_time(day: Day, case: Case, payment: ExpectedFlow) -> bool:
@@ -110,41 +157,48 @@ def _receipt_in_time(day: Day, case: Case, payment: ExpectedFlow) -> bool:
     return bool(receipt and receipt.settled_at and receipt.settled_at <= payment.due_at)
 
 
-def _cost(day: Day, case: Case, short: bool) -> tuple[Decimal, str]:
-    card = day.cards.get(case.id)
-    approved = day.approved_proposal(case)
-    total, notes = funding_cost(day, case, approved), []
+def _cost(day: Day, case: Case, link: CasePayment, short: bool) -> tuple[Decimal, str]:
+    total, notes = funding_cost(day, case, link.payment_id), []
     if total:
         notes.append(f"Funding cost {show_money(total)}.")
-    if short and card and card.result["cost_of_failing"]:
-        total += money(card.result["cost_of_failing"])
-        notes.append(f"Missing the deadline cost {show_money(card.result['cost_of_failing'])}.")
+    if short and link.cost_of_failing:
+        total += link.cost_of_failing
+        notes.append(f"Missing the deadline cost {show_money(link.cost_of_failing)}.")
     return total, " ".join(notes)
 
 
-def funding_cost(day: Day, case: Case, approved: Proposal | None) -> Decimal:
-    """The approved fix, and the finished steps of an earlier plan that failed half way."""
-    total = Decimal(0)
-    if approved and approved.option == "plan":
-        total += sum((money(p["cost"]) for p in approved.parts), Decimal(0))
-    elif approved and approved.option == "own_cash":
-        total += money(day.setting("transfer_fee"))
-    elif approved and approved.option == "borrow":
-        total += money(approved.amount * day.setting("overnight_rate") / 100 / 360)
-    return total + sum((finished_cost(day, p) for p in day.failed_proposals(case)), Decimal(0))
+def funding_cost(day: Day, case: Case, payment_id: int) -> Decimal:
+    """Every approved fix for this payment, and the money of a failed one that came after all."""
+    live = sum((_price(day, p) for p in day.live_decisions(case, payment_id)), Decimal(0))
+    return live + sum((finished_cost(day, p) for p in day.failed_proposals(case, payment_id)), Decimal(0))
+
+
+def _price(day: Day, approved: Proposal) -> Decimal:
+    if approved.option == "plan":
+        return sum((money(p["cost"]) for p in approved.parts), Decimal(0))
+    if approved.option == "own_cash":
+        return money(day.setting("transfer_fee"))
+    if approved.option == "borrow":
+        return money(approved.amount * day.setting("overnight_rate") / 100 / 360)
+    return Decimal(0)
 
 
 def finished_cost(day: Day, failed: Proposal) -> Decimal:
-    """What the finished steps of a plan cost, when another step of it failed."""
+    """What the finished steps of a plan cost, when another step of it failed. Also a loan that came too late."""
+    if failed.parts is None:
+        flow = next((f for f in day.flows.values() if f.reference == failed.funding_reference), None)
+        return _price(day, failed) if flow and flow.status == "settled" else Decimal(0)
     return sum((money(p["cost"]) for p in failed.parts or [] if part_state(day.flows, p) == "done"), Decimal(0))
 
 
 def save_outcome(day: Day, case: Case, now: datetime, happened: bool | None, cost: Decimal, note: str) -> None:
-    if case.id in day.with_outcome:
-        return
-    day.with_outcome.add(case.id)
     decided = day.approved_proposal(case)
     card = day.cards.get(case.id)
+    if case.id in day.with_outcome:  # the case was opened again for another payment, so its total is new
+        saved = day.session.scalar(select(Outcome).where(Outcome.case_id == case.id))
+        saved.shortfall_happened, saved.actual_cost, saved.note, saved.recorded_at = happened, cost, note, now
+        return
+    day.with_outcome.add(case.id)
     day.session.add(Outcome(case_id=case.id, predicted=card.probability if card else None,
                             shortfall_happened=happened, actual_cost=cost, note=note,
                             recorded_at=now))

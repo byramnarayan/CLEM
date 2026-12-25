@@ -15,7 +15,7 @@ from app.api.deps import login_guard
 from app.core.config import get_settings
 from app.core.database import session_scope
 from app.main import app
-from app.models import Case, CaseEvent, ExpectedFlow, Proposal, SimEvent
+from app.models import Case, CaseEvent, DecisionCard, ExpectedFlow, Proposal, SimEvent
 from app.setup import upgrade_tables
 from app.worker.engine import changing
 from tests.flows.clean_day import start_clean_day
@@ -348,6 +348,18 @@ def test_63_a_refusal_brings_the_current_card(desk):
     assert answer["message"] and answer["card"] == now
     assert answer["card"]["version"] == now["version"] > old
     assert answer["remaining_gap"] == 3_000_000
+
+
+def test_repeated_requests_make_no_more_cards(demo):
+    """Two receipts are due at the same minute, so their order must not change by itself."""
+    start_clean_day(demo, (*TWO_PAYMENTS, OTHER_LATE))
+    demo.go("13:30")
+    desk = Desk(demo)
+    one, _ = desk.ids()
+    cards = len(demo.rows(DecisionCard))
+    for _ in range(4):
+        assert desk.propose(one, version=1).status_code == 409
+    assert len(demo.rows(DecisionCard)) == cards
 
 
 # --- links, the database rules, the screen and the report ---

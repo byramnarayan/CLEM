@@ -60,7 +60,10 @@ def spare_cash(sources: list[dict]) -> dict:
 def funding_inputs(day: Day, account_id: int, now: datetime) -> dict:
     """Facts for the first payment on this account that may be short of cash."""
     payments = [f for f in day.open_flows(account_id, "out") if f.due_at >= now]
-    chosen = None
+    # When no payment is short, the card is about the one whose approved money nobody can see.
+    unseen = {d.payment_id for f in day.open_flows(account_id, "in") if day.not_confirmed(f)
+              and (d := day.proposal_of(f))}
+    payments_unseen, chosen = [p for p in payments if p.id in unseen], None
     for payment in payments:
         inputs = _for_payment(day, account_id, payment, now)
         chosen = chosen or inputs
@@ -68,7 +71,14 @@ def funding_inputs(day: Day, account_id: int, now: datetime) -> dict:
         planned = sum(r["amount"] for r in inputs["receipts"] if not r["late"])
         if inputs["certain"] + middle + planned < 0:
             return inputs
+    if payments_unseen:
+        return _for_payment(day, account_id, payments_unseen[0], now)
     return chosen or _for_payment(day, account_id, None, now)
+
+
+def payment_gap(day: Day, payment: ExpectedFlow, now: datetime) -> dict:
+    """Facts for one payment, also when another one is short first."""
+    return _for_payment(day, payment.account_id, payment, now)
 
 
 def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: datetime) -> dict:
@@ -76,15 +86,26 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
     until = payment.due_at if payment else now
     certain = day.balance(account_id)
     receipts, facts = [], []
+    committed, unconfirmed, too_late = Decimal(0), Decimal(0), Decimal(0)
+    for flow in day.open_flows(account_id, "in"):
+        if flow.kind != "funding":
+            continue
+        # Approved by two people. The gap no longer holds this amount, but it is cash only when the bank confirms it.
+        decision = day.proposal_of(flow)
+        in_time = flow.due_at <= until
+        if not in_time and not (payment and decision and decision.payment_id == payment.id):
+            continue  # it is meant for a later payment
+        certain += flow.remaining
+        if day.not_confirmed(flow):
+            unconfirmed += flow.remaining
+        else:
+            committed += flow.remaining
+            too_late += 0 if in_time else flow.remaining
     if payment:
         certain -= sum((f.remaining for f in day.open_flows(account_id, "out")
                         if f.due_at <= until), Decimal(0))
     for flow in day.open_flows(account_id, "in"):
-        if flow.due_at > until or not payment:
-            continue
-        if flow.kind == "funding":  # approved by two people and confirmed as available
-            if now <= flow.due_at + timedelta(minutes=float(day.setting("confirm_minutes"))):
-                certain += flow.remaining
+        if flow.due_at > until or not payment or flow.kind == "funding":
             continue
         party = day.reference.parties[flow.counterparty_id]
         group = [d for p in day.reference.parties.values() if p.group_name == party.group_name
@@ -107,6 +128,9 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
         "currency": account.currency,
         "balance": float(day.balance(account_id)),
         "certain": float(certain),
+        "committed": float(committed),  # approved funding on its way. It is in "certain", and not in "balance"
+        "not_confirmed": float(unconfirmed),  # approved funding that no bank record shows. Also in "certain"
+        "too_late": float(too_late),  # the part of "committed" that comes after this payment is due
         "payment": payment and {
             "id": payment.id,
             "reference": payment.reference,

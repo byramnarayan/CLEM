@@ -5,7 +5,7 @@ Purpose: What each request must contain. FastAPI rejects anything else.
 """
 from pydantic import BaseModel, Field
 
-from app.api.schemas.requests import Text
+from app.api.schemas.requests import Answer, Text
 
 
 class Note(BaseModel):
@@ -25,6 +25,16 @@ class Propose(BaseModel):
     card_version: int
     option: str = Field(max_length=30)
     reason: str = Text
+
+
+class ProposalAnswer(Answer):
+    card_version: int  # the card on the screen of the person who answers
+
+
+class LenderAnswer(BaseModel):
+    paid: bool
+    reason: str = Text
+    contact: str = Field(max_length=80)
 
 
 class MarkReview(BaseModel):

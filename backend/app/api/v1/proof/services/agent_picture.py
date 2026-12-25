@@ -46,6 +46,7 @@ class PictureDay(Day):
         self.flows = {f.id: f for f in flows}
         self.instructions = instructions
         self.movements, self.matches, self.failures, self.proposals = [], [], [], []
+        self.results, self.case_payments = {}, []
         self.cases, self.cards, self.forecasts, self.held = {}, {}, {}, {}
 
 

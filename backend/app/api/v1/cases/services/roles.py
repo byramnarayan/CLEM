@@ -19,6 +19,7 @@ ROLE_NAMES = {
 MAY: dict[str, tuple[str, ...]] = {
     "propose": ("treasurer", "senior"),
     "approve": ("checker", "senior"),
+    "confirm_funding": ("senior",),  # what the lender said about money that nobody can see
     "review": ("analyst", "treasurer", "senior"),  # confirm, dismiss, correct a mark
     "match": ("analyst", "treasurer", "senior"),
     "give_feedback": tuple(ROLE_NAMES),

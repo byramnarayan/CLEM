@@ -66,7 +66,8 @@ class DemoDay:
 
     def answer(self, who: str, case: Case, approve: bool = True, reason: str = "") -> None:
         waiting = self.rows(Proposal, Proposal.case_id == case.id)[-1]
-        change_now(lambda p: decide.answer(p.day, self.users[who], case.id, waiting.id, approve, reason))
+        change_now(lambda p: decide.answer(p.day, self.users[who], case.id, waiting.id, approve, reason,
+                                          self.card(case).version))
 
     def accept(self, who: str, case: Case) -> None:
         change_now(lambda p: review.accept(p, self.users[who], case.id, ""))

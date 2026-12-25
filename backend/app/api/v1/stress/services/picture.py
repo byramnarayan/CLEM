@@ -15,7 +15,8 @@ from app.worker.day import Day
 def take_picture(day: Day) -> dict:
     """Only planned cash: balances now, and money that is still expected today."""
     ends = day.start + timedelta(days=1)
-    flows = [f for f in day.flows.values() if f.status == "open" and f.due_at < ends]
+    flows = [f for f in day.flows.values() if f.status == "open" and f.due_at < ends
+             and not day.not_confirmed(f)]  # approved money that nobody can see is not planned cash
     return {
         "now": day.now.isoformat(),
         "realistic_share": str(day.setting("realistic_loss_share")),

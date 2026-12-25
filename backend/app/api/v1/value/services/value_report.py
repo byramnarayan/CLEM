@@ -15,25 +15,25 @@ from app.api.v1.value.services.savings_calculator import CaseFacts, one_for_each
 from app.api.v1.value.services.value_explain import value_explained
 from app.core.database import read_together
 from app.core.money import money
-from app.models import Case, DecisionCard, Outcome
+from app.models import Case, CasePayment, DecisionCard
 from app.worker.day import Day
 from app.worker.engine import read_clock
 
 
 def value_today() -> dict:
-    now, cards, outcomes = read_together(
+    now, cards = read_together(
         read_clock,
-        lambda s: list(s.execute(select(DecisionCard.case_id, DecisionCard.version, DecisionCard.result)
+        lambda s: list(s.execute(select(DecisionCard.case_id, DecisionCard.version, DecisionCard.result,
+                                        DecisionCard.inputs["payment"]["id"].as_integer())
                                  .order_by(DecisionCard.case_id, DecisionCard.version))),
-        lambda s: {o.case_id: o for o in s.scalars(select(Outcome))},
     )
     day = Day(None, now["now"])
-    versions: dict[int, list[tuple[int, dict]]] = defaultdict(list)
-    for case_id, version, result in cards:
-        versions[case_id].append((version, result))
+    versions: dict[tuple[int, int | None], list[tuple[int, dict]]] = defaultdict(list)
+    for case_id, version, result, payment_id in cards:
+        versions[case_id, payment_id].append((version, result))
     cases = {c.id: c for c in day.cases.values()}
-    facts = [f for c in cases.values() if c.type != "wrong_amount"
-             and (f := _facts(day, c, versions[c.id], outcomes.get(c.id)))]
+    facts = [_facts(day, c, link, versions[c.id, link.payment_id])
+             for c in cases.values() if c.type != "wrong_amount" for link in day.payments_of(c)]
     values = one_for_each_payment(facts)
     figures = totals(values)
     return {
@@ -45,29 +45,28 @@ def value_today() -> dict:
     }
 
 
-def _facts(day: Day, case: Case, cards: list[tuple[int, dict]], outcome: Outcome | None) -> CaseFacts | None:
-    approved = day.approved_proposal(case)
+def _facts(day: Day, case: Case, link: CasePayment, cards: list[tuple[int, dict]]) -> CaseFacts:
+    """One payment of one case. A case can hold several payments, and each has its own decision and result."""
     # A plan can fail half way. Its finished steps were real, so they count with the decision that came after.
-    halves = [p for p in day.failed_proposals(case) if finished_cost(day, p)]
-    decided = halves[0] if halves else approved
+    halves = [p for p in day.failed_proposals(case, link.payment_id) if finished_cost(day, p)]
+    live = day.live_decisions(case, link.payment_id)
+    decided = halves[0] if halves else next(reversed(live), None)
     short = [(version, result) for version, result in cards if result["shortfall"] > 0]
-    if not short:
-        return None  # no payment was ever at risk
     # After funding is approved, a new card shows no shortfall. So use the card that people decided on.
     card = next((r for version, r in short if decided and version == decided.card_version), short[-1][1])
-    fixing = approved if approved and approved.option in FUNDING else None
-    funded = bool(fixing or halves)
+    fixing = [p for p in live if p.option in FUNDING]
     price = sum((finished_cost(day, p) for p in halves), Decimal(0))
-    if fixing:
-        chosen = next(r for version, r in cards if version == fixing.card_version)
-        price += money(next(o["cost_if_needed"] for o in chosen["options"] if o["id"] == fixing.option))
-    payment = day.flows.get(case.payment_id) if case.payment_id else None
+    for fix in fixing:
+        chosen = next(r for version, r in cards if version == fix.card_version)
+        price += money(next(o["cost_if_needed"] for o in chosen["options"] if o["id"] == fix.option))
+    payment, first = day.flows.get(link.payment_id), day.payments_of(case)[0] is link
     return CaseFacts(
         case_id=case.id, title=case.title, currency=day.reference.accounts[case.account_id].currency,
-        payment_id=case.payment_id, is_open=case.step != "closed", shortfall=money(card["shortfall"]),
-        cost_if_missed=money(card["cost_of_failing"] or 0), cost_of_fix=price,
-        funded=funded, opened_at=case.opened_at, decided_at=decided.decided_at if decided else None,
-        shortfall_happened=outcome.shortfall_happened if outcome else None,
+        payment_id=link.payment_id, is_open=case.step != "closed" and link.result is None,
+        shortfall=money(card["shortfall"]), cost_if_missed=money(card["cost_of_failing"] or 0), cost_of_fix=price,
+        funded=bool(fixing or halves), opened_at=case.opened_at if first else link.linked_at,
+        decided_at=decided.decided_at if decided else None,
+        shortfall_happened=link.shortfall_happened if link.result else None,
         payment_failed=bool(payment and payment.status == "failed"))
 
 

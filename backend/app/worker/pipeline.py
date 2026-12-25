@@ -3,14 +3,15 @@ The engine. For one moment in time it reads new facts, updates cases, cards and 
 
 The order matters: match cash, check feeds, find problems, decide, then check the clocks.
 """
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
 from app.api.v1.cases.services.deadline_clock import check_clock, set_clock
+from app.api.v1.cases.services.funding_check import check_funding
 from app.api.v1.cases.services.history import SYSTEM, move_case, record
-from app.api.v1.cases.services.lifecycle import ASSIGNED, DETECTED, INVESTIGATING, OWNER_ROLE, RESOLVING
+from app.api.v1.cases.services.lifecycle import ACCEPTING, ASSIGNED, DETECTED, INVESTIGATING, OWNER_ROLE, RESOLVING
 from app.api.v1.cases.services.outcomes import save_outcome, settle_cases
 from app.api.v1.cases.services.severity import is_critical
 from app.api.v1.decision.services.advice_rules import decide
@@ -41,6 +42,8 @@ from app.core.money import show_money
 from app.models import Case, ExpectedFlow, Forecast, Match, Movement, ReceiptHistory
 from app.worker.day import Day
 
+EXTRA_FUNDING = "extra_funding:"  # the start of the case key
+
 
 class Pipeline:
     def __init__(self, session: Session, now: datetime, model_params: dict | None) -> None:
@@ -57,7 +60,9 @@ class Pipeline:
         self._late_receipts(now)
         self._outgoing_amounts(now)
         self._unscheduled(now)
+        check_funding(self.day, now)
         settle_cases(self.day, now)
+        self._open_again(now)
         self._decide(now)
         for case in self.day.open_cases():
             check_clock(self.day, case, now)
@@ -104,7 +109,8 @@ class Pipeline:
         if not new:
             return
         earlier = [m for m in day.movements if m.status == "matched"]
-        flows = [f for f in day.flows.values() if f.status in ("open", "settled")]
+        flows = [f for f in day.flows.values() if f.status in ("open", "settled")
+                 or f.status == "failed" and f.kind == "funding"]
         for link in match_movements(new, flows, earlier):
             movement, flow = link.movement, link.expected
             change_status(self.session, movement, {"confirmed": "matched"}.get(link.status, link.status), SYSTEM, now,
@@ -114,7 +120,10 @@ class Pipeline:
                             amount=link.amount, status=link.status)
                 self.day.add([row])
                 if link.status == "confirmed":
+                    late_loan = flow.kind == "funding" and flow.status == "failed"
                     self.receive(flow, movement, link.amount, now)
+                    if late_loan:
+                        self._extra_funding(flow, movement, now)
             if link.status == "duplicate":
                 word = "Credit" if movement.direction == "in" else "Payment"
                 self.open_case(
@@ -127,6 +136,19 @@ class Pipeline:
                     account_id=movement.account_id, movement_id=movement.id)
             elif link.status == "unexpected":
                 self.unexpected_cash(movement, now)
+
+    def _extra_funding(self, flow: ExpectedFlow, movement: Movement, now: datetime) -> None:
+        """A loan that was already called failed came after all. It is real cash, and a person decides what to do."""
+        proposal = self.day.proposal_of(flow)
+        if proposal:
+            self.day.add_result(proposal, "arrived_late", SYSTEM, "The bank record came after the funding failed.",
+                                flow)
+        self.open_case(
+            f"{EXTRA_FUNDING}{flow.id}", "unusual_cash", f"Extra funding of {self._money(movement)} arrived late", now,
+            f"{flow.reference} was called failed, and the money came after all. It is counted once in the balance. "
+            "It may no longer be needed. CLEM does not send it back. A person must decide.",
+            [f"MV-{movement.id}", f"EV-{movement.event_id}", f"FL-{flow.id}"], role=OWNER_ROLE["late_receipt"],
+            account_id=movement.account_id, movement_id=movement.id)
 
     def unexpected_cash(self, movement: Movement, now: datetime) -> None:
         self.open_case(
@@ -188,7 +210,8 @@ class Pipeline:
             return None
         inputs = funding_inputs(self.day, flow.account_id, now)
         payment = inputs["payment"]
-        if payment is None or payment["id"] in [c.payment_id for c in known]:
+        followed = {p.payment_id for c in known for p in self.day.payments_of(c)}
+        if payment is None or payment["id"] in followed:
             return None
         return f"late:{flow.id}:{payment['id']}" if decide(inputs)["shortfall"] > 0 else None
 
@@ -284,9 +307,31 @@ class Pipeline:
 
     # --- decisions ---
 
+    def _open_again(self, now: datetime) -> None:
+        """A case that waits to be closed opens again when the same missing money makes another payment short."""
+        opened: set[int] = set()
+        for case in self.day.open_cases():
+            receipt = self.day.flows.get(case.expected_id) if case.expected_id else None
+            if case.step != ACCEPTING or case.type != "late_receipt" or receipt is None or receipt.status != "open":
+                continue
+            inputs = funding_inputs(self.day, case.account_id, now)
+            payment, result = inputs["payment"], decide(inputs)
+            if payment is None or result["shortfall"] <= 0 or self._followed(payment["id"]) \
+                    or payment["id"] in opened:
+                continue
+            opened.add(payment["id"])
+            case.confirming_event_id = None
+            move_case(self.session, case, RESOLVING, SYSTEM, now,
+                      f"{payment['reference']} is now short of cash as well, so this case stays open.",
+                      [f"FL-{payment['id']}"])
+
+    def _followed(self, payment_id: int) -> bool:
+        """Does an open case already work on this payment?"""
+        working = {c.id for c in self.day.open_cases() if c.step != ACCEPTING}
+        return any(p.payment_id == payment_id and p.case_id in working for p in self.day.case_payments)
+
     def _decide(self, now: datetime) -> None:
         for case in self.day.open_cases():
-            self._check_funding(case, now)
             if case.step == "accepting":
                 continue
             inputs = self._inputs(case, now)
@@ -318,31 +363,12 @@ class Pipeline:
                f"All sources together are {missing} short. {senior.name} now owns this case.",
                [f"CARD-{case.id}.{self.day.cards[case.id].version}"])
 
-    def _check_funding(self, case: Case, now: datetime) -> None:
-        """Approved funding that never arrives sends the case back, with the time that is left."""
-        limit = timedelta(minutes=float(self.day.setting("confirm_minutes")))
-        missing = [f for f in self.day.open_funding(case) if now > f.due_at + limit]
-        if not missing:
-            return
-        for funding in missing:
-            funding.status = "failed"
-        approved = self.day.approved_proposal(case)
-        if approved:
-            approved.status = "failed"
-        names, evidence = " and ".join(f.reference for f in missing), [f"FL-{f.id}" for f in missing]
-        text = f"The funding {names} was not confirmed in time. Choose again."
-        if approved and approved.parts:
-            text = f"One part of the plan failed: {names} was not confirmed in time. The finished parts stay. " \
-                   "Choose again for the cash that is still missing."
-        if case.step == "accepting":
-            move_case(self.session, case, RESOLVING, SYSTEM, now, text, evidence)
-        else:
-            record(self.session, case, "funding_failed", SYSTEM, now, text, evidence)
-
     def _inputs(self, case: Case, now: datetime) -> dict | None:
         if case.type == "wrong_amount":
             item = next(i for i in self.day.instructions if i.id == case.instruction_id)
             return amount_inputs(self.day, item, now)
+        if case.key.startswith(EXTRA_FUNDING):
+            return None  # it has no gap of its own. A person reviews it
         if case.type in ("late_receipt", "unusual_cash") and case.account_id:
             inputs = funding_inputs(self.day, case.account_id, now)
             return inputs if inputs["payment"] or case.type == "late_receipt" else None
@@ -365,7 +391,11 @@ class Pipeline:
             rule = is_critical(result, inputs)
         else:
             rule = case.type == "feed_silent" and self._feed_matters(case)
-        if self.day.approved_proposal(case):
+        if result and result.get("not_confirmed"):  # the payment still needs that money, and nobody can see it
+            case.rule_critical = case.critical = True
+            case.critical_by, case.priority = "rule", Decimal("0.9")
+            return
+        if self.day.current_decision(case):
             return  # the case stays as important as it was when people decided
         case.rule_critical = rule
         chance = probability(self.model, case.features) if self.model else 0.1

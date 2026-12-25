@@ -9,10 +9,21 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser
 from app.api.schemas.requests import Answer
 from app.api.v1.agent.services.agent_jobs import agent_jobs
-from app.api.v1.cases.schemas import Dismiss, MarkReview, Note, OpeningAnswer, Opinion, Propose, WhatIf
+from app.api.v1.cases.schemas import (
+    Dismiss,
+    LenderAnswer,
+    MarkReview,
+    Note,
+    OpeningAnswer,
+    Opinion,
+    ProposalAnswer,
+    Propose,
+    WhatIf,
+)
 from app.api.v1.cases.services import approval as decide
-from app.api.v1.cases.services import feedback, opening_question, review
+from app.api.v1.cases.services import feedback, funding_check, opening_question, review
 from app.api.v1.cases.services.case_view import case_detail, list_cases
+from app.api.v1.cases.services.decision_step import decide_on
 from app.api.v1.decision.services.advice_rules import decide as make_card
 from app.api.v1.decision.services.what_if import what_if
 from app.core.database import read_together
@@ -56,13 +67,23 @@ def answer_opening_question(case_id: int, body: OpeningAnswer, user: CurrentUser
 
 @router.post("/{case_id}/propose")
 def propose(case_id: int, body: Propose, user: CurrentUser) -> dict:
-    change_now(lambda p: decide.propose(p.day, user, case_id, body.card_version, body.option, body.reason))
+    decide_on(case_id, body.card_version, lambda p: decide.propose(
+        p.day, user, case_id, body.card_version, body.option, body.reason))
     return {"ok": True}
 
 
 @router.post("/{case_id}/proposals/{proposal_id}/answer")
-def answer(case_id: int, proposal_id: int, body: Answer, user: CurrentUser) -> dict:
-    change_now(lambda p: decide.answer(p.day, user, case_id, proposal_id, body.approve, body.reason))
+def answer(case_id: int, proposal_id: int, body: ProposalAnswer, user: CurrentUser) -> dict:
+    decide_on(case_id, body.card_version, lambda p: decide.answer(
+        p.day, user, case_id, proposal_id, body.approve, body.reason, body.card_version))
+    return {"ok": True}
+
+
+@router.post("/{case_id}/funding/{funding_id}/answer")
+def answer_lender(case_id: int, funding_id: int, body: LenderAnswer, user: CurrentUser) -> dict:
+    """What the lender said about approved money that no bank record shows."""
+    change_now(lambda p: funding_check.record_answer(
+        p.day, user, case_id, funding_id, body.paid, body.reason, body.contact))
     return {"ok": True}
 
 

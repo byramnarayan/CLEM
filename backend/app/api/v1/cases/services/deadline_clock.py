@@ -25,10 +25,12 @@ def _after_approval(day: Day, case: Case, approved: Proposal,
                     now: datetime) -> tuple[datetime, str]:
     """The decision is made. The clock now follows the thing that must happen next."""
     waiting = day.open_funding(case)
+    payment = day.flows.get(approved.payment_id or case.payment_id or 0)
+    if payment and any(day.not_confirmed(f) for f in waiting):
+        return payment.due_at, "Ask the lender before"
     if waiting:
         confirm = timedelta(minutes=float(day.setting("confirm_minutes")))
         return max(f.due_at for f in waiting) + confirm, "Funding confirmed by"
-    payment = day.flows.get(case.payment_id) if case.payment_id else None
     if payment and approved.option != "hold":
         # The bank record can come a few minutes after the deadline.
         return payment.due_at + timedelta(minutes=15), "Watch until"
@@ -42,7 +44,7 @@ def set_clock(day: Day, case: Case, result: dict | None, now: datetime) -> None:
     if waiting:
         limit = timedelta(minutes=float(day.setting("approval_minutes")))
         _start(case, waiting.proposed_at + limit, "Approve by")
-    elif approved := day.approved_proposal(case):
+    elif approved := day.current_decision(case):
         ends, label = _after_approval(day, case, approved, now)
         _start(case, ends, label)
     elif result and result["decide_by"]:

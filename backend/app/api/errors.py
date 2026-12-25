@@ -5,6 +5,7 @@ An error that is not listed here is a bug: FastAPI answers 500, and the terminal
 import logging
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import InterfaceError, OperationalError
@@ -23,7 +24,7 @@ def add_error_answers(app: FastAPI) -> None:
 
 
 def _known_error(request: Request, error: ClemError) -> JSONResponse:
-    return _answer(request, error.status, error.message, error.code)
+    return _answer(request, error.status, error.message, error.code, getattr(error, "details", {}))
 
 
 def _bad_request(request: Request, error: RequestValidationError) -> JSONResponse:
@@ -39,6 +40,6 @@ def _database_away(request: Request, error: Exception) -> JSONResponse:
     return _answer(request, 503, "The database cannot be reached right now. Please try again.", "database_away")
 
 
-def _answer(request: Request, status: int, message: str, code: str) -> JSONResponse:
+def _answer(request: Request, status: int, message: str, code: str, details: dict | None = None) -> JSONResponse:
     log.warning("%s %s was refused (%s, %s): %s", request.method, request.url.path, status, code, message)
-    return JSONResponse({"message": message, "code": code}, status_code=status)
+    return JSONResponse(jsonable_encoder({**(details or {}), "message": message, "code": code}), status_code=status)

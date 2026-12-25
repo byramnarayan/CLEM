@@ -1,6 +1,15 @@
 """All database tables. Import from here."""
 from app.core.database import Base
-from app.models.cases import Case, CaseEvent, DecisionCard, Investigation, Outcome, Proposal
+from app.models.cases import (
+    Case,
+    CaseEvent,
+    CasePayment,
+    DecisionCard,
+    Investigation,
+    Outcome,
+    Proposal,
+    ProposalResult,
+)
 from app.models.estimates import Forecast, ReceiptHistory, UnscheduledDay
 from app.models.facts import (
     BankMessage,
@@ -18,10 +27,11 @@ from app.models.stress import StressRun, StressScenario
 from app.models.system import AppState, SimEvent
 
 __all__ = [
-    "Account", "AppState", "BankMessage", "Case", "CaseEvent", "Counterparty", "DecisionCard",
+    "Account", "AppState", "BankMessage", "Case", "CaseEvent", "CasePayment", "Counterparty", "DecisionCard",
     "Event", "ExpectedFlow", "Feed", "Feedback", "FeedbackResult", "Forecast", "Investigation",
     "LimitSuggestion", "Match", "ModelTest", "ModelVersion", "Movement", "MovementChange", "Outcome",
-    "PaymentInstruction", "Proposal", "ReceiptHistory", "Setting", "SettingChange", "SimEvent", "StressRun",
+    "PaymentInstruction", "Proposal", "ProposalResult",
+    "ReceiptHistory", "Setting", "SettingChange", "SimEvent", "StressRun",
     "StressScenario", "UnscheduledDay", "User",
 ]
 

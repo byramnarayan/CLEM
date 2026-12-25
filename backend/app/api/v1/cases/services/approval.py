@@ -11,11 +11,12 @@ from app.api.v1.cases.services.common import find_open_case, need_reason
 from app.api.v1.cases.services.funding import start_funding
 from app.api.v1.cases.services.history import record
 from app.api.v1.cases.services.roles import need
+from app.api.v1.decision.services.advice_rules import CHECK_FUNDING
 from app.api.v1.decision.services.cost_calculator import FUNDING
 from app.api.v1.simulator.services.approved import bank_answers_hold
 from app.core.errors import ClemError, Conflict, NotAllowed
 from app.core.money import money, show_money
-from app.models import Case, Proposal, User
+from app.models import Case, DecisionCard, Proposal, User
 from app.worker.day import Day
 
 
@@ -23,13 +24,17 @@ def propose(day: Day, user: User, case_id: int, card_version: int, option_id: st
             reason: str) -> Proposal:
     need(user, "propose")
     case = find_open_case(day, case_id)
-    card = day.cards.get(case.id)
-    if card is None or card.version != card_version:
-        raise Conflict("The card has changed. Please read the new card first.", "stale_card")
+    card = _same_card(day, case, card_version)
+    if card.advice == CHECK_FUNDING:
+        raise Conflict("The approved funding already covers this gap, so it cannot be borrowed again. Call the lender.",
+                       "not_confirmed")
+    payment_id, instruction_id = _about(day, case, card)
     if day.pending_proposal(case):
         raise Conflict("A proposal is already waiting for approval.", "already_proposed")
-    if day.approved_proposal(case):
-        raise Conflict("A decision was already approved for this case.", "already_decided")
+    if payment_id and any(p.status == "pending" and p.payment_id == payment_id for p in day.proposals):
+        raise Conflict("Another case already has an open proposal for this payment.", "already_proposed")
+    if any(p.card_version == card.version for p in day.live_decisions(case, payment_id)):
+        raise Conflict("A decision was already approved on this card.", "already_decided")
     option = next((o for o in card.result["options"] if o["id"] == option_id), None)
     if option is None:
         raise ClemError("This card does not have that option.", "bad_option")
@@ -41,7 +46,8 @@ def propose(day: Day, user: User, case_id: int, card_version: int, option_id: st
     parts = option.get("parts")
     # The approval limit looks at everything that moves, not at one part.
     amount = sum((money(p["amount"]) for p in parts), Decimal(0)) if parts else card.amount
-    proposal = Proposal(case_id=case.id, card_version=card.version, option=option_id, amount=amount, parts=parts,
+    proposal = Proposal(case_id=case.id, card_version=card.version, payment_id=payment_id,
+                        instruction_id=instruction_id, option=option_id, amount=amount, parts=parts,
                         reason=reason.strip()[:400], status="pending", proposed_by_id=user.id,
                         proposed_at=day.now)
     day.session.add(proposal)
@@ -52,11 +58,31 @@ def propose(day: Day, user: User, case_id: int, card_version: int, option_id: st
     return proposal
 
 
-def answer(day: Day, user: User, case_id: int, proposal_id: int, approve: bool, reason: str) -> None:
+def _same_card(day: Day, case: Case, card_version: int) -> DecisionCard:
+    """People decide on what they saw. The version always comes from the screen, never from here."""
+    card = day.cards.get(case.id)
+    if card is None or card.version != card_version:
+        raise Conflict("The card has changed. Please read the new card first.", "stale_card")
+    return card
+
+
+def _about(day: Day, case: Case, card: DecisionCard) -> tuple[int | None, int | None]:
+    """The payment, and the row in the release queue. A payment that is not in the schedule has only the row."""
+    if card.inputs["kind"] == "amount":
+        item = next(i for i in day.instructions if i.id == case.instruction_id)
+        return item.expected_id, item.id
+    return card.inputs["payment"]["id"], None
+
+
+def answer(day: Day, user: User, case_id: int, proposal_id: int, approve: bool, reason: str,
+           card_version: int) -> None:
     need(user, "approve")
     case = find_open_case(day, case_id)
     proposal = day.pending_proposal(case)
     if proposal is None or proposal.id != proposal_id:
+        raise Conflict("The advice has changed, so this proposal can no longer be approved.", "stale")
+    card = _same_card(day, case, card_version)
+    if _about(day, case, card) != (proposal.payment_id, proposal.instruction_id):
         raise Conflict("The advice has changed, so this proposal can no longer be approved.", "stale")
     if proposal.proposed_by_id == user.id:
         raise NotAllowed("You proposed this, so another person must approve it.")
@@ -64,13 +90,11 @@ def answer(day: Day, user: User, case_id: int, proposal_id: int, approve: bool, 
         reason = need_reason(reason)
     _check_limit(day, user, proposal)
 
-    proposal.decided_by_id, proposal.decided_at = user.id, day.now
-    proposal.decision_reason = reason.strip()[:400] or None
-    proposal.status = "approved" if approve else "rejected"
     if not approve:
+        _decided(proposal, user, day, reason, "rejected")
         record(day.session, case, "rejected", user.name, day.now, f"Rejected. Reason: {reason}")
         return
-    card = day.cards[case.id]
+    earlier = day.live_decisions(case, proposal.payment_id)
     label = next(o["label"] for o in card.result["options"] if o["id"] == proposal.option)
     record(day.session, case, "approved", user.name, day.now, f"Approved: {label}.",
            [f"CARD-{case.id}.{proposal.card_version}"])
@@ -78,6 +102,16 @@ def answer(day: Day, user: User, case_id: int, proposal_id: int, approve: bool, 
         start_funding(day, case, proposal)
     elif proposal.option in ("hold", "release"):
         _answer_queue(day, case, proposal)
+    _decided(proposal, user, day, reason, "approved")  # the last step, because the database now locks the row
+    for old in earlier:
+        if old.option == "wait":
+            day.add_result(old, "replaced", user.name, f"A newer decision was approved: {label}.")
+
+
+def _decided(proposal: Proposal, user: User, day: Day, reason: str, status: str) -> None:
+    proposal.decided_by_id, proposal.decided_at = user.id, day.now
+    proposal.decision_reason = reason.strip()[:400] or None
+    proposal.status = status
 
 
 def _check_limit(day: Day, user: User, proposal: Proposal) -> None:

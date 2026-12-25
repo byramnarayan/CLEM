@@ -2,7 +2,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -61,20 +61,72 @@ class DecisionCard(Base):
 
 class Proposal(Base):
     __tablename__ = "proposal"
-    __table_args__ = (CheckConstraint("decided_by_id <> proposed_by_id", name="proposal_two_people"),)
+    __table_args__ = (
+        CheckConstraint("decided_by_id <> proposed_by_id", name="proposal_two_people"),
+        CheckConstraint("status NOT IN ('pending', 'approved') OR payment_id IS NOT NULL OR instruction_id IS NOT NULL",
+                        name="proposal_is_linked"),
+        Index("uq_proposal_open_case", "case_id", unique=True, postgresql_where=text("status = 'pending'")),
+        Index("uq_proposal_open_payment", "payment_id", unique=True, postgresql_where=text("status = 'pending'")),
+        Index("uq_proposal_live_payment", "case_id", "payment_id", "card_version", unique=True,
+              postgresql_where=text("status = 'approved' AND payment_id IS NOT NULL")),
+        # Empty values are never equal in a unique index, so a decision without a payment has its own index.
+        Index("uq_proposal_live_queue", "case_id", "card_version", unique=True,
+              postgresql_where=text("status = 'approved' AND payment_id IS NULL")),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     case_id: Mapped[int] = mapped_column(ForeignKey(Case.id), index=True)
     card_version: Mapped[int]
+    payment_id: Mapped[int | None] = mapped_column(ForeignKey(ExpectedFlow.id))  # the payment that people decided on
+    # The row in the release queue, for "hold" and "release". That payment may not be in the schedule.
+    instruction_id: Mapped[int | None] = mapped_column(ForeignKey(PaymentInstruction.id))
+    funding_reference: Mapped[str | None] = mapped_column(String(80))  # of a single loan or transfer. See also parts
     option: Mapped[str] = mapped_column(String(30))
     amount: Mapped[Decimal] = mapped_column(Money)
     parts: Mapped[list | None] = mapped_column(JSONB)  # the steps of a combined plan. None for a single option
     reason: Mapped[str] = mapped_column(String(400), default="")
-    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending, approved, rejected, stale, failed
+    # pending, approved, rejected or stale. The database refuses any change of an approved proposal. What happened
+    # after the approval is in ProposalResult. Older rows can also say failed.
+    status: Mapped[str] = mapped_column(String(20), default="pending")
     proposed_by_id: Mapped[int] = mapped_column(ForeignKey(User.id))
     proposed_at: Mapped[datetime] = mapped_column(Moment)
     decided_by_id: Mapped[int | None] = mapped_column(ForeignKey(User.id))
     decided_at: Mapped[datetime | None] = mapped_column(Moment)
     decision_reason: Mapped[str | None] = mapped_column(String(400))
+
+
+class ProposalResult(Base):
+    """What happened after an approval. Rows are only added."""
+
+    __tablename__ = "proposal_result"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    proposal_id: Mapped[int] = mapped_column(ForeignKey(Proposal.id), index=True)
+    funding_id: Mapped[int | None] = mapped_column(ForeignKey(ExpectedFlow.id))  # which part of the money
+    # not_confirmed, lender_says_paid, failed, arrived_late, out_of_date or replaced
+    result: Mapped[str] = mapped_column(String(20))
+    by: Mapped[str] = mapped_column(String(80))
+    contact: Mapped[str | None] = mapped_column(String(80))  # who answered at the lender
+    reason: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(Moment)
+
+
+class CasePayment(Base):
+    """A payment that was short of cash in this case, and what became of it."""
+
+    __tablename__ = "case_payment"
+    __table_args__ = (UniqueConstraint("case_id", "payment_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey(Case.id))
+    payment_id: Mapped[int] = mapped_column(ForeignKey(ExpectedFlow.id))
+    card_version: Mapped[int]  # the first card that showed the gap
+    linked_at: Mapped[datetime] = mapped_column(Moment)
+    shortfall: Mapped[Decimal] = mapped_column(Money)  # on the last card that showed a gap
+    cost_of_failing: Mapped[Decimal | None] = mapped_column(Money)
+    result: Mapped[str | None] = mapped_column(String(20))  # settled, failed, or safe: no longer at risk
+    shortfall_happened: Mapped[bool | None]
+    cost: Mapped[Decimal | None] = mapped_column(Money)
+    note: Mapped[str] = mapped_column(Text, default="")
+    event_id: Mapped[int | None] = mapped_column(ForeignKey(Event.id))
+    finished_at: Mapped[datetime | None] = mapped_column(Moment)
 
 
 class CaseEvent(Base):

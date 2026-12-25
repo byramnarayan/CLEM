@@ -136,6 +136,24 @@ def change_now(action: Callable[[Pipeline], object]) -> object:
         return answer
 
 
+def change_if_current(refusal: Callable[[Pipeline], ClemError | None], action: Callable[[Pipeline], object]) -> None:
+    """
+    For decisions. First everything is worked out again under the lock. If people looked at something older, their
+    decision is refused and only the new card is saved. When nothing changed, there is no new card to save.
+    """
+    with changing() as session:
+        clock, model = read_together(read_clock, active_model)
+        pipeline = Pipeline(session, clock["now"], model)
+        pipeline.step(clock["now"])
+        refused = refusal(pipeline)
+        if refused is None:
+            action(pipeline)
+            pipeline.step(clock["now"])
+        _forget_old_history(pipeline)
+    if refused is not None:
+        raise refused
+
+
 def move_clock(until: datetime | None = None, minutes_more: float = 0) -> None:
     """Process everything between the clock and `until`, in the order it happens."""
     with changing() as session:

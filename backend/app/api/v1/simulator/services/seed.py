@@ -42,7 +42,8 @@ from app.models import (
 from app.reference_cache import reference_cache
 
 # Cleared by a reset. Users, settings, feedback and trained models are kept.
-DAY_TABLES = ("investigation", "outcome", "case_event", "proposal", "decision_card", "case", "match",
+DAY_TABLES = ("investigation", "outcome", "case_event", "case_payment",
+              "proposal_result", "proposal", "decision_card", "case", "match",
               "bank_message", "payment_instruction", "movement_change", "movement", "expected_flow", "event",
               "forecast", "sim_event", "app_state")
 

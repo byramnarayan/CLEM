@@ -19,6 +19,7 @@ from app.core.settings_store import current_settings, setting_values, value_or_d
 from app.models import (
     AppState,
     Case,
+    CasePayment,
     DecisionCard,
     Event,
     ExpectedFlow,
@@ -29,11 +30,14 @@ from app.models import (
     Outcome,
     PaymentInstruction,
     Proposal,
+    ProposalResult,
 )
 from app.reference_cache import reference_cache
 
 # Money in counts only when it is matched to something we expected, or is normal unscheduled cash.
 USABLE_IN = ("matched", "unscheduled", "accepted")
+# The results that end a decision, the strongest first, and the word that people see.
+ENDED = {"failed": "failed", "out_of_date": "stale", "replaced": "replaced"}
 BORROW_TODAY = "borrow_today"  # what the lender offers today, when that is less than our limit
 
 
@@ -61,11 +65,12 @@ class Day:
             DecisionCard.case_id, DecisionCard.version.desc())
         (self.reference, settings, feeds, flows, movements, instructions, cases, cards, proposals,
          forecasts, self.matches, self.failures, self.ids, self.known_messages, self.with_outcome,
-         lender_limit, self.held) = read_together(
+         lender_limit, self.held, self.case_payments, results) = read_together(
             reference_cache.get,
             current_settings,
             _all(select(Feed).order_by(Feed.id)),
-            _all(select(ExpectedFlow).where(ExpectedFlow.due_at >= self.start).order_by(ExpectedFlow.due_at)),
+            _all(select(ExpectedFlow).where(ExpectedFlow.due_at >= self.start)
+                 .order_by(ExpectedFlow.due_at, ExpectedFlow.id)),
             _all(select(Movement).where(Movement.counted_on >= self.start.astimezone(zone()).date())),
             _all(select(PaymentInstruction).where(PaymentInstruction.release_at >= self.start)
                  .order_by(PaymentInstruction.id)),
@@ -80,12 +85,17 @@ class Day:
             lambda s: set(s.scalars(select(Outcome.case_id))),
             lambda s: s.scalar(select(AppState.value["limit"].astext).where(AppState.key == BORROW_TODAY)),
             read_held,  # entries that do not count. Only the list of held entries may show them
+            _all(select(CasePayment).order_by(CasePayment.linked_at, CasePayment.id)),
+            _all(select(ProposalResult).order_by(ProposalResult.id)),
         )
         movements.sort(key=_in_order)
         if session is not None:
             for rows in (feeds, flows, movements, [h.movement for h in self.held.values()], instructions, cases, cards,
-                         proposals):
+                         proposals, self.case_payments):
                 session.add_all(rows)
+        self.results: dict[int, list[ProposalResult]] = {}
+        for row in results:
+            self.results.setdefault(row.proposal_id, []).append(row)
         self.settings = setting_values(settings)
         if lender_limit is not None:  # the bank that lends to us offers less than our own limit today
             self.settings["borrow_limit"] = min(self.setting("borrow_limit"), Decimal(lender_limit))
@@ -182,12 +192,56 @@ class Day:
         return next((p for p in reversed(self.proposals)
                      if p.case_id == case.id and p.status == "pending"), None)
 
-    def approved_proposal(self, case: Case) -> Proposal | None:
-        return next((p for p in reversed(self.proposals)
-                     if p.case_id == case.id and p.status == "approved"), None)
+    def status_of(self, proposal: Proposal) -> str:
+        """An approved row never changes. Its results say if it still stands: approved, failed, stale or replaced."""
+        if proposal.status != "approved":
+            return proposal.status
+        results = {r.result for r in self.results.get(proposal.id, [])}
+        return next((word for result, word in ENDED.items() if result in results), "approved")
 
-    def failed_proposals(self, case: Case) -> list[Proposal]:
-        return [p for p in self.proposals if p.case_id == case.id and p.status == "failed"]
+    def add_result(self, proposal: Proposal, result: str, by: str, reason: str, funding: ExpectedFlow | None = None,
+                   contact: str | None = None) -> None:
+        row = ProposalResult(proposal_id=proposal.id, funding_id=funding.id if funding else None, result=result, by=by,
+                             reason=reason, contact=contact, at=self.now)
+        self.session.add(row)
+        self.results.setdefault(proposal.id, []).append(row)
+
+    def live_decisions(self, case: Case, payment_id: int | None = None) -> list[Proposal]:
+        """Approved, and still standing. A case can have one for each payment, and more when a gap grows."""
+        return [p for p in self.proposals if p.case_id == case.id and self.status_of(p) == "approved"
+                and payment_id in (None, p.payment_id)]
+
+    def approved_proposal(self, case: Case, payment_id: int | None = None) -> Proposal | None:
+        return next(reversed(self.live_decisions(case, payment_id)), None)
+
+    def current_decision(self, case: Case) -> Proposal | None:
+        """The decision that the case now follows. None when its card shows a gap that nobody decided on."""
+        card = self.cards.get(case.id)
+        if card and card.inputs["kind"] == "funding" and card.result["shortfall"] > 0:
+            last = self.approved_proposal(case, card.inputs["payment"]["id"])
+            return last if last and last.option == "wait" else None
+        return self.approved_proposal(case)
+
+    def failed_proposals(self, case: Case, payment_id: int | None = None) -> list[Proposal]:
+        return [p for p in self.proposals if p.case_id == case.id and self.status_of(p) == "failed"
+                and payment_id in (None, p.payment_id)]
+
+    def payments_of(self, case: Case) -> list[CasePayment]:
+        """Every payment that was short of cash in this case, in the order that people saw them."""
+        return [link for link in self.case_payments if link.case_id == case.id]
+
+    def proposal_of(self, funding: ExpectedFlow) -> Proposal | None:
+        return next((p for p in self.proposals if funding.reference in funding_references(p)), None)
+
+    def not_confirmed(self, flow: ExpectedFlow) -> bool:
+        """Approved money that no bank record shows, while we cannot say that it failed."""
+        if flow.kind != "funding" or flow.direction != "in" or flow.status != "open":
+            return False
+        return not self.feed_ok(flow.account_id) or self._says_paid(flow)
+
+    def _says_paid(self, flow: ExpectedFlow) -> bool:
+        return any(r.funding_id == flow.id and r.result == "lender_says_paid"
+                   for rows in self.results.values() for r in rows)
 
     def funding_for(self, case: Case) -> list[ExpectedFlow]:
         """Every step that brings approved cash to this case. A combined plan can have several."""
@@ -196,6 +250,12 @@ class Day:
 
     def open_funding(self, case: Case) -> list[ExpectedFlow]:
         return [f for f in self.funding_for(case) if f.status == "open"]
+
+
+def funding_references(proposal: Proposal) -> set[str]:
+    """The bank references that prove the money of this decision."""
+    parts = {p["reference"] for p in proposal.parts or [] if "reference" in p}
+    return parts | ({proposal.funding_reference} if proposal.funding_reference else set())
 
 
 def funding_reference(case_id: int, number: int | str) -> str:

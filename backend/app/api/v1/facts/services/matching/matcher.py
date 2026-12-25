@@ -91,7 +91,7 @@ def _groups(unmatched: list[Movement], flows: list[ExpectedFlow], left: dict[int
     """Weak matches: one movement, then up to three that add up to the expected amount."""
     used: set[int] = set()
     for flow in sorted(flows, key=lambda f: f.due_at):
-        if left[flow.id] <= 0:
+        if left[flow.id] <= 0 or flow.status == "failed":  # only its own reference proves a loan that came late
             continue
         near = [
             m for m in unmatched

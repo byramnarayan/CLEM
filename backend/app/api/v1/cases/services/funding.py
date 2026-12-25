@@ -19,7 +19,7 @@ def start_funding(day: Day, case: Case, proposal: Proposal) -> None:
     """A single option is one step. A combined plan is several steps with one approval."""
     if proposal.option != "plan":
         source = day.cards[case.id].inputs["spare_cash"]["account_id"] if proposal.option == "own_cash" else None
-        _expect_cash(day, case, proposal.amount, source)
+        proposal.funding_reference = _expect_cash(day, case, proposal.amount, source)
         return
     started = []
     for part in proposal.parts:

@@ -18,14 +18,21 @@ from app.core.settings_store import CATALOGUE, NEEDED_FOR_ADVICE
 
 WAIT, ACT, ACCEPT = "wait", "act", "accept_risk"
 HOLD, NONE, NO_ADVICE = "hold", "no_action", "no_advice"
+CHECK_FUNDING = "check_funding"  # the gap is covered by approved money that nobody can see yet
 
 
 def decide_funding(inputs: dict) -> dict:
     """The card for a payment that may be short of cash."""
     now = datetime.fromisoformat(inputs["now"])
     currency, payment, settings = inputs["currency"], inputs["payment"], inputs["settings"]
+    # Older cards do not have these figures, and they must be rebuilt exactly as they were.
+    funding = {"committed_funding": inputs["committed"], "not_confirmed": inputs["not_confirmed"]} \
+        if "committed" in inputs else {}
+    unseen = inputs.get("not_confirmed", 0)
     if payment is None:
-        return _card(NONE, "No action needed. No payment is waiting on this account.")
+        if unseen:
+            return _check_funding(inputs, unseen, notes=_notes(inputs), **funding)
+        return _card(NONE, "No action needed. No payment is waiting on this account.", **funding)
 
     strict = not inputs["feed_ok"] or inputs["many_late"]
     receipts = [Receipt(**r) for r in inputs["receipts"]]
@@ -42,7 +49,10 @@ def decide_funding(inputs: dict) -> dict:
         "chance_low": round(view.low, 4),
         "chance_high": round(view.high, 4),
         "notes": _notes(inputs),
+        **funding,
     }
+    if amount <= 0 and (unseen or inputs.get("too_late")):
+        return _check_funding(inputs, unseen, **figures)
     if amount <= 0:
         return _card(NONE, f"No action needed. {payment['reference']} has enough cash.", **figures)
 
@@ -140,6 +150,17 @@ def decide(inputs: dict) -> dict:
     return decide_payment_amount(inputs) if inputs["kind"] == "amount" else decide_funding(inputs)
 
 
+def _check_funding(inputs: dict, unseen: float, **figures) -> dict:
+    """The money is approved, so nobody may borrow it again. But the payment is not safe."""
+    payment, currency = inputs["payment"], inputs["currency"]
+    of = f" for {payment['reference']}" if payment else ""
+    if unseen:
+        return _card(CHECK_FUNDING, f"Not confirmed: {show_money(unseen, currency)} of funding{of}. Call the lender",
+                     **figures)
+    return _card(CHECK_FUNDING, f"{show_money(inputs['too_late'], currency)} of funding{of} may come after the "
+                                "deadline. Call the lender", **figures)
+
+
 def _not_enough(plan: dict, currency: str) -> str:
     """A part of the money is never shown as a solution."""
     late = "" if plan["in_time"] else " Borrowed or moved cash would now arrive after the deadline."
@@ -169,6 +190,9 @@ def _notes(inputs: dict) -> list[str]:
         notes.append("Many receipts are late today, so history is not a safe guide. CLEM assumes "
                      "the missing money will not come.")
     held, currency = inputs.get("held_debits", {}), inputs["currency"]
+    if inputs.get("not_confirmed"):
+        notes.append(f"Approved funding of {show_money(inputs['not_confirmed'], currency)} is not confirmed. No bank "
+                     "record shows it. It is not in the balance, and it cannot be borrowed again.")
     if held.get("too_high"):
         notes.append(f"Cash may be too high by {show_money(held['too_high'], currency)}. "
                      "Held debits are not in the balance.")

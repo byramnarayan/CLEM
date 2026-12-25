@@ -24,15 +24,17 @@ from app.api.v1.estimates.learning.services.small_model import why
 from app.core.database import read_together
 from app.models import (
     BankMessage,
+    Case,
     CaseEvent,
     DecisionCard,
+    ExpectedFlow,
     Investigation,
     Match,
     Outcome,
     Proposal,
     User,
 )
-from app.worker.day import Day
+from app.worker.day import Day, funding_references
 from app.worker.engine import active_model, read_clock
 
 FINISHED_LAST = {"closed": 1}
@@ -86,10 +88,14 @@ def case_detail(case_id: int, user: User, for_report: bool = False) -> dict:
         "proposals": [{
             "id": p.id, "card_version": p.card_version, "option": p.option, "amount": float(p.amount),
             "parts": parts_view(day.flows, p), "label": _label(cards, p),
-            "reason": p.reason, "status": p.status, "proposed_by": person(users[p.proposed_by_id]),
+            "reason": p.reason, "status": _status(day, p), "proposed_by": person(users[p.proposed_by_id]),
             "proposed_at": p.proposed_at, "decided_by": person(users.get(p.decided_by_id)),
             "decided_at": p.decided_at, "decision_reason": p.decision_reason} for p in proposals],
-        "out_of_date": _why_out_of_date(proposals, events),
+        "payments": _payments(day, case, cards, proposals),
+        "funding_to_confirm": [{
+            "id": f.id, "reference": f.reference, "amount": float(f.amount), "due_at": f.due_at,
+        } for f in day.open_funding(case) if day.not_confirmed(f)],
+        "out_of_date": _why_out_of_date(day, proposals, events),
         "opening_question": question_for(day, case),
         "timeline": [{"id": e.id, "move": e.move, "by": e.by, "at": e.at, "text": e.text,
                       "evidence": e.evidence} for e in events],
@@ -114,9 +120,49 @@ def case_detail(case_id: int, user: User, for_report: bool = False) -> dict:
     }
 
 
-def _why_out_of_date(proposals: list[Proposal], events: list[CaseEvent]) -> str | None:
+def _status(day: Day, proposal: Proposal) -> str:
+    """What the decision means now. The saved approval itself never changes."""
+    status = day.status_of(proposal)
+    unseen = status == "approved" and any(day.not_confirmed(f) for f in _funding(day, proposal))
+    return "not_confirmed" if unseen else status
+
+
+def _funding(day: Day, proposal: Proposal) -> list[ExpectedFlow]:
+    names = funding_references(proposal)
+    return [f for f in day.flows.values() if f.reference in names]
+
+
+def _payments(day: Day, case: Case, cards: list[DecisionCard], proposals: list[Proposal]) -> list[dict]:
+    """One line for each payment that was short in this case: who decided what, and what the bank confirmed."""
+    users, rows = day.reference.users, []
+    for link in day.payments_of(case):
+        payment = day.flows.get(link.payment_id)
+        about = [p for p in proposals if p.payment_id == link.payment_id]
+        decided = [p for p in about if p.status in ("approved", "failed")]
+        last = (decided or about or [None])[-1]
+        approver = users.get(last.decided_by_id) if last and last in decided else None
+        states = {_flow_state(day, f) for p in decided for f in _funding(day, p)} - {"failed"}
+        rows.append({
+            "id": link.payment_id, "reference": payment.reference if payment else "",
+            "due_at": payment and payment.due_at,
+            "amount": float(payment.amount) if payment else 0.0, "gap": float(link.shortfall),
+            "decision": _label(cards, last) if last else None, "status": _status(day, last) if last else None,
+            "proposed_by": users[last.proposed_by_id].name if last else None,
+            "approved_by": approver.name if approver else None,
+            "funding": next((s for s in ("not_confirmed", "waiting", "arrived") if s in states), None),
+            "result": link.result or "waiting"})
+    return rows
+
+
+def _flow_state(day: Day, flow: ExpectedFlow) -> str:
+    if day.not_confirmed(flow):
+        return "not_confirmed"
+    return {"open": "waiting", "settled": "arrived"}.get(flow.status, "failed")
+
+
+def _why_out_of_date(day: Day, proposals: list[Proposal], events: list[CaseEvent]) -> str | None:
     """Only while the newest decision is the one that is out of date."""
-    if not proposals or proposals[-1].status != "stale":
+    if not proposals or day.status_of(proposals[-1]) != "stale":
         return None
     return next((e.text for e in reversed(events) if e.move == "stale"), None)
 
@@ -172,13 +218,16 @@ def _why_marked(case, model: dict | None) -> str:
 def _what_can_i_do(day: Day, case, card, user: User) -> dict:
     is_open = case.step != "closed"
     waiting, approved = day.pending_proposal(case), day.approved_proposal(case)
+    decided = card is not None and any(p.card_version == card.version for p in day.live_decisions(case))
     has_choice = bool(card and any(o["available"] for o in card.result["options"]))
     held = day.held_entry(case.movement_id) is not None  # only the opening balance question ends this review
     owner = user.id == case.owner_id or user.role in (OWNER_ROLE[case.type], "senior")
     return {
-        "propose": is_open and has_choice and not waiting and not approved and may(user, "propose")
+        "propose": is_open and has_choice and not waiting and not decided and may(user, "propose")
         and case.step != ACCEPTING,
         "answer": waiting.id if waiting and may(user, "approve") and waiting.proposed_by_id != user.id else None,
+        "confirm_funding": is_open and may(user, "confirm_funding")
+        and any(day.not_confirmed(f) for f in day.open_funding(case)),
         "review": is_open and may(user, "review"),
         "dismiss": is_open and not held and may(user, "review") and not approved
         and (not case.critical or user.role == "senior"),

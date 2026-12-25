@@ -63,7 +63,7 @@ def _planned(day: Day, account_id: int) -> list[dict]:
     balance = float(day.balance(account_id))
     steps: list[tuple[datetime, float]] = []
     for f in [*day.open_flows(account_id, "in"), *day.open_flows(account_id, "out")]:
-        if f.due_at >= day.now:
+        if f.due_at >= day.now and not day.not_confirmed(f):
             steps.append((f.due_at, float(f.remaining) * (1 if f.direction == "in" else -1)))
     forecast = day.forecasts.get(account_id)
     for slot in forecast.slots if forecast else []:

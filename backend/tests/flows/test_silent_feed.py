@@ -23,9 +23,9 @@ def feed(*silent: str) -> None:
 
 
 def silent_after_approval(demo, plan=(LATE, FIRST)) -> tuple[Desk, int]:
-    """Borrow 2,000,000 is approved at 13:30. The feed stopped at 13:20, which is noticed at 13:36."""
+    """Borrow 2,000,000 is approved at 13:30. The feed stopped at 13:15, which is noticed at 13:36."""
     start_clean_day(demo, plan)
-    demo.go("13:20")
+    demo.go("13:15")
     feed("NORTHGATE")
     desk = Desk(demo)
     demo.go("13:30")
