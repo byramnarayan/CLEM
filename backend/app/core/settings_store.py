@@ -61,9 +61,9 @@ CATALOGUE: dict[str, SettingInfo] = {
         _info("fee_limit", "Largest bank fee on a receipt", "money", "50", "0", "1000",
               "A receipt that is short by no more than this is paid in full, and the rest is a bank charge."),
         _info("borrow_cutoff", "Last time to borrow", "time", "18", "0", "23.59",
-              "Written as 17.30 for half past five. After it, the account plan does not offer borrowing."),
+              "After this time, the account plan does not offer borrowing."),
         _info("move_cutoff", "Last time to move our own cash", "time", "18", "0", "23.59",
-              "Written as 17.30 for half past five."),
+              "After this time, the account plan does not offer a move."),
         _info("account_plan", "One plan for each account decides", "yes or no", "0", "0", "1",
               "No: each case has its own card. Yes: late receipts are judged together. A change works from the next "
               "start of the day."),

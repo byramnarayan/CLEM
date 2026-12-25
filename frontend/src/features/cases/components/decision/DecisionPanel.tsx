@@ -3,6 +3,7 @@
  * Feature: cases
  * Moved:   from src/features/case/decision/DecisionPanel.tsx. Only the imports changed.
  */
+import Link from "next/link";
 import { useState } from "react";
 import { casesApi } from "@/api/cases/requests";
 import type { CaseDetail } from "@/api/cases/types";
@@ -44,7 +45,7 @@ export function DecisionPanel({ data: c }: { data: CaseDetail }) {
   const send = (approve: boolean, reason = "") => {
     const proposal = c.can.answer;
     const card_version = c.card?.version;
-    if (proposal && card_version) answer.mutate(() => casesApi.answerProposal(c.id, proposal, { card_version, approve, reason }));
+    if (proposal && card_version) answer.mutate(() => casesApi.answerProposal(c.id, proposal, { card_version, plan_version: c.plan_version, approve, reason }));
   };
   const nothingYet = c.proposals.length === 0 && !c.can.propose && !c.can.accept;
   if (nothingYet && (c.step === "closed" || !c.card?.options.length)) return null;
@@ -66,6 +67,14 @@ export function DecisionPanel({ data: c }: { data: CaseDetail }) {
             </div>
           );
         })}
+        {c.can.answer && c.approved_today && (
+          <p className="small soft">You approved {money(c.approved_today.total, c.currency)} of {money(c.approved_today.limit, c.currency)} today.</p>
+        )}
+        {c.linked_cases.length > 0 && c.plan_version !== null && (
+          <p className="small">One decision covers this case and {c.linked_cases.map((l, i) => (
+            <span key={l.id}>{i > 0 && ", "}<Link href={`/cases/${l.id}`}>{l.title}</Link></span>
+          ))}.</p>
+        )}
         {c.can.answer && (
           <div className="row">
             <Button kind="main" disabled={answer.isPending} onClick={() => send(true)}>{answer.isPending ? "Saving…" : "Approve"}</Button>
@@ -73,7 +82,7 @@ export function DecisionPanel({ data: c }: { data: CaseDetail }) {
           </div>
         )}
         <Refused error={rejecting ? null : answer.error ?? propose.error} currency={c.currency} />
-        {c.can.propose && c.card && <ProposeForm key={c.card.version} id={c.id} card={c.card} send={propose} />}
+        {c.can.propose && c.card && <ProposeForm key={c.card.version} id={c.id} card={c.card} planVersion={c.plan_version} send={propose} />}
         {nothingYet && <p className="soft">A treasurer proposes first. Then a different person approves.</p>}
         {c.can.accept && (
           <div className="stack">

@@ -84,7 +84,7 @@ export function EntriesTab() {
                         <td className="number">{e.direction === "in" ? "+" : "−"}{money(e.amount, e.currency)}</td>
                         <td><Button kind="link" className="button button-link entry-link" onClick={() => set({ entry: String(e.id) })}>{e.reference}</Button></td>
                         <td><Badge tone={tone}>{word}</Badge></td>
-                        <td className="small">{e.why ?? (e.is_reversal ? "The bank cancelled an earlier entry" : "")}</td>
+                        <td className="small">{e.why ?? (e.is_reversal ? "The bank cancelled an earlier entry" : e.matches.map((m) => m.rule).join(", "))}{e.excess > 0 && <div>{money(e.excess, e.currency)} too much, held</div>}</td>
                       </tr>
                     );
                   })}

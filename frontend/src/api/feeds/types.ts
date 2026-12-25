@@ -18,10 +18,18 @@ export interface BankFileAnswer {
   under_review: number; reversed: number; statements: StatementRow[];
 }
 
+/** Which rule linked the entry to an expected payment, and how much of the entry belongs there. */
+export interface EntryMatch {
+  id: number; expected: string; expected_amount: number; due_at: string; rule: string; rule_code: string; reason: string;
+  amount: number; charge: number; status: string; answered_by: string | null; answer_reason: string | null;
+}
+
 export interface EntryRow {
   id: number; time: string; account: string; account_code: string; currency: string; bank: string | null;
   direction: "in" | "out"; amount: number; reference: string; servicer_ref: string | null; status: string;
   is_reversal: boolean; reason: string | null; why: string | null; source: string;
+  /** More than was planned. It is not usable until a person decides. */
+  excess: number; matches: EntryMatch[];
 }
 
 export interface EntryPage { now: string; entries: EntryRow[]; total: number; page: number; page_size: number }
@@ -35,6 +43,7 @@ export interface EntryDetail extends EntryRow {
   reversed_by: EntryRow[]; copies: { source: string; message_id: string; learned_at: string }[];
   history: { at: string; by: string; from: string; to: string; reason: string }[];
   raw: string; raw_is_cut: boolean; version: number; usable_now: number; answers: EntryChoice[]; may_answer: boolean;
+  applied: number; may_match: boolean;
 }
 
 export interface EntryAnswer { answer: EntryChoice["id"]; reason: string; version: number; booking_date?: string }

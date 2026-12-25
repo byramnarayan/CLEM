@@ -23,7 +23,7 @@ export interface CasesView { now: string; cases: CaseRow[] }
 
 export interface Option {
   id: string; label: string; cost_if_needed: number; cost_if_not_needed: number; available: boolean;
-  why_not: string | null; parts?: PlanPart[];
+  why_not: string | null; parts?: PlanPart[]; decide_by?: string;
 }
 
 export interface ArrivalFact {
@@ -43,6 +43,10 @@ export interface Card {
   missing?: number; explain: Note[];
   /** Approved funding that is not in the balance yet. Older cards do not have these. */
   committed_funding?: number; not_confirmed?: number;
+  /** The careful end of the range. The advice uses it. */
+  chance_used?: number;
+  /** True when one plan for the whole account gave this advice. */
+  joint?: boolean;
 }
 
 export interface Proposal {
@@ -70,7 +74,7 @@ export interface Investigation {
 }
 
 export interface CaseDetail extends CaseRow {
-  now: string; card: Card | null;
+  now: string; account_id: number | null; card: Card | null;
   versions: { version: number; made_at: string; headline: string; advice: Advice; chance: number | null; shortfall: number }[];
   expected: {
     id: number; reference: string; party: string; clearing_agent: string; amount: number; settled: number;
@@ -81,10 +85,14 @@ export interface CaseDetail extends CaseRow {
   timeline: { id: number; move: string; by: string; at: string; text: string; evidence: string[] }[];
   investigation: Investigation | null; investigating: boolean;
   messages: { id: number; text: string; received_at: string; read_by: string | null; category: string }[];
-  suggested_matches: { id: number; rule: string; amount: number; reference: string }[];
+  suggested_matches: { id: number; rule: string; reason: string; amount: number; reference: string }[];
   outcome: { predicted: number | null; shortfall_happened: boolean | null; actual_cost: number; note: string } | null;
   similar: { case: string; old: string; new: string; reason: string; by: string; at: string } | null;
   why_marked: string;
+  /** The plan behind this card, while one plan for each account decides. */
+  plan_version: number | null; linked_cases: { id: number; title: string }[];
+  /** Only for a checker: the limit is for the whole day. */
+  approved_today: { total: number; limit: number } | null;
   /** Why the newest decision can no longer be used. */
   out_of_date: string | null;
   opening_question: { question: string; account: string; opening_balance: number; entry: HeldEntry } | null;

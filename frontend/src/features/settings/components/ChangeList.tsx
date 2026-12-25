@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Panel } from "@/components/ui/Panel";
 import { Problem } from "@/components/ui/Status";
-import { show } from "./SettingsPage";
+import { show } from "../services/values";
 
 export function ChangeList({ data }: { data: SettingsView }) {
   const me = useMe();

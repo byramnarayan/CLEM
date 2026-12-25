@@ -12,6 +12,7 @@ import type { Problems, Scenario, StressView, Tested } from "@/api/stress/types"
 import { HowCalculated } from "@/components/explain/HowCalculated";
 import { Panel } from "@/components/ui/Panel";
 import { Empty, Loaded, Notice } from "@/components/ui/Status";
+import { PlanLines } from "./PlanLines";
 import { ScenarioList } from "./scenarios/ScenarioList";
 import { SmallestList } from "./smallest/SmallestList";
 import { ProblemPicker } from "./test/ProblemPicker";
@@ -60,6 +61,7 @@ function StressTest({ view, late }: { view: StressView; late: string | null }) {
           <SmallestList rows={view.smallest} share={view.realistic_share} />
         </>
       )}
+      <PlanLines rows={view.plans} />
       <ScenarioList rows={view.scenarios} canSave={view.can_save} empty={empty} view={view}
         onRun={(tested) => { setProblems(tested.problems); setShown(tested); setChanging(null); test.reset(); }}
         onChange={(scenario) => { choose(scenario.problems); setChanging(scenario); }} />

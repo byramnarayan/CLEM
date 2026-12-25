@@ -10,6 +10,7 @@ import type { SettingView } from "@/api/settings/types";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Problem } from "@/components/ui/Status";
+import { asClock, fromClock } from "../services/values";
 
 export function ChangeForm({ setting: s, onClose }: { setting: SettingView; onClose: () => void }) {
   const [value, setValue] = useState(String(s.value ?? ""));
@@ -24,6 +25,8 @@ export function ChangeForm({ setting: s, onClose }: { setting: SettingView; onCl
       <form className="stack" onSubmit={submit}>
         {s.unit === "yes or no" ? (
           <label>New value<select value={value} onChange={(e) => setValue(e.target.value)}><option value="1">Yes</option><option value="0">No</option></select></label>
+        ) : s.unit === "time" ? (
+          <label>New time<input type="time" min={asClock(s.low)} max={asClock(s.high)} value={value && asClock(Number(value))} onChange={(e) => setValue(fromClock(e.target.value))} required /></label>
         ) : (
           <label>New value ({s.unit})<input type="number" step="any" min={s.low} max={s.high} value={value} onChange={(e) => setValue(e.target.value)} required /></label>
         )}

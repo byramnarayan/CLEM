@@ -123,10 +123,13 @@ The name list at the top right lets you switch between people during a demo.
 **The easy way:** sign in and click **Guided demo** at the top. It has six steps. Each button opens the right page
 and moves the clock, and one plain sentence says what happened. It also works without the AI.
 
+**The second story:** in the guided demo, choose **Two late receipts**. It shows one plan for two late receipts, why the
+largest amount is not first, one decision for two cases, a $50M credit for a $5M receipt, and a small bank fee.
+
 **By hand:**
 
-1. Sign in as **Tara**. Click **Demo controls**, then **Start the day again**. This button and the guided demo need
-   `DEMO_MODE=true` in `.env`. Without that line they are off, because the button clears the day.
+1. Sign in as **Tara**. Click **Demo controls**, then **One late receipt** under **Start the day again**. Everything in
+   Demo controls needs `DEMO_MODE=true` in `.env`. Without that line the server refuses the clock and every button.
 2. Jump to **13:30**. $6M from Kestrel Bank is late. The card says **Wait. Decide by 14:00**.
 3. Jump to **14:00**. The card now says **Borrow $3M**. Borrowing costs $442. Missing the payment costs $25,833.
 4. Open **Try other numbers** and move the chance to 1%. The advice changes.
@@ -143,8 +146,9 @@ and moves the clock, and one plain sentence says what happened. It also works wi
 | **Stress the day** | Test a bad day: a late receipt, less cash, or a bank feed that stops. It also shows the smallest problem that breaks each payment. Nothing here changes a case |
 | **Value** | Cash at risk, cost of the fix, cost avoided and time to decide. Click a figure to see its cases |
 | **A case**, "How the AI worked" | Every record the AI read, the proof for each claim, and what CLEM rejected |
-| **Proof** | Chronos against the simple forecast, the AI agent on 20 cases with known answers, and the learning result |
-| **Checks** | Five checks on CLEM's own records. A check that cannot run says "Not checked", never "Pass" |
+| **Proof** | Chronos against the simple forecast, the AI agent on 20 cases with known answers, the learning result, and CLEM's order against "largest first" |
+| **Account plan** (from Exceptions or a case) | Every payment of one account, what each gap needs, and what happens if a receipt comes or stays away |
+| **Checks** | Six checks on CLEM's own records. A check that cannot run says "Not checked", never "Pass" |
 | **Bank feeds** | Load your own CSV or Excel file |
 
 Cases, Value and Stress the day also have **How is this calculated?** notes. A case has a **Download the case report**
@@ -176,6 +180,10 @@ More buttons in **Demo controls** (start the day again before each one):
 | Make the $8M payment flexible | Being late costs $500, so waiting is cheaper than borrowing |
 | Kestrel Bank sends a reply | The AI agent uses the reply to explain the delay |
 
+**One plan for each account.** At first each case has its own card, and the plan is a preview. Its page lists every
+difference to the cards. To let the plan decide, two people change **One plan for each account decides** to Yes in **Settings**.
+It works from the next start of the day.
+
 ## 4. How it is built
 
 The backend is one FastAPI program: the API and a small background clock. The frontend is a separate Next.js app.
@@ -199,7 +207,7 @@ The features in `api/v1`, with the part of CLEM they are:
 |---|---|
 | `facts` | reads bank messages and uploaded files, finds duplicates, matches cash to the plan, watches feeds |
 | `estimates` | chance that late money arrives, balance forecast, unusual cash. `estimates/learning` learns from reviews |
-| `decision` | costs, the advice and the decision card (fixed rules, no AI). Joins several sources when no single one is enough |
+| `decision` | costs, the advice and the decision card (fixed rules, no AI). `planner` makes one plan for each account |
 | `cases` | owner, clock, steps, approval, reviews, closing |
 | `agent` | the AI agent: Groq keys, read-only tools, checks on what it says, template |
 | `value` | what the advice was worth today |

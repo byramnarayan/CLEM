@@ -11,8 +11,9 @@ Things that are easy to forget when you run or change CLEM.
 
 ## Demo mode
 
-- `DEMO_MODE=true` in `.env` allows "Start the day again", the guided demo and "The lender does not pay". Start the
-  backend again after a change. Without this line, demo mode is off and the server refuses them.
+- `DEMO_MODE=true` in `.env` allows the clock, the demo buttons, the guided demo and a new day. Start the backend again
+  after a change. Without this line the server refuses all of them, for every person.
+- There are two demo days. "Two late receipts" always uses the account plan. "One late receipt" follows the setting.
 - "The lender does not pay" removes only a simulated loan that is still on its way.
 
 ## Decisions and funding
@@ -22,6 +23,24 @@ Things that are easy to forget when you run or change CLEM.
 - What happened after an approval is a new row in `proposal_result`. Nothing is written over the approval.
 - Funding that nobody can see is "not confirmed". It fills the gap, but it is not cash. Only the senior records what the
   lender said, and only a bank record makes it cash.
+
+## Account plan
+
+- The plan and the cards use the same rules in `advice_rules.py`. Never add a second set of rules for the plan.
+- The plan has no approval of its own. People propose and approve on the card of a linked case.
+- The setting "One plan for each account decides" is read only at the start of a day (`planner` in `app_state`).
+- Compare first: `scripts/compare_plans.py` lists every difference to the cards over the demo day. Use a test database.
+- Old cards have no `careful` or `joint` in their facts, and they must give the same answer as before.
+
+## The AI service
+
+- Names and references are hidden in `masking.py`. A new kind of name or number must be added to `full_mask()` or
+  `known_references()`. Test 41 looks at what is really sent.
+
+## Test copy
+
+- Use a local PostgreSQL on port 5433 for tests and for trials (README, section 6). Tests empty their database.
+- Use another database there, such as `clem_dev`, to run the app. Set `DATABASE_URL` only in that terminal.
 
 ## One change at a time
 

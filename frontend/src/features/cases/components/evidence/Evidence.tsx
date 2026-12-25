@@ -3,17 +3,14 @@
  * Feature: cases
  * Moved:   from src/features/case/evidence/Evidence.tsx. Only the imports changed.
  */
-import { casesApi } from "@/api/cases/requests";
 import type { CaseDetail } from "@/api/cases/types";
-import { useSend } from "@/api/core/useSend";
 import { DelayChart } from "@/components/charts/DelayChart";
-import { Button } from "@/components/ui/Button";
-import { Notice, Problem } from "@/components/ui/Status";
+import { Notice } from "@/components/ui/Status";
 import { minutesBetween, money, time } from "@/lib/format";
+import { MatchAnswer } from "../review/MatchAnswer";
 import "./evidence.css";
 
 export function Evidence({ data: c }: { data: CaseDetail }) {
-  const answer = useSend();
   const flow = c.expected;
   if (!flow) return null;
   const waited = flow.status === "open" ? minutesBetween(flow.due_at, c.now) : 0;
@@ -30,16 +27,10 @@ export function Evidence({ data: c }: { data: CaseDetail }) {
         </dl>
         {c.suggested_matches.map((m) => (
           <Notice key={m.id} tone="blue">
-            {money(m.amount, c.currency)} arrived with reference {m.reference}. Is it this money? Reason: {m.rule}.
-            {c.can.match && (
-              <div className="row match">
-                <Button disabled={answer.isPending} onClick={() => answer.mutate(() => casesApi.answerMatch(c.id, m.id, true))}>Yes, count it</Button>
-                <Button disabled={answer.isPending} onClick={() => answer.mutate(() => casesApi.answerMatch(c.id, m.id, false))}>No</Button>
-              </div>
-            )}
+            {money(m.amount, c.currency)} arrived with reference {m.reference}. Is it this money? Rule: {m.rule}.{m.reason && ` ${m.reason}`}
+            {c.can.match && <MatchAnswer id={m.id} />}
           </Notice>
         ))}
-        <Problem error={answer.error} />
       </div>
       {c.past_delays.length > 0 && (
         <div>

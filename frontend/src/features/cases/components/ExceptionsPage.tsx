@@ -14,6 +14,7 @@ import { Panel } from "@/components/ui/Panel";
 import { Empty, Loaded } from "@/components/ui/Status";
 import { ADVICE_TONE, STEP_NAMES } from "@/components/ui/words";
 import { minutesBetween, time, timeLeft } from "@/lib/format";
+import { Ranking } from "../../decision/components/planner/Ranking";
 import "./exceptions.css";
 
 export function ExceptionsPage() {
@@ -26,6 +27,7 @@ export function ExceptionsPage() {
         return (
           <div className="stack">
             <Today open={open} closed={closed.length} />
+            <Ranking />
             <Panel title="Open cases">
               {open.length ? <CaseTable cases={open} now={now} /> : (
                 <Empty>Every expected receipt is on time so far. Open "Demo controls" and jump to 13:15 to see the first problem.</Empty>

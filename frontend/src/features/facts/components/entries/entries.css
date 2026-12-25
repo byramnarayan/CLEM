@@ -1,6 +1,5 @@
 .entry-filters { align-items: end; }
 .entry-filters input[type="number"] { width: 130px; }
-.button[aria-pressed="true"] { background: var(--sand); border-color: var(--deep); }
 .entry-link { text-transform: none; letter-spacing: 0; text-align: left; }
 .entry-amount { font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .entry-answer { border: 1px solid var(--line-strong); padding: 16px; }

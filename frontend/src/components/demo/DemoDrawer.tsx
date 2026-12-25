@@ -2,7 +2,7 @@ import { useSend } from "@/api/core/useSend";
 import { useDemo } from "@/api/demo/hooks";
 import { demoApi } from "@/api/demo/requests";
 import { Button } from "@/components/ui/Button";
-import { Loaded, Problem } from "@/components/ui/Status";
+import { Loaded, Notice, Problem } from "@/components/ui/Status";
 import { time } from "@/lib/format";
 import "./demo.css";
 
@@ -24,6 +24,7 @@ export function DemoDrawer({ onClose }: { onClose: () => void }) {
             </div>
             <p className="small soft">All banks and amounts are made up. The day runs on its own clock.</p>
             <div className="big-clock">{time(d.now)}</div>
+            {!d.can_reset ? <Notice tone="amber">Demo mode is off, so nobody can move the clock or play the bank.</Notice> : <>
             <div className="row">
               <Button disabled={send.isPending} onClick={() => go(() => demoApi.jump({ minutes: 1 }))}>+1 min</Button>
               <Button disabled={send.isPending} onClick={() => go(() => demoApi.jump({ minutes: 5 }))}>+5 min</Button>
@@ -65,12 +66,21 @@ export function DemoDrawer({ onClose }: { onClose: () => void }) {
                 })}
               </ul>
             </div>
-            {d.can_reset ? (
-              <>
-                <Button kind="danger" disabled={send.isPending} onClick={() => go(demoApi.reset)}>Start the day again</Button>
-                <p className="small soft">This clears today's cases. Reviews and trained models are kept.</p>
-              </>
-            ) : <p className="small soft">"Start the day again" works only in demo mode.</p>}
+            <div>
+              <h3>Start the day again</h3>
+              <ul className="demo-list">
+                {d.days.map((day) => (
+                  <li key={day.id}>
+                    <button type="button" disabled={send.isPending} onClick={() => go(() => demoApi.reset(day.id))}>
+                      <strong>{day.name}</strong>
+                      <span>{day.help}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="small soft">This clears today's cases. Reviews and trained models are kept.</p>
+            </div>
+            </>}
           </div>
         )}
       </Loaded>

@@ -3,6 +3,7 @@
  * Feature: decision
  * Moved:   from src/features/case/card/DecisionCard.tsx. Only the imports changed.
  */
+import Link from "next/link";
 import { useState } from "react";
 import { casesApi } from "@/api/cases/requests";
 import type { Card, CaseDetail } from "@/api/cases/types";
@@ -43,6 +44,9 @@ export function DecisionCard({ data, card }: { data: CaseDetail; card: Card }) {
           <p><strong>{percent(card.chance)}</strong> chance of a shortfall{card.chance_low !== null && card.chance_high !== null
             && (card.chance_low === 1 ? " (assumed, not measured)" : ` (likely range ${percent(card.chance_low)} to ${percent(card.chance_high)})`)}</p>
           <ChanceBar chance={card.chance} low={card.chance_low ?? card.chance} high={card.chance_high ?? card.chance} breakEven={card.break_even} />
+          {card.chance_used !== undefined && card.chance_low !== 1 && (
+            <p className="small">The advice uses the careful end of that range, <strong>{percent(card.chance_used)}</strong>, because history is short.</p>
+          )}
           <PastCases card={card} />
         </div>
       )}
@@ -56,6 +60,7 @@ export function DecisionCard({ data, card }: { data: CaseDetail; card: Card }) {
         {card.kind === "funding" && card.payment && card.shortfall > 0 && (
           <Button onClick={() => setOpen("what-if")}>Try other numbers</Button>
         )}
+        {data.account_id !== null && card.kind === "funding" && <Link className="button button-plain" href={`/plans/${data.account_id}`}>Plan for this account</Link>}
         <Button onClick={() => setOpen("check")}>Check this card</Button>
         <a className="button button-plain" href={casesApi.reportUrl(data.id)} download>Download the case report</a>
       </div>

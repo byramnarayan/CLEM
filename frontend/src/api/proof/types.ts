@@ -18,8 +18,15 @@ export interface SavedTest<T> {
   status: "running" | "finished" | "stopped" | "failed"; at: string; run_by: string; note: string; shipped: boolean; result: T;
 }
 
+export type Method = "clem" | "largest" | "oldest";
+export interface RankingTest {
+  total: number; right: Record<Method, number>;
+  cases: { story: string; right_answer: string; chosen: Record<Method, string>; right: Record<Method, boolean>; losses: Record<string, number> }[];
+}
+
 export interface ProofView {
   running: string | null;
+  ranking: RankingTest;
   forecast: SavedTest<{ examples: number; models: ForecastModel[] }> | null;
   agent: SavedTest<{ cases: AgentCaseResult[]; summary: AgentSummary }> | null;
   learning: { version: number; status: string; metrics: ModelView["metrics"]; trained_at: string } | null;

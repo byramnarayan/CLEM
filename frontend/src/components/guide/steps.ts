@@ -1,4 +1,4 @@
-/** The six steps of the guided demo. Add, remove or reorder steps here. */
+/** The six steps of the first guided demo. Add, remove or reorder steps here. */
 import { NO_PROBLEMS } from "@/api/stress/requests";
 import { decideWithTwoPeople, findCase, moveClockTo, type Tools } from "./actions";
 import { clemAdvises, dayStarts, ifMoneyIsLate, moneyIsLate, RECEIPT, theResult, twoPeopleDecide } from "./story";

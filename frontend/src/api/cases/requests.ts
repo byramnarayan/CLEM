@@ -1,9 +1,9 @@
 import { get, post } from "@/api/core/client";
 import type { CardCheckAnswer, CaseDetail, CasesView, WhatIfAnswer } from "./types";
 
-interface Proposed { card_version: number; option: string; reason: string }
+interface Proposed { card_version: number; plan_version?: number | null; option: string; reason: string }
 /** The card version on the screen is always sent, so nobody approves something they did not see. */
-interface Answered { card_version: number; approve: boolean; reason?: string }
+interface Answered { card_version: number; plan_version?: number | null; approve: boolean; reason?: string }
 interface LenderAnswer { paid: boolean; reason: string; contact: string }
 interface Mark { critical: boolean; reason_code: string; reason: string }
 interface Opinion { about: "advice" | "explanation"; useful: boolean; reason: string }
@@ -27,7 +27,8 @@ export const casesApi = {
   confirm: (id: number) => post(`/cases/${id}/confirm`, { note: "" }),
   dismiss: (id: number, reason: string, reason_code: string) => post(`/cases/${id}/dismiss`, { reason, reason_code }),
   answerOpening: (id: number, answer: "yes" | "no" | "not_sure") => post(`/cases/${id}/opening-balance`, { answer }),
-  answerMatch: (id: number, match: number, approve: boolean) => post(`/cases/${id}/matches/${match}/answer`, { approve }),
+  /** The reason is needed for a no. */
+  answerMatch: (match: number, approve: boolean, reason = "") => post(`/matches/${match}/answer`, { approve, reason }),
   investigate: (id: number) => post<{ started: boolean }>(`/cases/${id}/investigate`),
   finish: (id: number, note: string) => post(`/cases/${id}/finish`, { note }),
   accept: (id: number) => post(`/cases/${id}/accept`),

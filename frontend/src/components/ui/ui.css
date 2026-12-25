@@ -16,6 +16,7 @@
 }
 .button:hover:not(:disabled) { border-color: var(--deep); background: var(--sand); }
 .button:disabled { opacity: 0.5; cursor: default; }
+.button[aria-pressed="true"] { background: var(--sand); border-color: var(--deep); }
 .button-main { background: var(--deep); border-color: var(--deep); color: var(--on-deep); }
 .button-main:hover:not(:disabled) { background: var(--deep-raised); }
 .button-danger { background: var(--red); border-color: var(--red); color: #fff; }

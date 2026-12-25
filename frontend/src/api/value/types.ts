@@ -8,6 +8,7 @@ export type ValueResult = "avoided" | "not_needed" | "missed" | "no_cost" | "not
 export interface ValueCase {
   id: number; title: string; currency: string; result: ValueResult; shortfall: number; cost_if_missed: number;
   cost_of_fix: number; funded: boolean; cost_avoided: number; minutes_to_decide: number | null; counted_with: number | null;
+  payment: string; decision: string | null; proposed_by: string | null; approved_by: string | null;
 }
 
 export interface ValueTotals {

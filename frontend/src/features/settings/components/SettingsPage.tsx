@@ -12,16 +12,9 @@ import { useMe } from "@/auth/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { Panel } from "@/components/ui/Panel";
 import { Loaded } from "@/components/ui/Status";
-import { money } from "@/lib/format";
+import { show } from "../services/values";
 import { ChangeForm } from "./ChangeForm";
 import { ChangeList } from "./ChangeList";
-
-export function show(value: number | null, unit: string): string {
-  if (value === null) return "Not set";
-  if (unit === "money") return money(value);
-  if (unit === "yes or no") return value >= 1 ? "Yes" : "No";
-  return `${value} ${unit === "% a year" ? "% a year" : unit}`.replace(" %", "%");
-}
 
 export function SettingsPage() {
   const query = useSettings();

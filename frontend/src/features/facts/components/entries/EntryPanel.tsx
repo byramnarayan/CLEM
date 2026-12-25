@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Loaded, Notice, Problem } from "@/components/ui/Status";
 import { dateTime, exactMoney } from "@/lib/format";
-import { change, entryWords } from "../../services/words";
+import { MatchAnswer } from "../../../cases/components/review/MatchAnswer";
+import { change, entryWords, matchWords } from "../../services/words";
 
 const signed = (e: EntryRow) => `${e.direction === "in" ? "+" : "−"}${exactMoney(e.amount, e.currency)}`;
 
@@ -39,7 +40,9 @@ function Detail({ entry: e, onOpen }: { entry: EntryDetail; onOpen: (id: number)
     <div className="stack">
       <div className="row between"><strong className="entry-amount">{signed(e)}</strong><Badge tone={tone}>{word}</Badge></div>
       {e.why && <Notice tone="amber">{e.why}.</Notice>}
+      {e.excess > 0 && <Notice tone="amber">{exactMoney(e.excess, e.currency)} is more than was planned. It cannot be used until a person decides in the case.</Notice>}
       <AnswerForm entry={e} />
+      <Matches entry={e} />
       <table><tbody>{facts.map(([name, text]) => <tr key={name}><th>{name}</th><td>{text || <span className="soft">Not given</span>}</td></tr>)}</tbody></table>
       {linked.filter(([, rows]) => rows.length > 0).map(([title, rows]) => (
         <section key={title}>
@@ -63,6 +66,33 @@ function Detail({ entry: e, onOpen }: { entry: EntryDetail; onOpen: (id: number)
       )}
       <details><summary>Original message</summary><pre className="entry-raw">{e.raw || "Not saved."}</pre>{e.raw_is_cut && <p className="small soft">The message is long. Only the first part is shown.</p>}</details>
     </div>
+  );
+}
+
+/** Why CLEM linked this entry, and how the amount was shared out. */
+function Matches({ entry: e }: { entry: EntryDetail }) {
+  if (e.matches.length === 0) return null;
+  return (
+    <section className="stack">
+      <h3>Matched to</h3>
+      {e.matches.map((m) => {
+        const [word, tone] = matchWords(m.status);
+        return (
+          <div key={m.id} className="entry-answer">
+            <div className="row between"><strong>{m.expected}</strong><Badge tone={tone}>{word}</Badge></div>
+            <table><tbody>
+              <tr><th>Rule</th><td>{m.rule}</td></tr>
+              {m.reason && <tr><th>Reason</th><td>{m.reason}</td></tr>}
+              <tr><th>Planned</th><td>{exactMoney(m.expected_amount, e.currency)}</td></tr>
+              <tr><th>{m.status === "suggested" ? "Would be used" : "Used for it"}</th><td>{exactMoney(m.amount, e.currency)}</td></tr>
+              {m.charge > 0 && <tr><th>Bank charge</th><td>{exactMoney(m.charge, e.currency)}</td></tr>}
+              {m.answered_by && <tr><th>Answered by</th><td>{m.answered_by}{m.answer_reason && `: ${m.answer_reason}`}</td></tr>}
+            </tbody></table>
+            {m.status === "suggested" && (e.may_match ? <MatchAnswer id={m.id} /> : <p className="soft">An analyst can answer.</p>)}
+          </div>
+        );
+      })}
+    </section>
   );
 }
 

@@ -50,7 +50,10 @@ function Row({ row: r }: { row: ValueCase }) {
   }
   return (
     <tr>
-      <td><Link href={`/cases/${r.id}`}>{r.title}</Link></td><td><Badge tone={tone}>{words}</Badge></td>
+      <td>
+        <Link href={`/cases/${r.id}`}>{r.title}</Link>
+        <div className="small soft">{r.payment}{r.decision && `: ${r.decision}`}{r.proposed_by && `. Proposed by ${r.proposed_by}`}{r.approved_by && `, approved by ${r.approved_by}`}</div>
+      </td><td><Badge tone={tone}>{words}</Badge></td>
       <td className="number">{amount(r.shortfall)}</td><td className="number">{amount(r.cost_if_missed)}</td>
       <td className="number">{r.funded ? amount(r.cost_of_fix) : "None"}</td>
       <td className="number">{r.result === "not_known" ? "Not known yet" : amount(r.cost_avoided)}</td>

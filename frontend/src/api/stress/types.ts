@@ -40,7 +40,14 @@ export interface StressReceipt extends ReceiptName { due_at: string; late: boole
 
 export interface StressFeed { code: string; name: string; ok: boolean; accounts: string[] }
 
+/** The three figures of an account and its first payment at risk, from the real plan. */
+export interface PlanLine {
+  account_id: number; account: string; currency: string; headline: string; usable: number; under_review: number; committed: number;
+  payment: { reference: string; due_at: string; shortfall: number; decide_by: string | null } | null;
+}
+
 export interface StressView {
+  plans: PlanLine[];
   now: string; today: StressResult; receipts: StressReceipt[]; feeds: StressFeed[]; smallest: SmallestProblem[];
   realistic_share: number; scenarios: Scenario[]; can_save: boolean; explain: Note[];
 }

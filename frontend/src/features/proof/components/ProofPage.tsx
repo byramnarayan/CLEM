@@ -11,6 +11,7 @@ import { Loaded } from "@/components/ui/Status";
 import { AgentProof } from "./agent/AgentProof";
 import { ForecastProof } from "./ForecastProof";
 import { LearningProof } from "./LearningProof";
+import { RankingProof } from "./RankingProof";
 import "./proof.css";
 
 /** Saved test results. Opening this page never calls a model. */
@@ -24,6 +25,7 @@ export function ProofPage() {
             <div className="row"><h1>Does each model earn its place?</h1><Badge tone="amber">Made-up data</Badge></div>
             <p className="soft">These are saved test results. Weak results are shown in the same way as good ones.</p>
           </div>
+          <RankingProof test={data.ranking} />
           <ForecastProof test={data.forecast} running={data.running} />
           <AgentProof test={data.agent} running={data.running} />
           <LearningProof model={data.learning} />

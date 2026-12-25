@@ -3,10 +3,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { guideApi } from "./actions";
-import { STEPS, type StepResult } from "./steps";
+import type { Step, StepResult } from "./steps";
 
 /** Remembers which steps are done, and runs the next one. */
-export function useGuide() {
+export function useGuide(steps: Step[]) {
   const queries = useQueryClient();
   const router = useRouter();
   const { switchTo } = useAuth();
@@ -18,7 +18,7 @@ export function useGuide() {
     setBusy(true);
     setError(null);
     try {
-      const result = await STEPS[position].run({ api: guideApi, switchTo, open: (page) => router.push(page) });
+      const result = await steps[position].run({ api: guideApi, switchTo, open: (page) => router.push(page) });
       setDone((before) => [...before.slice(0, position), result]);
     } catch (problem) {
       setError(problem as Error);
@@ -29,8 +29,9 @@ export function useGuide() {
   }
 
   return {
-    done, busy, error, next: STEPS[done.length] ?? null,
+    done, busy, error, next: steps[done.length] ?? null,
     runNext: () => run(done.length),
+    clear: () => { setDone([]); setError(null); },
     startAgain: () => { setDone([]); return run(0); },
   };
 }

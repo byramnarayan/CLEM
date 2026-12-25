@@ -15,6 +15,9 @@ const ENTRY: Record<string, [string, Tone]> = {
 };
 export const entryWords = (e: Pick<EntryRow, "status">): [string, Tone] => ENTRY[e.status] ?? [e.status, "grey"];
 
+const MATCH: Record<string, [string, Tone]> = { confirmed: ["Matched", "green"], suggested: ["Please check", "amber"], rejected: ["Refused", "grey"] };
+export const matchWords = (status: string): [string, Tone] => MATCH[status] ?? ["No longer used", "grey"];
+
 export const STATEMENT_WORDS: Record<StatementRow["state"], [string, Tone]> = {
   proven: ["Proven", "green"], failed: ["Does not agree", "red"], not_checked: ["Not checked", "grey"],
 };
