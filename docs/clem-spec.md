@@ -1,6 +1,6 @@
 # Part A: CLEM integration spec
 
-Updated on 2026-12-25 with changes A to R and tests 1 to 20 and 42 to 53, after Phase 0 was approved.
+Updated on 2026-12-25 with changes A to R and tests 1 to 20 and 42 to 58, after Phase 0 was approved.
 
 ## 1. Goal
 
@@ -73,9 +73,13 @@ Reference data (parties, accounts, calendars) ------------>  |
 - **MT statement-date fallback:** when the booking date comes from the closing-balance date, record that.
 - **Corrected entry:** the held version is marked as replaced. It is never checked or counted again.
 - **`HELD_VALUE_DATE`:** when the CLEM date moves, do not add the money automatically. Send it for review with "may
-  already be in the opening balance".
+  already be in the opening balance". Ask: "Is this money already in the opening balance?" Show the opening balance and
+  the entry beside the question. **Yes:** close the review and never add it. **No:** add it once. **Not sure:** keep it
+  held. Save who answered and when. "Real money" alone must never add it.
 - **`HELD_FUTURE`:** count it once, when the clock reaches its booking date and time.
-- **Held debits:** they do not change the balance. Show the total as "cash may be too high by this amount". While a debit
+- **Held debits:** they do not change the balance. Show the total as "cash may be too high by this amount". The total has
+  the debits due later today, the unclear ones and the value-date ones. A debit dated tomorrow or later is only a note.
+  While a debit
   is `HELD_UNCLEAR` or `HELD_VALUE_DATE`, do not offer "Wait and accept the risk" on that account, and say that the debit
   must be checked first. Prior-day debits need only a note.
 - **Feeds:** a file with only held entries must not make a feed look current.
@@ -234,7 +238,7 @@ These use `plan.csv`, where EXT-1001 is due today.
 19. A held entry sent again with the correct date is counted once.
 20. Loading a counted entry again changes nothing.
 
-### Tests 21 to 53
+### Tests 21 to 58
 
 Unless stated, these use `plan.csv`.
 
@@ -273,3 +277,8 @@ Unless stated, these use `plan.csv`.
 | 51 | 1 | A file with only prior-day entries | The feed's last-heard time stays the same |
 | 52 | 1 | $3M debit with an unclear date | Balance $12M, warning $3M, "Wait and accept the risk" is not offered |
 | 53 | 1 | A CSV file with one old row | Refused by the shared check. Nothing loads |
+| 54 | 1 | Opening balance $17M, which already includes a held $5M credit. Answer Yes | Balance stays $17M |
+| 55 | 1 | Opening balance $12M, without the held $5M credit. Answer No, then click again | Balance $17M. The second click changes nothing |
+| 56 | 1 | Answer Not sure | Balance does not change. The entry stays held |
+| 57 | 1 | One debit due later today, and one dated tomorrow | The first is in the warning. The second is only a note |
+| 58 | 1 | Undo the migration while an entry is held, replaced or not counted | The undo stops |

@@ -1,4 +1,4 @@
-"""Bank entries with an old, future or unclear date (spec 5.1, acceptance tests 11 to 20, 42 to 44 and 48 to 53).
+"""Bank entries with an old, future or unclear date (spec 5.1, acceptance tests 11 to 20, 42 to 44 and 48 to 58).
 
 What the fix must give to these tests:
 - the answer of /api/bank-files gets a "held" list when something is held: [{"reference": ..., "reason": "HELD_..."}]
@@ -6,18 +6,26 @@ What the fix must give to these tests:
 - the saved event's payload gets "booking_date" (a date) and "date_notes" (a list of plain sentences)
 """
 
+from contextlib import contextmanager
+
 import pytest
-from sqlalchemy import text
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
+from app.api.v1.cases.services import review
+from app.api.v1.facts.services.held_entries import change_status
 from app.api.v1.facts.services.readers.file_upload import load_file
 from app.api.v1.facts.services.readers.message_reader import read_message
 from app.api.v1.simulator.services.messages import camt054
 from app.core.clock import at_local
 from app.core.database import session_scope
 from app.core.errors import ClemError
-from app.models import CaseEvent, Event, Match, Movement, MovementChange, Proposal, ReceiptHistory
-from app.worker.engine import move_clock
+from app.models import Account, CaseEvent, Event, Match, Movement, MovementChange, Proposal, ReceiptHistory
+from app.reference_cache import reference_cache
+from app.setup import upgrade_tables
+from app.worker.engine import change_now, move_clock
 from tests.flows.clean_day import ACCOUNT, dates, start_clean_day
 from tests.flows.test_api import client, sign_in  # noqa: F401
 
@@ -281,16 +289,120 @@ def test_53_one_old_row_stops_the_whole_csv_file(bank):
 # --- the fix itself ---
 
 
-@pytest.mark.parametrize("counts", [True, False])
-def test_a_person_decides_about_money_with_a_later_value_date(bank, counts):
-    bank.send(bank.camt(bank.today, value=bank.tomorrow))
-    move_clock(at_local(bank.tomorrow, "00:15"))
-    before, case = bank.balance(), bank.demo.case("unusual_cash")
-    bank.demo.dismiss("senior", case, "real_money" if counts else "known")
-    assert bank.balance() - before == (5_000_000 if counts else 0)
-    assert bank.web.get("/api/feeds").json()["held"] == []
-    changes = [c.new_status for c in bank.demo.rows(MovementChange, MovementChange.movement_id == case.movement_id)]
-    assert changes == ["accepted" if counts else "not_counted"]
+@contextmanager
+def next_day_question(bank, opening, direction="CRDT"):
+    """A $5M entry was booked today for use from tomorrow. Tomorrow starts with this opening balance."""
+    bank.send(bank.camt(bank.today, value=bank.tomorrow).replace("CRDT", direction))
+    with session_scope() as session:
+        account = session.scalar(select(Account).where(Account.code == ACCOUNT))
+        before, account.opening_balance = account.opening_balance, opening
+    reference_cache.clear()
+    try:
+        move_clock(at_local(bank.tomorrow, "00:15"))
+        sign_in(bank.web, "analyst")
+        yield bank.demo.case("unusual_cash")
+    finally:
+        with session_scope() as session:
+            session.scalar(select(Account).where(Account.code == ACCOUNT)).opening_balance = before
+        reference_cache.clear()
+
+
+def answer_question(bank, case, words):
+    return bank.web.post(f"/api/cases/{case.id}/opening-balance", json={"answer": words})
+
+
+def changes(bank, case) -> list[tuple]:
+    return [(c.old_status, c.new_status, c.by) for c in
+            bank.demo.rows(MovementChange, MovementChange.movement_id == case.movement_id)]
+
+
+def test_54_yes_the_money_is_already_in_the_opening_balance(bank):
+    with next_day_question(bank, ALL_IN) as case:
+        question = bank.web.get(f"/api/cases/{case.id}").json()["opening_question"]
+        assert (question["opening_balance"], question["entry"]["amount"]) == (ALL_IN, 5_000_000)
+        assert answer_question(bank, case, "yes").status_code == 200
+        assert bank.balance() == ALL_IN
+        assert bank.demo.case("unusual_cash").step == "closed"
+        assert changes(bank, case) == [("held", "not_counted", "Asha Menon")]
+        assert bank.web.get("/api/feeds").json()["held"] == []
+
+
+def test_55_no_adds_the_money_once(bank):
+    with next_day_question(bank, OPENING) as case:
+        assert answer_question(bank, case, "no").status_code == 200
+        assert bank.balance() == ALL_IN
+        assert answer_question(bank, case, "no").status_code == 409
+        assert bank.balance() == ALL_IN
+        assert changes(bank, case) == [("held", "accepted", "Asha Menon")]
+        assert bank.demo.case("unusual_cash").step == "closed"
+        move_clock(at_local(bank.tomorrow, "13:30"))
+        assert bank.balance() == ALL_IN
+
+
+def test_56_not_sure_keeps_the_entry_held(bank):
+    with next_day_question(bank, OPENING) as case:
+        assert answer_question(bank, case, "not_sure").status_code == 200
+        assert bank.balance() == OPENING
+        assert [h["reference"] for h in bank.web.get("/api/feeds").json()["held"]] == ["EXT-1001"]
+        assert bank.demo.case("unusual_cash").step != "closed"
+        assert changes(bank, case) == [("held", "held", "Asha Menon")]
+        assert answer_question(bank, case, "no").status_code == 200  # the person can still answer later
+        assert bank.balance() == ALL_IN
+
+
+@pytest.mark.parametrize("how", ["real_money", "known", "finish"])
+def test_only_the_question_can_end_the_review_of_held_money(bank, how):
+    with next_day_question(bank, OPENING) as case:
+        with pytest.raises(ClemError, match="already in the opening balance"):
+            if how == "finish":
+                change_now(lambda p: review.finish(p, bank.demo.users["senior"], case.id, "Checked by phone"))
+            else:
+                bank.demo.dismiss("senior", case, how)
+        assert bank.balance() == OPENING and changes(bank, case) == []
+        can = bank.web.get(f"/api/cases/{case.id}").json()["can"]
+        assert (can["dismiss"], can["finish"]) == (False, False)
+
+
+def test_the_question_works_for_a_held_debit(bank):
+    with next_day_question(bank, OPENING, "DBIT") as case:
+        assert answer_question(bank, case, "no").status_code == 200
+        assert bank.balance() == OPENING - 5_000_000
+
+
+def account_and_card(bank) -> tuple[dict, dict]:
+    account = next(a for a in bank.web.get("/api/position").json()["accounts"] if a["code"] == ACCOUNT)
+    return account, bank.demo.card(next(c for c in bank.demo.cases("late_receipt") if "Marlow" in c.title)).result
+
+
+@pytest.mark.parametrize("due", ["later today", "tomorrow"])
+def test_57_only_a_debit_due_today_is_in_the_warning(bank, due):
+    bank.demo.go("13:30")
+    at = at_local(bank.today, "12:50").isoformat()
+    later = (at_local(bank.today, "18:30") if due == "later today" else at_local(bank.tomorrow, "10:00")).isoformat()
+    bank.send(bank.camt(bank.today, reference="FEE-1").replace("CRDT", "DBIT").replace(at, later))
+    account, card = account_and_card(bank)
+    today = due == "later today"
+    assert (account["balance"], account["held_debits"], account["later_debits"]) == (
+        (OPENING, 5_000_000, 0) if today else (OPENING, 0, 5_000_000))
+    assert any("Cash may be too high by $5M" in note for note in card["notes"]) == today
+    assert any("dated tomorrow or later" in note for note in card["notes"]) != today
+    assert next(o for o in card["options"] if o["id"] == "wait")["available"]
+
+
+@pytest.mark.parametrize("status", ["held", "replaced", "not_counted"])
+def test_58_the_undo_stops_while_an_entry_does_not_count(bank, status):
+    bank.send(bank.camt(bank.tomorrow))
+    with session_scope() as session:
+        movement = session.scalar(select(Movement).where(Movement.reference == "EXT-1001"))
+        change_status(session, movement, status, "test", bank.demo.at("13:00"), "for this test")
+    try:
+        with pytest.raises(RuntimeError, match="1 entries do not count today"):
+            command.downgrade(Config("alembic.ini"), "0004")
+        with session_scope() as session:
+            assert session.scalar(text("SELECT version_num FROM clem.alembic_version")) == "0005"
+            assert session.scalar(select(Movement).where(Movement.reference == "EXT-1001")).status == status
+    finally:
+        upgrade_tables()
 
 
 def test_an_old_debit_gets_only_a_note(bank):
@@ -312,6 +424,19 @@ def test_an_unclear_debit_ends_an_accepted_risk(bank):
     assert bank.demo.rows(Proposal, Proposal.case_id == case.id)[-1].status == "stale"
     with pytest.raises(ClemError, match="checked first"):
         bank.demo.propose("treasurer", case, "wait", reason="We know the sender")
+
+
+def test_the_case_owner_is_told_why_an_approved_risk_is_out_of_date(bank):
+    bank.demo.go("13:30")
+    case = next(c for c in bank.demo.cases("late_receipt") if "Marlow" in c.title)
+    bank.demo.propose("treasurer", case, "wait", reason="We know the sender")
+    bank.demo.answer("checker", case)
+    file = mt(bank.today, statement="MT2").replace(f"{bank.today:%m%d}C5000000", "D3000000").split(":62F:")[0]
+    bank.send(file.replace("EXT-1001", "FEE-1"), "mt940")
+    shown = bank.web.get(f"/api/cases/{case.id}").json()
+    assert shown["proposals"][-1]["status"] == "stale"
+    assert shown["out_of_date"].startswith(shown["owner"]["name"])
+    assert "A held debit of $3M must be checked first" in shown["out_of_date"]
 
 
 def test_every_file_type_uses_the_one_check(bank, monkeypatch):
