@@ -1,6 +1,6 @@
 # Part A: CLEM integration spec
 
-Updated on 2026-12-25 with changes A to R and tests 1 to 20 and 42 to 47, after Phase 0 was approved.
+Updated on 2026-12-25 with changes A to R and tests 1 to 20 and 42 to 53, after Phase 0 was approved.
 
 ## 1. Goal
 
@@ -70,6 +70,16 @@ Reference data (parties, accounts, calendars) ------------>  |
 - **Time without an offset:** read it as UTC, unless a bank setting says otherwise. Record that UTC was assumed.
 - **Date without a time:** store no time. Never turn it into 00:00 UTC or 05:30.
 - **Delay history:** save a delay only for a counted entry with a real booking time.
+- **MT statement-date fallback:** when the booking date comes from the closing-balance date, record that.
+- **Corrected entry:** the held version is marked as replaced. It is never checked or counted again.
+- **`HELD_VALUE_DATE`:** when the CLEM date moves, do not add the money automatically. Send it for review with "may
+  already be in the opening balance".
+- **`HELD_FUTURE`:** count it once, when the clock reaches its booking date and time.
+- **Held debits:** they do not change the balance. Show the total as "cash may be too high by this amount". While a debit
+  is `HELD_UNCLEAR` or `HELD_VALUE_DATE`, do not offer "Wait and accept the risk" on that account, and say that the debit
+  must be checked first. Prior-day debits need only a note.
+- **Feeds:** a file with only held entries must not make a feed look current.
+- **CSV and Excel:** use the same shared check, but refuse the whole file if one row is wrong.
 - **Status:** a pending entry that becomes booked updates the same record.
 - **Identity:** account plus servicer reference. Without that reference, a similar entry goes to review and doesn't count.
 - **Business date:** get it from one function, `business_date(account, time)`. It uses the current time zone now and account calendars in Phase 6.
@@ -139,7 +149,11 @@ Step 7 joins the two options: the plan covers the whole account, while approval 
 - An approved "Wait and accept the risk" must not block a new proposal when the card changes.
 - HTTP 409 returns the current card.
 - Explain when a second payment stays in the same case and when it gets its own. The Bug 1 trial and the test
-  `test_a_second_payment_hit_by_the_same_receipt_gets_its_own_case` seem to differ.
+  `test_a_second_payment_hit_by_the_same_receipt_gets_its_own_case` seem to differ. Test both paths: the second payment
+  is already short at the first approval, and it becomes short only after the first case closes.
+- Add demo mode, together with the protection of approved proposals.
+- Test 45 must cover the case that still blocks: the card already said "Borrow" when "Wait and accept the risk" was
+  approved.
 
 ## 6. Data model
 
@@ -220,7 +234,7 @@ These use `plan.csv`, where EXT-1001 is due today.
 19. A held entry sent again with the correct date is counted once.
 20. Loading a counted entry again changes nothing.
 
-### Tests 21 to 47
+### Tests 21 to 53
 
 Unless stated, these use `plan.csv`.
 
@@ -253,3 +267,9 @@ Unless stated, these use `plan.csv`.
 | 45 | 2 | "Wait and accept the risk" is approved, then the card changes for the same payment | The changed card can be proposed |
 | 46 | 2 | Two cases show the same $2M gap, and one is approved | The other case cannot approve a second $2M |
 | 47 | 2 | Two backend processes approve the same proposal at once | One decision and one funding action |
+| 48 | 1 | $5M credit dated tomorrow, then a corrected copy dated today. Then the date moves to tomorrow | Held, then the copy counts. The first version is never counted |
+| 49 | 1 | $5M credit booked today with tomorrow's value date. Then the date moves | Not added automatically. Goes to review |
+| 50 | 1 | Credit booked today at 13:10, loaded at 13:00 | Held, then counted and matched once at 13:10. Balance $17M |
+| 51 | 1 | A file with only prior-day entries | The feed's last-heard time stays the same |
+| 52 | 1 | $3M debit with an unclear date | Balance $12M, warning $3M, "Wait and accept the risk" is not offered |
+| 53 | 1 | A CSV file with one old row | Refused by the shared check. Nothing loads |

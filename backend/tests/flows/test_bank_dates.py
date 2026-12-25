@@ -1,16 +1,18 @@
-"""Bank entries with an old, future or unclear date (spec 5.1, acceptance tests 11 to 20 and 42 to 44).
+"""Bank entries with an old, future or unclear date (spec 5.1, acceptance tests 11 to 20, 42 to 44 and 48 to 53).
 
 What the fix must give to these tests:
 - the answer of /api/bank-files gets a "held" list when something is held: [{"reference": ..., "reason": "HELD_..."}]
+- the account in /api/position gets "held_debits": the total of the debits that may still lower the balance
 - the saved event's payload gets "booking_date" (a date) and "date_notes" (a list of plain sentences)
 """
 
 import pytest
 
+from app.api.v1.facts.services.readers.file_upload import load_file
 from app.api.v1.facts.services.readers.message_reader import read_message
 from app.api.v1.simulator.services.messages import camt054
 from app.core.clock import at_local
-from app.models import Event, Movement, ReceiptHistory
+from app.models import CaseEvent, Event, Match, Movement, ReceiptHistory
 from app.worker.engine import move_clock
 from tests.flows.clean_day import ACCOUNT, dates, start_clean_day
 from tests.flows.test_api import client, sign_in  # noqa: F401
@@ -191,22 +193,82 @@ def test_a_date_that_cannot_be_known_is_held(bank):
     assert reasons(answer) == ["HELD_UNCLEAR"]
 
 
+def test_a_booking_date_from_the_closing_balance_is_marked(bank):
+    bank.send(mt(bank.today).replace(f"{bank.today:%m%d}C5000000", "C5000000"), "mt940")
+    assert (bank.receipt(), bank.balance()) == ("settled", ALL_IN)
+    assert "booking date taken from the closing balance date" in bank.last_event().payload.get("date_notes", [])
+
+
 def test_a_held_debit_does_not_change_the_balance(bank):
     answer = bank.send(bank.camt(bank.tomorrow).replace("CRDT", "DBIT"))
     assert (bank.balance(), reasons(answer)) == (OPENING, ["HELD_FUTURE"])
 
 
-def test_a_held_entry_is_checked_again_on_the_next_day(bank):
-    """The plan of yesterday is closed by then, so the money goes to a person and is never lost."""
+def test_48_a_replaced_version_is_never_counted(bank):
+    first = bank.send(bank.camt(bank.tomorrow))
+    assert (bank.balance(), reasons(first)) == (OPENING, ["HELD_FUTURE"])
+    assert counted(bank.send(bank.camt(bank.today))) == 1
+    assert (bank.receipt(), bank.balance()) == ("settled", ALL_IN)
+    move_clock(at_local(bank.tomorrow, "13:30"))
+    first = bank.demo.rows(Movement, Movement.reference == "EXT-1001")[0]
+    assert first.status == "replaced"
+    assert bank.demo.cases("duplicate") == bank.demo.cases("unusual_cash") == []
+
+
+def test_49_money_with_a_later_value_date_goes_to_review(bank):
     bank.send(bank.camt(bank.today, value=bank.tomorrow))
-    assert bank.demo.cases("unusual_cash") == []
-    move_clock(at_local(bank.tomorrow, "08:15"))
-    titles = [c.title for c in bank.demo.cases("unusual_cash") if c.movement_id]
-    assert titles == ["$5M arrived that nobody expected"]
+    assert (bank.balance(), bank.demo.cases("unusual_cash")) == (OPENING, [])
+    move_clock(at_local(bank.tomorrow, "00:15"))
+    before = bank.balance()
+    move_clock(at_local(bank.tomorrow, "13:30"))
+    assert bank.balance() == before  # nothing was added by itself
+    case = bank.demo.case("unusual_cash")
+    first = bank.demo.rows(CaseEvent, CaseEvent.case_id == case.id)[0]
+    assert "may already be in the opening balance" in first.text
 
 
-def test_an_old_file_does_not_wake_a_silent_feed(bank):
+def test_50_a_later_booking_time_counts_once_at_that_time(bank):
+    early = bank.camt(bank.today).replace(at_local(bank.today, "12:50").isoformat(),
+                                          at_local(bank.today, "13:10").isoformat())
+    answer = bank.send(early)
+    assert (bank.receipt(), bank.balance(), reasons(answer)) == ("open", OPENING, ["HELD_FUTURE"])
+    bank.demo.go("13:09")
+    assert bank.balance() == OPENING
+    bank.demo.go("13:10")
+    assert (bank.receipt(), bank.balance()) == ("settled", ALL_IN)
+    bank.demo.go("13:30")
+    movement = bank.demo.rows(Movement, Movement.reference == "EXT-1001")[0]
+    assert len(bank.demo.rows(Match, Match.movement_id == movement.id)) == 1 and bank.balance() == ALL_IN
+
+
+def test_51_old_entries_do_not_refresh_the_last_heard_time(bank):
+    def heard():
+        feeds = bank.web.get("/api/feeds").json()["feeds"]
+        return [(f["code"], f["state"], f["last_signal"]) for f in feeds]
     bank.demo.play("break_feed").go("13:45")
-    before = [(f["code"], f["state"], f["last_signal"]) for f in bank.web.get("/api/feeds").json()["feeds"]]
+    before = heard()
     bank.send(bank.camt(bank.yesterday))
-    assert [(f["code"], f["state"], f["last_signal"]) for f in bank.web.get("/api/feeds").json()["feeds"]] == before
+    assert heard() == before
+
+
+def test_52_an_unclear_debit_warns_and_blocks_accepting_the_risk(bank):
+    """At 13:30 the $14M payment is $2M short, so a card with options is open."""
+    text = mt(bank.today, statement="MT2").replace(f"{bank.today:%m%d}C5000000", "D3000000").split(":62F:")[0]
+    answer = bank.send(text.replace("EXT-1001", "FEE-1"), "mt940")
+    assert (bank.balance(), reasons(answer)) == (OPENING, ["HELD_UNCLEAR"])
+    bank.demo.go("13:30")
+    accounts = bank.web.get("/api/position").json()["accounts"]
+    assert next(a.get("held_debits") for a in accounts if a["code"] == ACCOUNT) == 3_000_000
+    case = next(c for c in bank.demo.cases("late_receipt") if c.account_id and "Marlow" in c.title)
+    wait = next(o for o in bank.demo.card(case).result["options"] if o["id"] == "wait")
+    assert not wait["available"] and "must be checked first" in wait["why_not"]
+
+
+def test_53_one_old_row_stops_the_whole_csv_file(bank):
+    names = "bank_reference,reference,account,counterparty,direction,amount,currency,date,time"
+    row = "{},{},CUSTODY-USD-1,Marlow Savings,in,5000000.00,USD,{},12:50"
+    data = "\n".join([names, row.format("A-1", "EXT-1001", bank.today), row.format("A-2", "OLD-1", bank.yesterday)])
+    movements = len(bank.demo.rows(Movement))
+    answer = load_file("bank_movements", "a.csv", data.encode(), "1,234.56")
+    assert not answer["saved"] and [(p["row"], p["column"]) for p in answer["problems"]] == [(3, "date")]
+    assert (bank.receipt(), bank.balance(), len(bank.demo.rows(Movement))) == ("open", OPENING, movements)
