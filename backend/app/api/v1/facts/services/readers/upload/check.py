@@ -4,6 +4,7 @@ Feature: Read bank data and match feeds (1, 2)
 Purpose: Turns the rows of a file into bank events, or into a list of problems. It saves nothing.
 Moved:   from app/facts/upload/check.py. Only the imports changed.
 """
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -16,6 +17,7 @@ from app.api.v1.facts.services.readers.upload.read_file import Row
 from app.worker.day import Day
 
 SOURCE = "uploaded file"
+UETR = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 OUR_OWN = "CLEM-"  # CLEM uses this for the funding that people approve
 
 
@@ -63,12 +65,15 @@ def _expected(r: RowReader) -> tuple[str, NormalEvent]:
     charge = r.amount("late_charge", required=False)
     if charge is not None and direction == "in":
         r.wrong("late_charge", "Only money we pay can have a late charge. Leave this empty.")
+    uetr = r.text("uetr", 40, required=False).lower() or None
+    if uetr and not UETR.fullmatch(uetr):
+        r.wrong("uetr", "This is not a UETR. It looks like eb6305c9-1f7f-49de-aed0-16487c27b42d. Or leave it empty.")
     if due is not None and direction == "out" and due <= r.now:
         r.wrong("time", "This payment time has already passed. Use a later time.")
     return "reference", NormalEvent(SOURCE, f"flow:{reference}", "expected_flow", r.now, {
         "reference": reference, "account": account and account.code, "currency": currency, "counterparty": party,
         "direction": direction, "kind": kind, "amount": _plain(amount), "due_at": due and due.isoformat(),
-        "hard_deadline": fixed == "yes", "late_charge": _plain(charge)})
+        "hard_deadline": fixed == "yes", "late_charge": _plain(charge), **({"uetr": uetr} if uetr else {})})
 
 
 def _movement(r: RowReader) -> tuple[str, NormalEvent]:

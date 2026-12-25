@@ -56,7 +56,7 @@ def _past(day: Day, account_id: int) -> list[dict]:
     for m in day.movements:
         if m.account_id != account_id or not day.counts(m):
             continue
-        balance += float(m.amount if m.direction == "in" else -m.amount)
+        balance += float(day.usable(m))
         points.append({"at": max(m.seen_at, opening), "balance": round(balance, 2)})
     points.append({"at": day.now, "balance": round(balance, 2)})
     return points

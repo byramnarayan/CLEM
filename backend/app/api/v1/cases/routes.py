@@ -115,7 +115,7 @@ def opinion(case_id: int, body: Opinion, user: CurrentUser) -> dict:
 
 @router.post("/{case_id}/matches/{match_id}/answer")
 def answer_match(case_id: int, match_id: int, body: Answer, user: CurrentUser) -> dict:
-    change_now(lambda p: review.answer_match(p, user, match_id, body.approve))
+    change_now(lambda p: review.answer_match(p, user, match_id, body.approve, body.reason))
     return {"ok": True}
 
 

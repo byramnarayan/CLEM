@@ -510,11 +510,13 @@ def test_0007_stops_while_new_rules_are_in_use_and_works_when_not(bank):  # noqa
     from app.setup import new_demo_day, upgrade_tables
     config = Config("alembic.ini")
     bank.send(camt("N1", entry(bank.today, status="PDNG")))
+    with session_scope() as session:
+        version = session.scalar(text("SELECT version_num FROM clem.alembic_version"))
     try:
         with pytest.raises(RuntimeError, match="undo stopped"):
             command.downgrade(config, "0006")
         with session_scope() as session:
-            assert session.scalar(text("SELECT version_num FROM clem.alembic_version")) == "0007"
+            assert session.scalar(text("SELECT version_num FROM clem.alembic_version")) == version
         new_demo_day()
         before = [(m.id, m.status, m.amount) for m in bank.demo.rows(Movement)]
         command.downgrade(config, "0006")

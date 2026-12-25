@@ -9,6 +9,7 @@ from app.reference_cache import Reference
 TYPE_NAMES = {
     "late_receipt": "Late receipt",
     "duplicate": "Possible duplicate",
+    "overpayment": "More money than expected",
     "wrong_amount": "Wrong amount",
     "feed_silent": "Silent feed",
     "unusual_cash": "Unusual cash",

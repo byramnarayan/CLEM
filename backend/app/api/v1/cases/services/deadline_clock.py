@@ -12,7 +12,7 @@ from app.core.clock import show_time
 from app.models import Case, Proposal
 from app.worker.day import Day
 
-DEFAULT_MINUTES = {"duplicate": 60, "unusual_cash": 60, "feed_silent": 30, "late_receipt": 60,
+DEFAULT_MINUTES = {"duplicate": 60, "unusual_cash": 60, "overpayment": 60, "feed_silent": 30, "late_receipt": 60,
                    "wrong_amount": 60}
 
 

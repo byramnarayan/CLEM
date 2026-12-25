@@ -71,9 +71,9 @@ def counted_once(facts: CheckFacts) -> Found:
     for link in facts.matches:
         matched[link.movement_id] += link.amount
     for m in used:
-        if matched[m.id] > m.amount:
-            found.wrong.append(f"MV-{m.id} ({m.reference}) is {show_money(m.amount)}, but {show_money(matched[m.id])} "
-                               "of expected cash was matched to it")
+        if matched[m.id] and matched[m.id] > (counts := m.amount - m.excess_amount):
+            found.wrong.append(f"MV-{m.id} ({m.reference}) counts for {show_money(counts)}, but "
+                               f"{show_money(matched[m.id])} of expected cash was matched to it")
     return found
 
 

@@ -22,7 +22,7 @@ from app.api.v1.facts.services.entry_check import (
 from app.api.v1.facts.services.held_entries import HELD, NOT_COUNTED, REPLACED, REVERSAL, REVERSED
 from app.core.database import read_together
 from app.core.errors import NotFound
-from app.models import Account, Counterparty, Event, Movement, MovementChange, User
+from app.models import Account, Counterparty, Event, ExpectedFlow, Match, Movement, MovementChange, User
 from app.worker.day import USABLE_IN, Day
 from app.worker.engine import read_clock
 
@@ -32,6 +32,12 @@ LONGEST_RAW = 20_000  # characters of the original message that are shown
 Original = aliased(Movement)
 Undo = aliased(Movement)
 Copy = aliased(Event)
+
+
+def _excess_left() -> ColumnElement:
+    """The part under review that the bank did not take back yet."""
+    gone = select(func.coalesce(func.sum(Undo.excess_amount), 0)).where(Undo.reverses_id == Movement.id)
+    return Movement.excess_amount - gone.correlate(Movement).scalar_subquery()
 
 
 def _state(name: str, today) -> ColumnElement[bool]:
@@ -47,6 +53,7 @@ def _state(name: str, today) -> ColumnElement[bool]:
         # The same entries as the figure "Under review" of today.
         "under_review": and_(Movement.direction == "in", or_(
             and_(Movement.status.in_(REVIEW), Movement.counted_on == today),
+            and_(Movement.status == "matched", Movement.counted_on == today, _excess_left() > 0),
             and_(held, Movement.date_state.in_((HELD_VALUE_DATE, HELD_REVERSAL)), Movement.booking_date == today))),
         "needs_answer": and_(held, or_(Movement.date_state.in_(ASKED), and_(
             Movement.date_state == HELD_VALUE_DATE,
@@ -82,7 +89,10 @@ def list_entries(session: Session, f: EntryFilters) -> dict:
     column = Movement.amount if "amount" in f.sort else func.coalesce(Movement.booked_at, Movement.received_at)
     order = (column.desc(), Movement.id.desc()) if f.sort.startswith("-") else (column, Movement.id)
     found = session.execute(query.order_by(*order).limit(f.page_size).offset((f.page - 1) * f.page_size))
-    return {"entries": [_shown(*row) for row in found], "total": total, "page": f.page, "page_size": f.page_size}
+    rows = [_shown(*row) for row in found]
+    links = matches_of(session, [r["id"] for r in rows])
+    return {"entries": [{**r, "matches": links.get(r["id"], [])} for r in rows], "total": total, "page": f.page,
+            "page_size": f.page_size}
 
 
 def _shown(m: Movement, account: Account, bank: str | None, source: str) -> dict:
@@ -90,8 +100,23 @@ def _shown(m: Movement, account: Account, bank: str | None, source: str) -> dict
         "id": m.id, "time": m.booked_at or m.received_at, "account": account.name, "account_code": account.code,
         "currency": account.currency, "bank": bank, "direction": m.direction, "amount": float(m.amount),
         "reference": m.reference, "servicer_ref": m.servicer_ref, "status": m.status, "is_reversal": m.is_reversal,
+        "excess": 0.0 if m.is_reversal else float(m.excess_amount),
         "reason": m.date_state if m.status == HELD else None,
         "why": WHY.get(m.date_state) if m.status == HELD else None, "source": source}
+
+
+def matches_of(session: Session, movement_ids: list[int]) -> dict[int, list[dict]]:
+    """Which rule linked each entry to which expected payment, and how much of the entry belongs there."""
+    found: dict[int, list[dict]] = {}
+    rows = session.execute(select(Match, ExpectedFlow).join(ExpectedFlow, ExpectedFlow.id == Match.expected_id)
+                           .where(Match.movement_id.in_(movement_ids)).order_by(Match.id)) if movement_ids else []
+    for match, flow in rows:
+        found.setdefault(match.movement_id, []).append({
+            "id": match.id, "expected": flow.reference, "expected_amount": float(flow.amount), "due_at": flow.due_at,
+            "rule": match.rule, "rule_code": match.rule_code, "reason": match.reason, "amount": float(match.amount),
+            "charge": float(flow.charge_amount), "status": match.status, "answered_by": match.answered_by,
+            "answer_reason": match.answer_reason})
+    return found
 
 
 def show_entry(day: Day, user: User, entry_id: int) -> dict:
@@ -115,10 +140,13 @@ def _entry(session: Session, day: Day, user: User, entry_id: int) -> dict:
         select(MovementChange).where(MovementChange.movement_id == m.id).order_by(MovementChange.id))
     copies = session.execute(select(Event.source, Event.message_id, Event.learned_at)
                              .where(Event.copy_of_id == m.event_id).order_by(Event.id))
-    held = day.held_entry(m.id)
+    held, links = day.held_entry(m.id), matches_of(session, [m.id]).get(m.id, [])
     return {
-        **_shown(*row), "booked_at": m.booked_at, "booking_date": m.booking_date, "value_date": m.value_date,
-        "received_at": m.received_at, "counted_on": m.counted_on, "notes": m.date_notes, "bank_status": m.bank_status,
+        **_shown(*row), "matches": links, "excess": float(day.excess_left(m)) if not m.is_reversal else 0.0,
+        "applied": sum(link["amount"] for link in links if link["status"] == "confirmed"),
+        "may_match": may(user, "match"), "booked_at": m.booked_at, "booking_date": m.booking_date,
+        "value_date": m.value_date, "received_at": m.received_at, "counted_on": m.counted_on,
+        "notes": m.date_notes, "bank_status": m.bank_status,
         "uetr": m.uetr, "end_to_end_id": m.end_to_end_id, "message_id": event.message_id, "versions": versions,
         "reverses": next(iter(some(Movement.id == m.reverses_id)), None) if m.reverses_id else None,
         "reversed_by": some(Movement.reverses_id == m.id),

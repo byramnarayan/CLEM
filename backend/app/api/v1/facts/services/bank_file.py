@@ -43,6 +43,6 @@ def file_details(day: Day, found: Loaded) -> dict:
     """Read after matching, because only then it is clear what counts."""
     mine = [m for m in day.movements if m.id in found.movement_ids]
     return {"file_known": found.file_known, "counted": sum(day.counts(m) for m in mine),
-            "under_review": sum(not day.counts(m) and m.direction == "in" for m in mine),
+            "under_review": sum(m.direction == "in" and (not day.counts(m) or day.excess_left(m) > 0) for m in mine),
             "reversed": sum(m.reverses_id is not None for m in mine),
             "statements": [statement_row(day, s) for s in day.statements if s.id in found.statement_ids]}

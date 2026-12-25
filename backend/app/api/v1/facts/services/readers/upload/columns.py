@@ -27,7 +27,8 @@ KINDS: dict[str, tuple[Column, ...]] = {
         REFERENCE, ACCOUNT, Column("counterparty", "The other bank, with the same name as in CLEM"), DIRECTION,
         Column("kind", "What the payment is for, for example FX settlement"), AMOUNT, CURRENCY, DATE, TIME,
         Column("fixed_deadline", "yes when the payment cannot be made later. Empty means no", required=False),
-        Column("late_charge", "What the other bank charges when we pay late", required=False)),
+        Column("late_charge", "What the other bank charges when we pay late", required=False),
+        Column("uetr", "The unique number of the payment, if the other bank gave it", required=False)),
     "bank_movements": (
         Column("bank_reference", "The bank's own number for this movement. It must be different on every row"),
         REFERENCE, ACCOUNT, Column("counterparty", "The other bank, if it is known", required=False), DIRECTION,

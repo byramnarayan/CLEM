@@ -20,7 +20,7 @@ from app.api.v1.facts.services.entry_check import (
 )
 from app.api.v1.facts.services.held_entries import NOT_COUNTED, REPLACED, REVERSAL, REVERSED
 from app.core.money import show_money
-from app.models import Case, ExpectedFlow, Match, Movement, ReceiptHistory
+from app.models import Case, ExpectedFlow, Movement, ReceiptHistory
 from app.worker.day import Day
 
 
@@ -89,7 +89,10 @@ def _undo(pipeline, entry: Movement, first: Movement, left: Decimal, now: dateti
             "other bank was not paid. A person must decide.", proof, role="treasurer", account_id=entry.account_id,
             movement_id=entry.id)
     elif usable:
+        entry.excess_amount = min(entry.amount, day.excess_left(first))  # first the part that was never usable
         take_back(pipeline, first, left, why, proof, now)
+        if entry.excess_amount and not day.excess_left(first):
+            end_open_questions(day, first, entry.event_id, "The bank took the extra money back.", proof, now)
     elif left == 0:
         end_open_questions(day, first, entry.event_id, "The bank took this money back. It was never counted.",
                            proof, now)
@@ -101,8 +104,8 @@ def day_currency(day: Day, movement: Movement) -> str:
 
 def end_open_questions(day: Day, first: Movement, event_id: int, text: str, proof: list[str], now: datetime) -> None:
     """A credit under review is gone, so nobody has to decide about it any more."""
-    for link in day.session.scalars(select(Match).where(Match.movement_id == first.id, Match.status == "suggested")):
-        link.status = "rejected"
+    for link in day.suggestions_for(first.id):
+        day.end_suggestion(link)
     for case in day.open_cases():
         if case.movement_id == first.id and case.step != ACCEPTING:
             case.confirming_event_id = event_id
@@ -122,6 +125,8 @@ def take_back(pipeline, movement: Movement, left: Decimal, why: str, proof: list
         if flow is None:
             continue
         flow.settled_amount, flow.settled_at = flow.settled_amount - over, None
+        if flow.settled_amount == 0:
+            flow.charge_amount = Decimal(0)
         if flow.kind == "funding" and flow.direction == "in":
             funding_taken_back(day, flow, now, why, proof)
             continue

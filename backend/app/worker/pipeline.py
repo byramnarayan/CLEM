@@ -36,7 +36,7 @@ from app.api.v1.facts.services.entry_check import (
 )
 from app.api.v1.facts.services.held_entries import HELD, change_status
 from app.api.v1.facts.services.matching.feed_monitor import check_feeds
-from app.api.v1.facts.services.matching.matcher import match_movements
+from app.api.v1.facts.services.matching.matcher import Share, match_movements
 from app.api.v1.facts.services.reversals import link_reversals
 from app.core.clock import show_time
 from app.core.money import show_money
@@ -111,33 +111,63 @@ class Pipeline:
         if not new:
             return
         earlier = [m for m in day.movements if m.status == "matched"]
-        flows = [f for f in day.flows.values() if f.status in ("open", "settled")
-                 or f.status == "failed" and f.kind == "funding"]
-        for link in match_movements(new, flows, earlier):
+        for link in match_movements(new, day.payable(), earlier, day.setting("fee_limit"), day.paid(),
+                                    day.unexplained()):
             movement, flow = link.movement, link.expected
-            change_status(self.session, movement, {"confirmed": "matched"}.get(link.status, link.status), SYSTEM, now,
-                          link.rule)
+            status = {"confirmed": "matched", "overpaid": "unexpected"}.get(link.status, link.status)
+            if movement.status != status:  # one credit can have several suggestions
+                change_status(self.session, movement, status, SYSTEM, now, link.rule)
             if flow is not None and link.status in ("confirmed", "suggested"):
-                row = Match(expected_id=flow.id, movement_id=movement.id, rule=link.rule,
-                            amount=link.amount, status=link.status)
-                self.day.add([row])
-                if link.status == "confirmed":
-                    late_loan = flow.kind == "funding" and flow.status == "failed"
-                    self.receive(flow, movement, link.amount, now)
-                    if late_loan:
-                        self._extra_funding(flow, movement, now)
-            if link.status == "duplicate":
-                word = "Credit" if movement.direction == "in" else "Payment"
-                self.open_case(
-                    f"duplicate:{movement.id}", "duplicate",
-                    f"{word} of {self._money(movement)} came twice ({movement.reference})", now,
-                    f"The same reference and amount were already booked. {self._money(movement)} "
-                    "is not counted as cash we can use." if movement.direction == "in"
-                    else "The same payment left the account twice.",
-                    [f"MV-{movement.id}", f"EV-{movement.event_id}"],
-                    account_id=movement.account_id, movement_id=movement.id)
+                day.add([Match(expected_id=flow.id, movement_id=movement.id, rule=link.rule, rule_code=link.rule_code,
+                               reason=link.reason, amount=link.share.applied, status=link.status)])
+            if link.status == "confirmed":
+                self.settle(flow, movement, link.share, link.repeats, now)
+            elif link.status == "duplicate":
+                self._came_twice(movement, movement.amount, now)
+            elif link.status == "overpaid":
+                self._overpaid(flow, movement, movement.amount, now)
             elif link.status == "unexpected":
                 self.unexpected_cash(movement, now)
+
+    def settle(self, flow: ExpectedFlow, movement: Movement, share: Share, repeats: bool, now: datetime) -> None:
+        """The applied part pays the receipt. More than that stays under review, and a person gets a case."""
+        late_loan = flow.kind == "funding" and flow.status == "failed"
+        flow.charge_amount, movement.excess_amount = share.charge, share.excess
+        self.receive(flow, movement, share.applied, now)
+        if late_loan:
+            self._extra_funding(flow, movement, now)
+        if share.excess and repeats:
+            self._came_twice(movement, share.excess, now)
+        elif share.excess:
+            self._overpaid(flow, movement, share.excess, now)
+        for other in [m for m in self.day.suggestions if m.expected_id == flow.id and m.amount > flow.remaining]:
+            self.day.end_suggestion(other)
+            if self.day.suggestions_for(other.movement_id):
+                continue
+            left_over = self.day.movement(other.movement_id)
+            if left_over and left_over.status == "suggested":
+                change_status(self.session, left_over, "unexpected", SYSTEM, now, f"{flow.reference} was already paid.")
+                self.unexpected_cash(left_over, now)
+
+    def _came_twice(self, movement: Movement, amount: Decimal, now: datetime) -> None:
+        money = show_money(amount, self._currency(movement.account_id))
+        self.open_case(
+            f"duplicate:{movement.id}", "duplicate",
+            f"{'Credit' if movement.direction == 'in' else 'Payment'} of {money} came twice ({movement.reference})",
+            now, f"The same reference and amount were already booked. {money} is not counted as cash we can use."
+            if movement.direction == "in" else "The same payment left the account twice.",
+            [f"MV-{movement.id}", f"EV-{movement.event_id}"],
+            account_id=movement.account_id, movement_id=movement.id)
+
+    def _overpaid(self, flow: ExpectedFlow, movement: Movement, excess: Decimal, now: datetime) -> None:
+        money = show_money(excess, self._currency(movement.account_id))
+        party = self.day.reference.parties[flow.counterparty_id].name
+        self.open_case(
+            f"overpaid:{movement.id}", "overpayment", f"{party} sent {money} more than expected ({flow.reference})",
+            now, f"We expected {show_money(flow.amount, self._currency(flow.account_id))} for {flow.reference}. The "
+            f"extra {money} is under review, and it is not counted as cash we can use. A person must decide.",
+            [f"MV-{movement.id}", f"EV-{movement.event_id}", f"FL-{flow.id}"],
+            account_id=movement.account_id, movement_id=movement.id)
 
     def _extra_funding(self, flow: ExpectedFlow, movement: Movement, now: datetime) -> None:
         """A loan that was already called failed came after all. It is real cash, and a person decides what to do."""
@@ -164,7 +194,7 @@ class Pipeline:
 
     def receive(self, flow: ExpectedFlow, movement: Movement, amount: Decimal, now: datetime) -> None:
         flow.settled_amount += amount
-        if flow.remaining == 0:
+        if flow.remaining == 0 and flow.status != "settled":  # the missing part of a bank charge can still come later
             flow.status, flow.settled_at = "settled", movement.seen_at
             # A delay is only real when the bank gave a booking time.
             if flow.direction == "in" and flow.kind != "funding" and movement.booked_at:
@@ -178,8 +208,11 @@ class Pipeline:
                 continue
             left = "Nothing is missing now." if flow.remaining == 0 else \
                 f"{show_money(flow.remaining, self._currency(flow.account_id))} is still missing."
+            if flow.charge_amount:
+                charge = show_money(flow.charge_amount, self._currency(flow.account_id))
+                left = f"A bank charge of {charge} was taken off."
             record(self.session, case, "cash_arrived", SYSTEM, now,
-                   f"{self._money(movement)} arrived for {flow.reference}. {left}",
+                   f"{show_money(amount, self._currency(flow.account_id))} arrived for {flow.reference}. {left}",
                    [f"MV-{movement.id}", f"EV-{movement.event_id}"])
 
     # --- problems ---

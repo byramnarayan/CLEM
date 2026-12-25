@@ -35,7 +35,7 @@ def case_features(case_type: str, amount: float, payment_amount: float, shortfal
         "feed_silent": float(case_type == "feed_silent"),
         "is_duplicate": float(case_type == "duplicate"),
         "is_wrong_amount": float(case_type == "wrong_amount"),
-        "is_unusual_cash": float(case_type == "unusual_cash"),
+        "is_unusual_cash": float(case_type in ("unusual_cash", "overpayment")),
     }
 
 

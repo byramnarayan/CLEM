@@ -36,11 +36,12 @@ def read_facts() -> CheckFacts:
 
 
 def bank_balances(facts: CheckFacts) -> dict[int, Decimal]:
-    """Opening balance plus confirmed movements, added up from the bank's own messages."""
+    """Opening balance plus confirmed movements, added up from the bank's own messages. Money that is more than we
+    expected is under review, so it is left out."""
     totals = defaultdict(Decimal)
     for m in facts.day.movements:
         if facts.day.counts(m):
             said = facts.booked.get(m.event_id)
-            amount = Decimal(str(said["amount"])) if said else Decimal(0)
+            amount = Decimal(str(said["amount"])) - m.excess_amount if said else Decimal(0)
             totals[m.account_id] += amount if m.direction == "in" else -amount
     return {a.id: a.opening_balance + totals[a.id] for a in facts.day.reference.accounts.values()}

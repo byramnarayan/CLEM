@@ -74,7 +74,7 @@ class Day:
         newest_card = select(DecisionCard).ext(distinct_on(DecisionCard.case_id)).order_by(
             DecisionCard.case_id, DecisionCard.version.desc())
         (self.reference, settings, feeds, flows, movements, instructions, cases, cards, proposals,
-         forecasts, self.matches, self.failures, self.ids, self.known_messages, self.with_outcome,
+         forecasts, matches, self.failures, self.ids, self.known_messages, self.with_outcome,
          lender_limit, self.held, self.case_payments, results, self.entries,
          self.statements) = read_together(
             reference_cache.get,
@@ -89,7 +89,7 @@ class Day:
             _all(newest_card),
             _all(select(Proposal).where(Proposal.status.in_(("pending", "approved", "failed"))).order_by(Proposal.id)),
             _all(select(Forecast).where(Forecast.made_at >= self.start).order_by(Forecast.made_at)),
-            _all(select(Match).where(Match.status == "confirmed").order_by(Match.id)),
+            _all(select(Match).where(Match.status.in_(("confirmed", "suggested"))).order_by(Match.id)),
             _all(select(Event).where(Event.type == "payment_failed").order_by(Event.id)),
             load_ids,
             lambda s: {(source, message) for source, message in s.execute(select(Event.source, Event.message_id))},
@@ -104,11 +104,14 @@ class Day:
         movements.sort(key=_in_order)
         if session is not None:
             for rows in (feeds, flows, movements, [h.movement for h in self.held.values()], instructions, cases, cards,
-                         proposals, self.case_payments, self.statements):
+                         proposals, self.case_payments, self.statements,
+                         [m for m in matches if m.status == "suggested"]):
                 session.add_all(rows)
         self.results: dict[int, list[ProposalResult]] = {}
         for row in results:
             self.results.setdefault(row.proposal_id, []).append(row)
+        self.matches: list[Match] = [m for m in matches if m.status == "confirmed"]
+        self.suggestions: list[Match] = [m for m in matches if m.status == "suggested"]
         self.settings = setting_values(settings)
         if lender_limit is not None:  # the bank that lends to us offers less than our own limit today
             self.settings["borrow_limit"] = min(self.setting("borrow_limit"), Decimal(lender_limit))
@@ -133,7 +136,7 @@ class Day:
             elif isinstance(row, PaymentInstruction):
                 self.instructions.append(row)
             elif isinstance(row, Match):
-                self.matches.append(row)
+                (self.suggestions if row.status == "suggested" else self.matches).append(row)
             elif isinstance(row, Event):
                 self.failures.append(row)
         self.flows = dict(sorted(self.flows.items(), key=lambda item: (item[1].due_at, item[0])))
@@ -192,6 +195,34 @@ class Day:
         return held_debits([h for h in self.held.values() if h.movement.account_id == account_id],
                            business_date(None, self.now))
 
+    # --- matching ---
+
+    def payable(self) -> list[ExpectedFlow]:
+        """What an entry can pay. Paid ones are needed to find duplicates, and a loan can come after it failed."""
+        return [f for f in self.flows.values() if f.status in ("open", "settled")
+                or f.status == "failed" and f.kind == "funding"]
+
+    def paid(self) -> dict[int, list[Decimal]]:
+        """The credits that each expected flow already got."""
+        amounts, found = {m.id: m.amount for m in self.movements}, {}
+        for link in self.matches:
+            found.setdefault(link.expected_id, []).append(amounts.get(link.movement_id, link.amount))
+        return found
+
+    def unexplained(self) -> list[Movement]:
+        """Credits that fitted nothing, and that nobody has answered yet."""
+        asked = {c.movement_id for c in self.open_cases() if c.key.startswith("unexpected:")}
+        return [m for m in self.movements if m.status == "unexpected" and m.direction == "in" and m.id in asked]
+
+    def suggestions_for(self, movement_id: int) -> list[Match]:
+        return [m for m in self.suggestions if m.movement_id == movement_id]
+
+    def end_suggestion(self, match: Match, status: str = "rejected") -> None:
+        match.status = status
+        self.suggestions = [m for m in self.suggestions if m is not match]
+        if status == "confirmed":
+            self.matches.append(match)
+
     # --- simple questions about today ---
 
     def setting(self, key: str) -> Decimal:
@@ -211,9 +242,21 @@ class Day:
         """Confirmed balance. Duplicates and unmatched credits are not counted as cash we can use."""
         total = self.reference.accounts[account_id].opening_balance
         for m in self.movements:
-            if m.account_id == account_id and self.counts(m):
-                total += m.amount if m.direction == "in" else -m.amount
+            if m.account_id == account_id:
+                total += self.usable(m)
         return total
+
+    def usable(self, m: Movement) -> Decimal:
+        """What this movement adds to the cash we can use. Money out is a minus."""
+        if not self.counts(m):
+            return Decimal(0)
+        amount = m.amount - (m.excess_amount or 0)
+        return amount if m.direction == "in" else -amount
+
+    def excess_left(self, m: Movement) -> Decimal:
+        """The part under review that the bank did not take back yet."""
+        return (m.excess_amount or Decimal(0)) - sum((o.excess_amount or 0 for o in self.movements
+                                                      if o.reverses_id == m.id), Decimal(0))
 
     def counts(self, m: Movement) -> bool:
         """Does this movement of today change the cash we can use?"""
@@ -234,8 +277,8 @@ class Day:
         """The three figures that are never mixed. Always: bank balance = usable + under review - held debits."""
         today, review, debits = business_date(None, self.now), Decimal(0), Decimal(0)
         for m in self.movements:
-            if m.account_id == account_id and not self.counts(m):
-                review += m.amount if m.direction == "in" else -m.amount
+            if m.account_id == account_id:
+                review += (m.amount if m.direction == "in" else -m.amount) - self.usable(m)
         for m in (h.movement for h in self.held.values()):
             if m.account_id == account_id and m.date_state in BOOKED_BUT_HELD and m.booking_date == today:
                 review += m.amount if m.direction == "in" else 0

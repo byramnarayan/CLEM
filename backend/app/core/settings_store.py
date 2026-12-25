@@ -55,6 +55,10 @@ CATALOGUE: dict[str, SettingInfo] = {
               "Never offered as spare cash."),
         _info("realistic_loss_share", "Largest realistic cash loss in a stress test", "% of the balance", "50", "0",
               "100", "Used on the Stress page. A payment that needs a bigger loss than this to fail is called safe."),
+        _info("fee_limit", "Largest bank fee on a receipt", "money", "50", "0", "1000",
+              "A receipt that is short by no more than this is paid in full, and the rest is a bank charge."),
+        _info("clearing_failure_limit", "Largest chance of failure for a fixed deadline", "%", "0", "0", "100",
+              "0 means off. When it is on, the account plan advises action above this chance, whatever it costs."),
     )
 }
 

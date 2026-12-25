@@ -231,7 +231,8 @@ def _movement(account: Account, party_id: int | None, event: NormalEvent, event_
     usual = data.get("unscheduled") and account.has_unscheduled and not refs.reversal
     return Movement(
         event_id=event_id, account_id=account.id, counterparty_id=party_id, direction=data["direction"],
-        amount=money(data["amount"]), reference=data["reference"][:80], booked_at=dates.booked_at, received_at=now,
+        amount=money(data["amount"]), excess_amount=Decimal(0), reference=data["reference"][:80],
+        booked_at=dates.booked_at, received_at=now,
         booking_date=result.booking_date, value_date=result.value_date, date_state=result.state,
         date_notes=result.notes, counted_on=None if result.held else result.booking_date,
         status=HELD if result.held else "unscheduled" if usual else "new", bank_status=refs.status,
@@ -279,6 +280,6 @@ def _fact(reference: Reference, event: NormalEvent, event_id: int, now: datetime
             due_at=datetime.fromisoformat(data["due_at"]),
             hard_deadline=bool(data.get("hard_deadline")),
             late_charge=None if charge is None else money(charge),
-            settled_amount=Decimal(0), status="open",
+            settled_amount=Decimal(0), charge_amount=Decimal(0), status="open", uetr=data.get("uetr"),
         )
     raise BadMessage(f"Unknown event type: {event.type}")

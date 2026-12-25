@@ -14,7 +14,7 @@ from app.api.v1.cases.services.common import find_case
 from app.api.v1.cases.services.feedback import MARK_REASONS
 from app.api.v1.cases.services.lifecycle import ACCEPTING, OWNER_ROLE
 from app.api.v1.cases.services.opening_question import question_for
-from app.api.v1.cases.services.review import DISMISS_REASONS
+from app.api.v1.cases.services.review import DISMISS_REASONS, MONEY_CASES
 from app.api.v1.cases.services.roles import may
 from app.api.v1.decision.services.explain import card_explained
 from app.api.v1.decision.services.plan_progress import parts_view
@@ -232,7 +232,7 @@ def _what_can_i_do(day: Day, case, card, user: User) -> dict:
         "dismiss": is_open and not held and may(user, "review") and not approved
         and (not case.critical or user.role == "senior"),
         "answer_opening": is_open and held and may(user, "review") and (not case.critical or user.role == "senior"),
-        "finish": is_open and owner and not held and case.type in ("duplicate", "unusual_cash")
+        "finish": is_open and owner and not held and case.type in MONEY_CASES
         and case.step != ACCEPTING,
         "accept": is_open and owner and case.step == ACCEPTING,
         "match": is_open and may(user, "match"),

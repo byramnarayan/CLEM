@@ -11,7 +11,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
 from app.api.deps import CurrentUser
+from app.api.schemas.requests import Answer
 from app.api.v1.cases.services.opening_question import answer_entry
+from app.api.v1.cases.services.review import answer_match
 from app.api.v1.cases.services.roles import may, need
 from app.api.v1.facts.schemas import BankFile, EntryAnswer, EntryFilters, StatementAnswer
 from app.api.v1.facts.services.bank_file import file_details, load_bank_file
@@ -123,6 +125,13 @@ def entry(entry_id: int, user: CurrentUser) -> dict:
 def answer(entry_id: int, body: EntryAnswer, user: CurrentUser) -> dict:
     change_now(lambda p: answer_entry(p, user, entry_id, body.answer, body.reason, body.version, body.booking_date))
     return show_entry(_today(), user, entry_id)
+
+
+@feeds_router.post("/matches/{match_id}/answer")
+def match_answer(match_id: int, body: Answer, user: CurrentUser) -> dict:
+    """Accept or refuse a suggested match. Only an accepted one counts as cash."""
+    change_now(lambda p: answer_match(p, user, match_id, body.approve, body.reason))
+    return {"ok": True}
 
 
 @feeds_router.get("/statements")

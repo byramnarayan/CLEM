@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -58,12 +58,15 @@ class ExpectedFlow(Base):
     late_charge: Mapped[Decimal | None] = mapped_column(Money)
     settled_amount: Mapped[Decimal] = mapped_column(Money, default=Decimal(0))
     settled_at: Mapped[datetime | None] = mapped_column(Moment)
+    uetr: Mapped[str | None] = mapped_column(String(40))  # when the plan has it
+    # A small bank fee that was taken off. The receipt is paid, and nobody waits for this amount.
+    charge_amount: Mapped[Decimal] = mapped_column(Money, default=Decimal(0), server_default="0")
     # open, settled, held, failed, cancelled
     status: Mapped[str] = mapped_column(String(20), default="open")
 
     @property
     def remaining(self) -> Decimal:
-        return max(self.amount - self.settled_amount, Decimal(0))
+        return max(self.amount - self.settled_amount - (self.charge_amount or 0), Decimal(0))
 
 
 class Statement(Base):
@@ -98,13 +101,17 @@ class Movement(Base):
     """Cash that actually moved on an account."""
 
     __tablename__ = "movement"
-    __table_args__ = (Index("uq_movement_live_entry", "entry_key", unique=True, postgresql_where=LIVE_ENTRY),)
+    __table_args__ = (Index("uq_movement_live_entry", "entry_key", unique=True, postgresql_where=LIVE_ENTRY),
+                      CheckConstraint("excess_amount BETWEEN 0 AND amount", name="movement_excess"))
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)  # see events/ids.py
     event_id: Mapped[int] = mapped_column(ForeignKey(Event.id))
     account_id: Mapped[int] = mapped_column(ForeignKey(Account.id))
     counterparty_id: Mapped[int | None] = mapped_column(ForeignKey(Counterparty.id))
     direction: Mapped[str] = mapped_column(String(3))
     amount: Mapped[Decimal] = mapped_column(Money)
+    # The part of a counted entry that is more than we expected. It is under review, and never usable.
+    # On a reversal: the part that takes back such money.
+    excess_amount: Mapped[Decimal] = mapped_column(Money, default=Decimal(0), server_default="0")
     reference: Mapped[str] = mapped_column(String(80))
     booked_at: Mapped[datetime | None] = mapped_column(Moment)  # empty when the bank gave no time
     booking_date: Mapped[date | None]
@@ -145,13 +152,20 @@ class MovementChange(Base):
 
 
 class Match(Base):
+    """Which expected money an entry pays, and how much of it. A suggestion changes nothing until a person agrees."""
+
     __tablename__ = "match"
     id: Mapped[int] = mapped_column(primary_key=True)
     expected_id: Mapped[int] = mapped_column(ForeignKey(ExpectedFlow.id))
     movement_id: Mapped[int] = mapped_column(ForeignKey(Movement.id))
     rule: Mapped[str] = mapped_column(String(120))
-    amount: Mapped[Decimal] = mapped_column(Money)
-    status: Mapped[str] = mapped_column(String(20))  # confirmed, suggested, rejected
+    rule_code: Mapped[str | None] = mapped_column(String(30))  # see matching/matcher.py. None for old rows
+    reason: Mapped[str] = mapped_column(Text, default="", server_default="")  # what agrees and what does not, in words
+    amount: Mapped[Decimal] = mapped_column(Money)  # the applied amount
+    status: Mapped[str] = mapped_column(String(20))  # confirmed, suggested, rejected, reversed
+    answered_by: Mapped[str | None] = mapped_column(String(80))
+    answered_at: Mapped[datetime | None] = mapped_column(Moment)
+    answer_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class PaymentInstruction(Base):

@@ -28,6 +28,7 @@ OPEN_STEPS = tuple(step for step in NEXT_STEPS if step != CLOSED)
 OWNER_ROLE = {
     "late_receipt": "treasurer",
     "duplicate": "analyst",
+    "overpayment": "treasurer",
     "wrong_amount": "treasurer",
     "feed_silent": "data_owner",
     "unusual_cash": "analyst",

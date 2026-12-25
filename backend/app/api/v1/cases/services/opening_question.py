@@ -26,7 +26,7 @@ from app.api.v1.facts.services.entry_check import (
     check_entry,
 )
 from app.api.v1.facts.services.held_entries import HELD, NOT_COUNTED, REPLACED, REVERSAL, HeldEntry
-from app.api.v1.facts.services.matching.matcher import match_movements
+from app.api.v1.facts.services.matching.matcher import Link, match_movements
 from app.api.v1.facts.services.reversals import end_open_questions, take_back
 from app.core.errors import ClemError, Conflict, NotAllowed
 from app.core.money import show_money
@@ -86,16 +86,19 @@ def answer_question(pipeline: Pipeline, user: User, case_id: int, answer: str) -
     move_case(day.session, case, CLOSED, user.name, day.now, said, evidence)
 
 
+MATCHED = ("confirmed", "duplicate", "overpaid")  # the usual matching gives these a place
+
+
 def _add_once(day: Day, entry: HeldEntry, by: str, said: str) -> None:
-    matched = entry.movement.is_reversal or _place(day, entry.movement) in ("confirmed", "duplicate")
+    matched = entry.movement.is_reversal or _place(day, entry.movement).status in MATCHED
     day.count_held(entry, by, said, None if matched else "accepted")
 
 
-def _place(day: Day, movement: Movement) -> str:
+def _place(day: Day, movement: Movement) -> Link:
     """Money that fits an expected receipt, or repeats an earlier credit, goes through the usual matching."""
-    flows = [f for f in day.flows.values() if f.status in ("open", "settled")]
+    flows = [f for f in day.payable() if f.status != "failed"]
     earlier = [m for m in day.movements if m.status == "matched"]
-    return match_movements([movement], flows, earlier)[0].status
+    return match_movements([movement], flows, earlier, day.setting("fee_limit"), day.paid())[0]
 
 
 # --- the answers about any held entry (Bank feeds, Entries) ---
@@ -152,10 +155,13 @@ def _usable_after(day: Day, m: Movement, answer: str) -> float | None:
         place = _place(day, m)
         normal = m.date_state == HELD_POSSIBLE_COPY  # an unexpected credit then goes to a person
         held_again = normal and _checked_again(day, m, m.booking_date).held
-        if not held_again and (m.direction == "out" or m.is_reversal or place == "confirmed"
-                               or not normal and place != "duplicate"):
-            usable += signed(m) + sum(signed(o) for o in day.movements
-                                      if o.reverses_id == m.id and not day.counts(o))
+        if m.direction == "in" and not m.is_reversal and place.status == "confirmed":
+            adds = place.share.applied  # the rest is more than we expected, so it is held
+        else:
+            adds = signed(m)
+        if not held_again and (m.direction == "out" or m.is_reversal or place.status == "confirmed"
+                               or not normal and place.status not in MATCHED):
+            usable += adds + sum(signed(o) for o in day.movements if o.reverses_id == m.id and not day.counts(o))
     return float(usable)
 
 
