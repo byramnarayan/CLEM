@@ -16,7 +16,7 @@ from app.api.v1.simulator.services.seed import add_new_settings, seed_reference,
 from app.core.clock import at_local, zone
 from app.core.logging import setup_logging
 from app.models import AppState
-from app.worker.engine import changing, move_clock, read_clock
+from app.worker.engine import change_and_update, changing, read_clock
 
 log = logging.getLogger("clem.setup")
 
@@ -26,10 +26,9 @@ def upgrade_tables() -> None:
 
 
 def new_demo_day() -> None:
-    with changing() as session:
-        start_day(session)
-        day_start = read_clock(session)["now"]
-    move_clock(at_local(day_start.astimezone(zone()).date(), START_CLOCK))
+    """Clears the day and plans a new one. If anything fails, the old day stays."""
+    change_and_update(start_day, until=lambda session: at_local(
+        read_clock(session)["now"].astimezone(zone()).date(), START_CLOCK))
 
 
 def prepare(reset: bool = False) -> None:

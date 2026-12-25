@@ -24,6 +24,7 @@ from app.core.database import session_scope
 from app.core.errors import ClemError, Conflict
 from app.core.live import live
 from app.models import ModelTest, User
+from app.worker.engine import changing
 
 log = logging.getLogger(__name__)
 SAVED = Path(__file__).parent / "saved"
@@ -81,7 +82,7 @@ class ProofJobs:
 
 def _open_test(kind: str, user: User) -> int:
     """An unfinished agent test is continued, so no request is wasted. That includes the one that came with CLEM."""
-    with session_scope() as session:
+    with changing() as session:
         test = latest(session, kind)
         go_on = test and kind == "agent" and test.status in ("stopped", "running", "failed")
         if not go_on:
@@ -105,12 +106,11 @@ def unfinished(result: dict) -> bool:
 
 
 def _save(test_id: int, **changes) -> None:
-    with session_scope() as session:
+    with changing() as session:
         test = session.get(ModelTest, test_id)
         for name, value in changes.items():
             setattr(test, name, value)
         test.updated_at = real_now()
-    live.bump()
 
 
 def _run_forecast(test_id: int) -> None:

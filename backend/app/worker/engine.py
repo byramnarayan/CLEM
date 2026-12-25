@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.cases.services.deadline_clock import reminder_time
 from app.api.v1.simulator.services.fake_bank import SimulatedBank
-from app.core.clock import minutes
-from app.core.database import read_together, session_scope
+from app.core.clock import minutes, zone
+from app.core.database import read_together, reading_own_steps, session_scope, take_change_lock
 from app.core.errors import ClemError
 from app.core.live import live
 from app.models import AppState, ModelVersion
@@ -19,20 +19,31 @@ from app.worker.pipeline import Pipeline
 
 GRID = timedelta(minutes=15)  # look at everything at least this often
 MOMENT = timedelta(minutes=1)
-# Only one change happens at a time. This keeps approvals and new facts from crossing.
+# Only one change happens at a time. This keeps approvals and new facts from crossing. The database lock does
+# this for all backends. The lock here keeps the waiting threads of this backend from using up its connections.
 _one_at_a_time = threading.RLock()
+_inside = threading.local()
 
 
 @contextmanager
 def changing() -> Iterator[Session]:
-    """Every write in CLEM goes through here."""
+    """Every write in CLEM goes through here: one transaction, and the lock before its first read.
+
+    Never call the AI provider or another outside service in here. Everybody else would have to wait for it.
+    """
     with _one_at_a_time:
+        if getattr(_inside, "busy", False):
+            raise RuntimeError("A change was started inside another change. It would wait for itself.")
+        _inside.busy = True
         try:
             with session_scope() as session:
+                take_change_lock(session)
                 yield session
         except BaseException:
             reference_cache.clear()
             raise
+        finally:
+            _inside.busy = False
         live.bump()
 
 
@@ -111,7 +122,7 @@ def _moments(bank: SimulatedBank, pipeline: Pipeline, now: datetime) -> Iterator
 
 def _forget_old_history(pipeline: Pipeline) -> None:
     if pipeline.history_changed:
-        reference_cache.clear()
+        reference_cache.changed(pipeline.session)
 
 
 def change_now(action: Callable[[Pipeline], object]) -> object:
@@ -131,9 +142,26 @@ def move_clock(until: datetime | None = None, minutes_more: float = 0) -> None:
         _advance(session, until, minutes_more)
 
 
+def change_and_update(change: Callable[[Session], object],
+                      until: Callable[[Session], datetime] | None = None) -> object:
+    """A change in two steps: change something, then bring cards and cases up to date. Both are saved, or neither."""
+    with changing() as session, reading_own_steps(session):
+        answer = change(session)
+        session.flush()
+        _advance(session, until(session) if until else None, 0)
+        return answer
+
+
 def change_bank_plan(change: Callable[[Session, datetime], None]) -> None:
     """Change what the simulated bank will do, then let CLEM react at the same moment."""
-    with _one_at_a_time:
-        with changing() as session:
-            change(session, read_clock(session)["now"])
-        move_clock()
+    change_and_update(lambda session: change(session, read_clock(session)["now"]))
+
+
+def run_clock(minutes_more: float, stop_at_hour: int) -> bool:
+    """One step of the running clock. Returns False when the day has ended, and the clock then stops."""
+    with changing() as session:
+        _advance(session, None, minutes_more)
+        if read_clock(session)["now"].astimezone(zone()).hour < stop_at_hour:
+            return True
+        save_clock(session, running=False)
+        return False

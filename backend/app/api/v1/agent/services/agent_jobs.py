@@ -9,17 +9,20 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app.api.v1.agent.services.investigator import investigate
+from app.api.v1.agent.services.investigator import Report, investigate
 from app.api.v1.agent.services.replies import CATEGORIES, read_reply
-from app.api.v1.agent.services.tools.snapshot import take_snapshot
+from app.api.v1.agent.services.tools.snapshot import Snapshot, take_snapshot
 from app.api.v1.cases.services.history import record
+from app.api.v1.decision.services.cards import same_advice
 from app.core.database import session_scope
-from app.models import BankMessage, Case, ExpectedFlow, Investigation
+from app.models import BankMessage, Case, DecisionCard, ExpectedFlow, Investigation
 from app.reference_cache import reference_cache
 from app.worker.engine import changing, read_clock
 
 log = logging.getLogger(__name__)
+TRIES = 3  # the facts can change while the AI is working. Then it is asked again
 
 
 class AgentJobs:
@@ -71,12 +74,32 @@ class AgentJobs:
 
 
 def run_investigation(case_id: int) -> None:
-    shot = take_snapshot(case_id)
-    report = investigate(shot)
+    """Read, ask the AI without any lock, then lock, check that the facts are the same, and save."""
+    for _ in range(TRIES):
+        shot = take_snapshot(case_id)
+        if _save_report(shot, investigate(shot)):
+            return
+    log.info("Case %d kept changing, so its explanation was not saved", case_id)
+
+
+def _same_facts(session: Session, shot: Snapshot) -> bool:
+    newest = session.scalar(select(DecisionCard).where(DecisionCard.case_id == shot.case.id)
+                            .order_by(DecisionCard.version.desc()).limit(1))
+    if newest is None or shot.card is None:
+        return newest is shot.card
+    payments = [(c.inputs.get("payment") or {}).get("id") for c in (newest, shot.card)]
+    return payments[0] == payments[1] and same_advice(newest.result, shot.card.result)
+
+
+def _save_report(shot: Snapshot, report: Report) -> bool:
+    """Returns False when the advice changed while the agent was working."""
+    case_id = shot.case.id
     with changing() as session:
         case = session.get(Case, case_id)
         if case is None or case.key != shot.case.key or case.opened_at != shot.case.opened_at:
-            return  # the demo day was reset while the agent was working
+            return True  # the demo day was reset while the agent was working, so there is nothing to explain
+        if not _same_facts(session, shot):
+            return False
         now = read_clock(session)["now"]
         session.add(Investigation(
             case_id=case_id, made_at=now, mode=report.mode, model=report.model, cause=report.cause,
@@ -85,6 +108,7 @@ def run_investigation(case_id: int) -> None:
         who = "AI agent" if report.mode == "agent" else "Fixed template"
         record(session, case, "investigated", who, now, report.cause,
                sorted({r for c in report.claims for r in c["records"]}))
+        return True
 
 
 def read_new_replies() -> None:

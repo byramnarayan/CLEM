@@ -97,7 +97,8 @@ def start_day(session: Session) -> None:
     usual = {p.name: p.tolerance for p in PARTIES}
     for party in session.scalars(select(Counterparty)):
         party.tolerance_minutes = usual.get(party.name, party.tolerance_minutes)
-    reference_cache.clear()
+    session.flush()
+    reference_cache.changed(session)
     reference = reference_cache.get(session)
 
     day = local_today()

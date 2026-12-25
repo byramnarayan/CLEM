@@ -12,6 +12,7 @@ from sqlalchemy.exc import InterfaceError, OperationalError
 from app.core.errors import ClemError
 
 log = logging.getLogger("clem.errors")
+LOCK_NOT_FREE = "55P03"  # another change took longer than the lock may wait
 
 
 def add_error_answers(app: FastAPI) -> None:
@@ -32,6 +33,8 @@ def _bad_request(request: Request, error: RequestValidationError) -> JSONRespons
 
 
 def _database_away(request: Request, error: Exception) -> JSONResponse:
+    if getattr(getattr(error, "orig", None), "sqlstate", None) == LOCK_NOT_FREE:
+        return _answer(request, 503, "CLEM is busy with another change. Please try again.", "busy")
     log.error("Database problem: %s", str(getattr(error, "orig", error)).strip())
     return _answer(request, 503, "The database cannot be reached right now. Please try again.", "database_away")
 

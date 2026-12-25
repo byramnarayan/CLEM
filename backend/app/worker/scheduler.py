@@ -3,10 +3,9 @@ import logging
 import threading
 
 from app.api.v1.agent.services.agent_jobs import agent_jobs
-from app.core.clock import zone
 from app.core.database import session_scope
 from app.core.errors import ClemError
-from app.worker.engine import changing, move_clock, read_clock, save_clock
+from app.worker.engine import read_clock, run_clock
 
 log = logging.getLogger(__name__)
 
@@ -56,13 +55,9 @@ class Scheduler:
 
     def _tick(self) -> None:
         """`speed` is business minutes for each real minute."""
-        move_clock(minutes_more=SECONDS_BETWEEN_STEPS / 60 * self._speed)
+        goes_on = run_clock(SECONDS_BETWEEN_STEPS / 60 * self._speed, DAY_ENDS_AFTER_HOURS)
         agent_jobs.look_for_work()
-        with session_scope() as session:
-            clock = read_clock(session)
-        if clock["now"].astimezone(zone()).hour >= DAY_ENDS_AFTER_HOURS:
-            with changing() as session:
-                save_clock(session, running=False)
+        if not goes_on:
             self._running.clear()
 
 

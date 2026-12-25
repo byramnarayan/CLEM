@@ -1,11 +1,14 @@
 """Data that rarely changes, kept in memory so the database is asked less often."""
 import threading
 from dataclasses import dataclass
+from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Account, Counterparty, ReceiptHistory, UnscheduledDay, User
+from app.models import Account, AppState, Counterparty, ReceiptHistory, UnscheduledDay, User
+
+MARK = "reference_mark"  # it changes together with the data below
 
 
 @dataclass
@@ -28,6 +31,7 @@ class ReferenceCache:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._value: Reference | None = None
+        self._mark: str | None = None
 
     @property
     def ready(self) -> Reference | None:
@@ -37,10 +41,16 @@ class ReferenceCache:
         with self._lock:
             self._value = None
 
+    def changed(self, session: Session) -> None:
+        """Call this in the transaction that changes the data. Every other backend then reads it again."""
+        session.merge(AppState(key=MARK, value={"mark": uuid4().hex}))
+        self.clear()
+
     def get(self, session: Session) -> Reference:
+        saved = session.scalar(select(AppState.value["mark"].astext).where(AppState.key == MARK))
         with self._lock:
-            if self._value is None:
-                self._value = self._load(session)
+            if self._value is None or saved != self._mark:
+                self._value, self._mark = self._load(session), saved
             return self._value
 
     @staticmethod

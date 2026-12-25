@@ -5,6 +5,7 @@ Moved:   from app/api/routes/settings.py. Only the imports changed.
 """
 from fastapi import APIRouter
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, get_reference
 from app.api.schemas.requests import Answer
@@ -14,7 +15,7 @@ from app.api.v1.settings.schemas import SettingAsk
 from app.core.database import read_together
 from app.core.settings_store import CATALOGUE, current_settings
 from app.models import SettingChange
-from app.worker.engine import changing, move_clock
+from app.worker.engine import change_and_update, changing
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
 
@@ -53,9 +54,10 @@ def ask(body: SettingAsk, user: CurrentUser) -> dict:
 
 @router.post("/changes/{change_id}/answer")
 def answer(change_id: int, body: Answer, user: CurrentUser) -> dict:
-    with changing() as session:
+    def save(session: Session) -> None:
         change = session.get(SettingChange, change_id)
         asked_by = get_reference().users[change.proposed_by_id].name if change else ""
         answer_change(session, user, change_id, body.approve, asked_by)
-    move_clock()  # new costs change the cards at once
+
+    change_and_update(save)  # new costs change the cards at once
     return {"ok": True}

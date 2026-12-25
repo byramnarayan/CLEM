@@ -58,4 +58,4 @@ def answer_suggestion(session: Session, user: User, suggestion_id: int, accept: 
     row.decided_by, row.decided_at = user.name, real_now()
     if accept:
         session.get(Counterparty, row.counterparty_id).tolerance_minutes = row.new_minutes
-        reference_cache.clear()
+        reference_cache.changed(session)

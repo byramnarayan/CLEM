@@ -16,7 +16,7 @@ from app.api.v1.simulator.services.practice_feedback import add_practice_feedbac
 from app.core.config import get_settings
 from app.core.database import read_together
 from app.models import Feedback, FeedbackResult, LimitSuggestion, ModelVersion
-from app.worker.engine import changing, move_clock
+from app.worker.engine import change_and_update, changing
 
 router = APIRouter(prefix="/learning", tags=["Learning"])
 
@@ -71,18 +71,14 @@ def train(user: CurrentUser) -> dict:
 @router.post("/models/{model_id}/approve")
 def approve(model_id: int, user: CurrentUser) -> dict:
     need(user, "manage_learning")
-    with changing() as session:
-        service.approve(session, user, model_id)
-    move_clock()
+    change_and_update(lambda session: service.approve(session, user, model_id))
     return {"ok": True}
 
 
 @router.post("/rollback")
 def rollback(user: CurrentUser) -> dict:
     need(user, "manage_learning")
-    with changing() as session:
-        service.roll_back(session, user)
-    move_clock()
+    change_and_update(lambda session: service.roll_back(session, user))
     return {"ok": True}
 
 
