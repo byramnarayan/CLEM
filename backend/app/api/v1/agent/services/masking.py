@@ -83,6 +83,7 @@ def full_mask(reference: Reference, references: list[str]) -> NameMask:
     """Hides everything that names a bank, an account, a person or a payment."""
     parties, accounts = reference.parties.values(), reference.accounts.values()
     return NameMask([*(p.name for p in parties), *(p.clearing_agent for p in parties),
+                     *(text for _, text in reference.aliases.values()),
                      *(a.correspondent for a in accounts)], references,
                     [*(a.code for a in accounts), *(a.name for a in accounts)],
                     [u.name for u in reference.users.values()])

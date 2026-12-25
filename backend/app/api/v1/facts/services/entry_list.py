@@ -3,7 +3,9 @@ File:    app/api/v1/facts/services/entry_list.py
 Feature: Read bank data and match feeds (1, 2)
 Purpose: The list of bank entries with its filters, and everything CLEM knows about one entry.
 """
-from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select
+from datetime import date
+
+from sqlalchemy import ColumnElement, Select, and_, case, exists, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.api.v1.cases.services.opening_question import answers_for, entry_version
@@ -15,6 +17,7 @@ from app.api.v1.facts.services.entry_check import (
     HELD_PRIOR_DAY,
     HELD_REVERSAL,
     HELD_UNCLEAR,
+    HELD_UNKNOWN_BANK,
     HELD_VALUE_DATE,
     WHY,
     business_date,
@@ -23,10 +26,11 @@ from app.api.v1.facts.services.held_entries import HELD, NOT_COUNTED, REPLACED, 
 from app.core.database import read_together
 from app.core.errors import NotFound
 from app.models import Account, Counterparty, Event, ExpectedFlow, Match, Movement, MovementChange, User
+from app.reference_cache import reference_cache
 from app.worker.day import USABLE_IN, Day
 from app.worker.engine import read_clock
 
-ASKED = (HELD_PRIOR_DAY, HELD_UNCLEAR, HELD_POSSIBLE_COPY, HELD_CONFLICT, HELD_REVERSAL)
+ASKED = (HELD_UNKNOWN_BANK, HELD_PRIOR_DAY, HELD_UNCLEAR, HELD_POSSIBLE_COPY, HELD_CONFLICT, HELD_REVERSAL)
 REVIEW = ("suggested", "duplicate", "unexpected")
 LONGEST_RAW = 20_000  # characters of the original message that are shown
 Original = aliased(Movement)
@@ -54,7 +58,8 @@ def _state(name: str, today) -> ColumnElement[bool]:
         "under_review": and_(Movement.direction == "in", or_(
             and_(Movement.status.in_(REVIEW), Movement.counted_on == today),
             and_(Movement.status == "matched", Movement.counted_on == today, _excess_left() > 0),
-            and_(held, Movement.date_state.in_((HELD_VALUE_DATE, HELD_REVERSAL)), Movement.booking_date == today))),
+            and_(held, Movement.date_state.in_((HELD_VALUE_DATE, HELD_REVERSAL, HELD_UNKNOWN_BANK)),
+                 Movement.booking_date == today))),
         "needs_answer": and_(held, or_(Movement.date_state.in_(ASKED), and_(
             Movement.date_state == HELD_VALUE_DATE,
             or_(Movement.value_date <= today, Movement.direction == "out")))),
@@ -66,6 +71,15 @@ def _state(name: str, today) -> ColumnElement[bool]:
     }[name]
 
 
+def _today(session: Session) -> date | ColumnElement:
+    """The business day of the account of each entry. Most accounts use CLEM's own day."""
+    now = read_clock(session)["now"]
+    usual = business_date(None, now)
+    others = [(Movement.account_id == a.id, day) for a in reference_cache.get(session).accounts.values()
+              if (day := business_date(a, now)) != usual]
+    return case(*others, else_=usual) if others else usual
+
+
 def _rows() -> Select:
     return (select(Movement, Account, Counterparty.name, Event.source).join(Account, Account.id == Movement.account_id)
             .join(Event, Event.id == Movement.event_id)
@@ -73,7 +87,7 @@ def _rows() -> Select:
 
 
 def list_entries(session: Session, f: EntryFilters) -> dict:
-    query = _rows().where(_state(f.state, business_date(None, read_clock(session)["now"])))
+    query = _rows().where(_state(f.state, _today(session)))
     if words := f.search.strip():
         searched = (Movement.reference, Movement.servicer_ref, Counterparty.name, Account.correspondent)
         query = query.where(or_(*(column.icontains(words, autoescape=True) for column in searched)))

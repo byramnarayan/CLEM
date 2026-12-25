@@ -3,7 +3,7 @@ The engine. For one moment in time it reads new facts, updates cases, cards and 
 
 The order matters: match cash, check feeds, find problems, decide, then check the clocks.
 """
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -30,12 +30,14 @@ from app.api.v1.estimates.services.forecaster import (
 )
 from app.api.v1.facts.services.entry_check import (
     HELD_FUTURE,
+    HELD_PRIOR_DAY,
+    HELD_UNKNOWN_BANK,
     HELD_VALUE_DATE,
     WHY,
     business_date,
     is_reached,
 )
-from app.api.v1.facts.services.held_entries import HELD, change_status
+from app.api.v1.facts.services.held_entries import HELD, HeldEntry, change_status
 from app.api.v1.facts.services.matching.feed_monitor import check_feeds
 from app.api.v1.facts.services.matching.matcher import Share, match_movements
 from app.api.v1.facts.services.reversals import link_reversals
@@ -94,8 +96,13 @@ class Pipeline:
             m = entry.movement
             account = self.day.reference.accounts[m.account_id]
             today = business_date(account, now)
-            if m.date_state == HELD_FUTURE and is_reached(m.booked_at, m.booking_date, account, now):
-                if m.value_date and m.value_date > today:
+            if m.date_state == HELD_UNKNOWN_BANK:
+                self._bank_known_now(entry, today, now)
+            elif m.date_state == HELD_FUTURE and is_reached(m.booked_at, m.booking_date, account, now):
+                if self._unknown_bank(entry):
+                    m.date_state = HELD_UNKNOWN_BANK
+                    change_status(self.session, m, HELD, SYSTEM, now, WHY[HELD_UNKNOWN_BANK])
+                elif m.value_date and m.value_date > today:
                     m.date_state = HELD_VALUE_DATE
                     change_status(self.session, m, HELD, SYSTEM, now, WHY[HELD_VALUE_DATE])
                 else:
@@ -106,6 +113,23 @@ class Pipeline:
                     f"{m.reference} was booked on {m.booking_date} for use from {m.value_date}. It "
                     "may already be in the opening balance, so CLEM did not add it. A person must decide.",
                     [f"MV-{m.id}", f"EV-{m.event_id}"], account_id=m.account_id, movement_id=m.id)
+
+    def _unknown_bank(self, entry: HeldEntry) -> bool:
+        name = entry.payload.get("counterparty")
+        return bool(name) and entry.movement.counterparty_id is None and self.day.reference.party(name) is None \
+            and not entry.movement.is_reversal
+
+    def _bank_known_now(self, entry: HeldEntry, today: date, now: datetime) -> None:
+        """A second person approved the bank or its other name, so the usual checks go on where they stopped."""
+        m, party = entry.movement, self.day.reference.party(entry.payload.get("counterparty"))
+        if party is None:
+            return
+        m.counterparty_id = party.id
+        if m.booking_date and m.booking_date < today:
+            m.date_state = HELD_PRIOR_DAY
+            change_status(self.session, m, HELD, SYSTEM, now, WHY[HELD_PRIOR_DAY])
+        else:
+            self.day.count_held(entry, SYSTEM, f"CLEM now knows this bank: {party.name}.")
 
     def _match(self, now: datetime) -> None:
         day = self.day
@@ -290,7 +314,7 @@ class Pipeline:
         day, done = self.day, slots_done(now)
         for account in day.reference.accounts.values():
             history = day.reference.unscheduled.get(account.id)
-            if not account.has_unscheduled or not history:
+            if not history:
                 continue
             last = day.forecasts.get(account.id)
             if last and slots_done(last.made_at) >= done:
@@ -300,7 +324,10 @@ class Pipeline:
                       if m.account_id == account.id and m.status == "unscheduled"]
             today = sums_by_slot(now, signed, done)
             view = make_forecast(history, today, now)
-            made = Forecast(account_id=account.id, made_at=now, model=view.model, slots=view.slots)
+            slots = view.slots
+            if not account.has_unscheduled:  # an unplanned credit needs a person here, so never plan with one
+                slots = [{**s, **{k: min(s[k], 0.0) for k in ("low", "middle", "high")}} for s in slots]
+            made = Forecast(account_id=account.id, made_at=now, model=view.model, slots=slots)
             self.session.add(made)
             day.forecasts[account.id] = made
             if done and day.feed_ok(account.id):

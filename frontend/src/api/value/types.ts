@@ -1,5 +1,6 @@
 /** Shapes that match backend/app/value. */
 import type { Note } from "@/api/core/types";
+import type { DataOrigin } from "@/api/position/types";
 
 export interface Figure { amount: number; cases: number[] }
 
@@ -17,6 +18,6 @@ export interface ValueTotals {
 }
 
 export interface ValueView {
-  now: string; totals: ValueTotals[]; cases: ValueCase[]; explain: Note[];
+  now: string; origin: DataOrigin; totals: ValueTotals[]; cases: ValueCase[]; explain: Note[];
   holds: { id: number; title: string; currency: string; actual: number | null; scheduled: number | null; decision: string | null }[];
 }

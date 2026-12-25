@@ -34,6 +34,10 @@ def balances(facts: CheckFacts) -> Found:
                                f"messages give {show_money(expected, account.currency)}")
         elif not day.feed_ok(account_id):
             found.not_seen.append(f"{account.name}: its bank feed is silent, so new movements cannot be seen")
+        elif rows := day.missing_rows(account_id).movements:
+            found.not_seen.append(f"{account.name}: bank movements that wait in quarantine: {rows}")
+        elif old := day.old_opening(account_id):
+            found.not_seen.append(f"{account.name}: its opening balance is of {old}")
         else:
             counted += 1
     found.looked_at = f"{counted} of {len(day.reference.accounts)} accounts agree with the bank's messages"
@@ -80,8 +84,9 @@ def counted_once(facts: CheckFacts) -> Found:
 
 
 def feeds(facts: CheckFacts) -> Found:
-    day, found = facts.day, Found(f"bank feeds: {len(facts.day.feeds)}")
-    for feed in day.feeds.values():
+    day, heard = facts.day, [f for f in facts.day.feeds.values() if not f.by_file]
+    found = Found(f"bank feeds: {len(heard)}")
+    for feed in heard:
         if day.now - feed.last_heartbeat > timedelta(minutes=feed.limit_minutes):
             found.wrong.append(f"{feed.name}: last signal at {show_time(feed.last_heartbeat)}, and its limit is "
                                f"{feed.limit_minutes} minutes")

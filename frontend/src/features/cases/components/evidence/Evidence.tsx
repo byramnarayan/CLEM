@@ -5,6 +5,7 @@
  */
 import type { CaseDetail } from "@/api/cases/types";
 import { DelayChart } from "@/components/charts/DelayChart";
+import { historyWords } from "@/components/ui/DataOrigin";
 import { Notice } from "@/components/ui/Status";
 import { minutesBetween, money, time } from "@/lib/format";
 import { MatchAnswer } from "../review/MatchAnswer";
@@ -36,6 +37,7 @@ export function Evidence({ data: c }: { data: CaseDetail }) {
         <div>
           <h3 className="evidence-head">How late {flow.party} was before</h3>
           <DelayChart delays={c.past_delays} waited={waited} />
+          {c.past_delays_from && <p className="small soft">This is {historyWords(c.past_delays_from, c.past_delays.length)}.</p>}
         </div>
       )}
     </div>

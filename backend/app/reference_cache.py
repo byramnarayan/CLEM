@@ -1,13 +1,27 @@
 """Data that rarely changes, kept in memory so the database is asked less often."""
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Account, AppState, Counterparty, ReceiptHistory, UnscheduledDay, User
+from app.core.names import clean_name
+from app.models import (
+    Account,
+    AppState,
+    Counterparty,
+    CounterpartyAlias,
+    ReceiptHistory,
+    ReferenceChange,
+    UnscheduledDay,
+    User,
+)
+from app.models.reference import LOADED, MADE_UP
 
+REAL = "real"
+ENOUGH_CASES = 10  # with fewer past receipts, your own similar banks say too little
+ENOUGH_DAYS = 5  # with fewer past days there is no forecast
 MARK = "reference_mark"  # it changes together with the data below
 
 
@@ -18,10 +32,36 @@ class Reference:
     parties: dict[int, Counterparty]
     delays: dict[int, list[int]]  # past delays in minutes, for each counterparty
     unscheduled: dict[int, list[list[float]]]  # past days, for each account
+    aliases: dict[str, tuple[int, str]] = field(default_factory=dict)  # clean alias: its bank, and the text
+    waiting: frozenset[tuple[str, str]] = frozenset()  # new accounts and banks that no second person agreed on yet
+    real_delays: frozenset[int] = frozenset()  # the counterparties whose past receipts are yours
+    real_days: frozenset[int] = frozenset()  # the accounts whose past days are yours
+    made_up_delays: dict[int, list[int]] | None = None  # the history of the demo bank
 
     def __post_init__(self) -> None:
         self.account_by_code = {a.code: a for a in self.accounts.values()}
         self.party_by_name = {p.name: p for p in self.parties.values()}
+        self._by_clean_name = {clean: number for clean, (number, _) in self.aliases.items()}
+        self._by_clean_name |= {clean_name(p.name): p.id for p in self.parties.values()}
+
+    def party(self, name: str | None) -> Counterparty | None:
+        """The bank with this name or alias. A name that only looks alike is never guessed."""
+        return self.party_by_name.get(name or "") or self.parties.get(self._by_clean_name.get(clean_name(name)))
+
+    def similar_delays(self, party: Counterparty) -> tuple[list[int], str]:
+        """Past delays of the same group, and where they come from. Real and made-up history are never mixed."""
+        group = [p.id for p in self.parties.values() if p.group_name == party.group_name]
+        real = [d for number in group if number in self.real_delays for d in self.delays.get(number, [])]
+        if party.id in self.real_delays and len(real) >= ENOUGH_CASES:
+            return real, REAL
+        made_up = self.delays if self.made_up_delays is None else self.made_up_delays
+        return [d for number in group for d in made_up.get(number, [])], MADE_UP
+
+    def delays_from(self, party_id: int) -> str:
+        return REAL if party_id in self.real_delays else MADE_UP
+
+    def days_from(self, account_id: int) -> str:
+        return REAL if account_id in self.real_days else MADE_UP
 
     def first_user(self, role: str) -> User:
         return next(u for u in self.users.values() if u.role == role)
@@ -55,23 +95,50 @@ class ReferenceCache:
 
     @staticmethod
     def _load(session: Session) -> Reference:
-        delays: dict[int, list[int]] = {}
-        rows = select(ReceiptHistory.counterparty_id, ReceiptHistory.delay_minutes).order_by(
-            ReceiptHistory.id)
-        for party_id, delay in session.execute(rows):
-            delays.setdefault(party_id, []).append(delay)
-        unscheduled: dict[int, list[list[float]]] = {}
-        for day in session.scalars(select(UnscheduledDay).order_by(UnscheduledDay.day)):
-            unscheduled.setdefault(day.account_id, []).append(day.slots)
-
         def by_id(table):
             return {row.id: row for row in session.scalars(select(table).order_by(table.id))}
 
-        reference = Reference(by_id(User), by_id(Account), by_id(Counterparty), delays, unscheduled)
-        for group in (reference.users, reference.accounts, reference.parties):
+        users, accounts, parties = by_id(User), by_id(Account), by_id(Counterparty)
+        delays, made_up, real_delays = _past_delays(session, parties)
+        unscheduled, real_days = _past_days(session)
+        aliases = session.scalars(select(CounterpartyAlias))
+        waiting = session.execute(select(ReferenceChange.kind, ReferenceChange.key)
+                                  .where(ReferenceChange.status == "pending"))
+        reference = Reference(
+            users, accounts, parties, delays, unscheduled, {a.clean: (a.counterparty_id, a.alias) for a in aliases},
+            frozenset((kind, key) for kind, key in waiting), real_delays, real_days, made_up)
+        for row in {a.calendar for a in accounts.values() if a.calendar}:
+            session.expunge(row)
+        for group in (users, accounts, parties):
             for row in group.values():
                 session.expunge(row)
         return reference
+
+
+def _past_delays(session: Session, parties: dict[int, Counterparty]) -> tuple[dict, dict, frozenset[int]]:
+    """Your own history takes the place of the made-up history of that bank, and of no other bank."""
+    loaded: dict[int, list[int]] = {}
+    seen: dict[int, list[int]] = {}
+    for party_id, delay, source in session.execute(
+            select(ReceiptHistory.counterparty_id, ReceiptHistory.delay_minutes, ReceiptHistory.source)
+            .order_by(ReceiptHistory.id)):
+        (loaded if source == LOADED else seen).setdefault(party_id, []).append(delay)
+    yours = {p.id for p in parties.values() if p.source == LOADED}
+    made_up = {number: found for number, found in seen.items() if number not in yours}
+    # What CLEM sees on a demo day comes from the simulated bank, so for a demo bank it never counts as real.
+    real = {number: loaded.get(number, []) + (seen.get(number, []) if number in yours else [])
+            for number in yours | set(loaded)}
+    return made_up | {k: v for k, v in real.items() if v}, made_up, frozenset(k for k, v in real.items() if v)
+
+
+def _past_days(session: Session) -> tuple[dict[int, list[list[float]]], frozenset[int]]:
+    made_up: dict[int, list[list[float]]] = {}
+    real: dict[int, list[list[float]]] = {}
+    for day in session.scalars(select(UnscheduledDay).order_by(UnscheduledDay.day)):
+        slots = [value or 0.0 for value in day.slots]
+        (real if day.source == LOADED else made_up).setdefault(day.account_id, []).append(slots)
+    enough = {number: days for number, days in real.items() if len(days) >= ENOUGH_DAYS or number not in made_up}
+    return made_up | enough, frozenset(enough)
 
 
 reference_cache = ReferenceCache()

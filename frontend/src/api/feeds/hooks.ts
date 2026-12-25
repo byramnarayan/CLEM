@@ -9,4 +9,9 @@ export const useEntries = (filters: string) =>
 
 export const useEntry = (id: number) => useQuery({ queryKey: ["entry", id], queryFn: () => feedsApi.entry(id) });
 
+export const useWaitingRows = (filters: string) =>
+  useQuery({ queryKey: ["quarantine", filters], queryFn: () => feedsApi.waiting(filters), placeholderData: keepPreviousData });
+
+export const useLoadedFiles = () => useQuery({ queryKey: ["files"], queryFn: feedsApi.files });
+
 export const useStatements = () => useQuery({ queryKey: ["statements"], queryFn: feedsApi.statements });

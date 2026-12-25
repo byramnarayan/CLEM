@@ -1,7 +1,7 @@
 """
 File:    app/api/v1/facts/routes.py
 Feature: Read bank data and match feeds (1, 2)
-Purpose: Load your own data from a CSV or Excel file.
+Purpose: Load your own data from a CSV or Excel file, and look at what was loaded, held or refused.
 Moved:   from app/api/routes/uploads.py. Only the imports changed.
 """
 from typing import Annotated
@@ -15,16 +15,28 @@ from app.api.schemas.requests import Answer
 from app.api.v1.cases.services.opening_question import answer_entry
 from app.api.v1.cases.services.review import answer_match
 from app.api.v1.cases.services.roles import may, need
-from app.api.v1.facts.schemas import BankFile, EntryAnswer, EntryFilters, StatementAnswer
+from app.api.v1.facts.schemas import (
+    BankFile,
+    EntryAnswer,
+    EntryFilters,
+    RowFilters,
+    RowFix,
+    RowsDismissed,
+    StatementAnswer,
+)
 from app.api.v1.facts.services.bank_file import file_details, load_bank_file
 from app.api.v1.facts.services.entry_list import list_entries, show_entry
+from app.api.v1.facts.services.quarantine import list_rows
 from app.api.v1.facts.services.readers.base import BadMessage
-from app.api.v1.facts.services.readers.file_upload import check_file, load_file
+from app.api.v1.facts.services.readers.file_upload import check_file, dismiss, fix_row, load_file
 from app.api.v1.facts.services.readers.upload.columns import KINDS
 from app.api.v1.facts.services.readers.upload.problems import BadFile
 from app.api.v1.facts.services.readers.upload.read_file import MOST_BYTES
+from app.api.v1.facts.services.readers.upload.sample_pack import sample_pack
 from app.api.v1.facts.services.readers.upload.samples import sample
+from app.api.v1.facts.services.source_files import list_files
 from app.api.v1.facts.services.statement_check import answer_statement, list_statements
+from app.api.v1.settings.services.reference_changes import read_known
 from app.core.database import read_together
 from app.core.errors import ClemError, NotFound
 from app.worker.day import Day
@@ -35,6 +47,14 @@ router = APIRouter(prefix="/uploads", tags=["Uploads"])
 TYPES = {"csv": "text/csv; charset=utf-8",
          "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 Name = Query(max_length=200)
+
+
+@router.get("/sample-pack")
+def pack(user: CurrentUser) -> Response:
+    """One zip with files for a new bank, an account, its history, a plan with two mistakes, and bank movements."""
+    clock, known = read_together(read_clock, read_known)
+    return Response(sample_pack(clock["now"], known.calendars), media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="clem_sample_pack.zip"'})
 
 
 @router.get("/samples/{file_name}")
@@ -57,9 +77,36 @@ async def check(request: Request, user: CurrentUser, kind: str, number_format: s
 
 @router.post("/load")
 async def load(request: Request, user: CurrentUser, kind: str, number_format: str, name: str = Name) -> dict:
-    """Saves every row, or no row when one has a problem. Loading the same file twice is safe."""
+    """A plan, bank movements or history: the good rows are saved, and a bad row waits in quarantine. Accounts, banks
+    and aliases: all rows or none, and a senior must approve them. Loading the same file twice is safe."""
     need(user, "load_files")
-    return await run_in_threadpool(load_file, kind, name, await _body(request), number_format, user.name)
+    return await run_in_threadpool(load_file, kind, name, await _body(request), number_format, user.name,
+                                   user)
+
+
+@router.get("/files")
+def files(user: CurrentUser) -> dict:
+    """Every file that was loaded: who, when, its fingerprint and its counts."""
+    return {"files": read_together(list_files)[0]}
+
+
+@router.get("/quarantine")
+def quarantine(filters: Annotated[RowFilters, Query()], user: CurrentUser) -> dict:
+    found = read_together(lambda session: list_rows(session, **filters.model_dump()))[0]
+    return {**found, "may_answer": may(user, "load_files")}
+
+
+@router.post("/quarantine/{row_id}/fix")
+def fix(row_id: int, body: RowFix, user: CurrentUser) -> dict:
+    """The corrected row passes every check, or it keeps waiting and its problems come back."""
+    need(user, "load_files")
+    return fix_row(row_id, body.values, user.name)
+
+
+@router.post("/quarantine/dismiss")
+def dismiss_waiting(body: RowsDismissed, user: CurrentUser) -> dict:
+    need(user, "load_files")
+    return {"dismissed": dismiss(body.ids, body.reason, user.name)}
 
 
 async def _body(request: Request) -> bytes:
@@ -87,7 +134,8 @@ def _held(day: Day) -> list[dict]:
 def feeds(user: CurrentUser) -> dict:
     day = _today()
     return {"now": day.now, "feeds": [{
-        "id": f.id, "code": f.code, "name": f.name, "state": f.state, "last_signal": f.last_heartbeat,
+        "id": f.id, "by_file": f.by_file, "code": f.code, "name": f.name,
+        "state": f.state, "last_signal": f.last_heartbeat,
         "limit_minutes": f.limit_minutes,
         "accounts": [a.name for a in day.reference.accounts.values() if a.feed_id == f.id],
     } for f in day.feeds.values()], "held": _held(day)}

@@ -17,6 +17,8 @@ from app.api.v1.facts.services.entry_check import (
     HELD_INFO,
     HELD_PENDING,
     HELD_POSSIBLE_COPY,
+    HELD_UNKNOWN_BANK,
+    WHY,
     EntryDates,
     check_entry,
 )
@@ -229,7 +231,7 @@ def _movement(account: Account, party_id: int | None, event: NormalEvent, event_
     mark = "R" if refs.reversal else "E"  # a reversal may carry the number of the entry that it cancels
     # The word "unscheduled" is free text of the bank. It counts only where unscheduled cash is normal.
     usual = data.get("unscheduled") and account.has_unscheduled and not refs.reversal
-    return Movement(
+    movement = Movement(
         event_id=event_id, account_id=account.id, counterparty_id=party_id, direction=data["direction"],
         amount=money(data["amount"]), excess_amount=Decimal(0), reference=data["reference"][:80],
         booked_at=dates.booked_at, received_at=now,
@@ -238,6 +240,9 @@ def _movement(account: Account, party_id: int | None, event: NormalEvent, event_
         status=HELD if result.held else "unscheduled" if usual else "new", bank_status=refs.status,
         servicer_ref=refs.servicer_ref, uetr=refs.uetr, end_to_end_id=refs.end_to_end_id, is_reversal=refs.reversal,
         entry_key=f"{account.code}|{refs.servicer_ref}|{mark}" if refs.servicer_ref else None)
+    if data.get("counterparty") and party_id is None and movement.status == "new" and not refs.reversal:
+        _hold(movement, HELD_UNKNOWN_BANK, WHY[HELD_UNKNOWN_BANK])  # a person looks at it. It is never guessed
+    return movement
 
 
 def counted_status(payload: dict, account: Account, movement: Movement) -> str:
@@ -248,7 +253,7 @@ def counted_status(payload: dict, account: Account, movement: Movement) -> str:
 
 def _fact(reference: Reference, event: NormalEvent, event_id: int, now: datetime):
     data = event.payload
-    party = reference.party_by_name.get(data.get("counterparty") or "")
+    party = reference.party(data.get("counterparty"))
     party_id = party.id if party else None
     if event.type == "bank_message":
         return BankMessage(event_id=event_id, counterparty_id=party_id, text=data["text"][:4000],

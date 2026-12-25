@@ -19,10 +19,10 @@ from app.api.v1.facts.services.entry_check import (
     HELD_PRIOR_DAY,
     HELD_REVERSAL,
     HELD_UNCLEAR,
+    HELD_UNKNOWN_BANK,
     HELD_VALUE_DATE,
     WHY,
     EntryDates,
-    business_date,
     check_entry,
 )
 from app.api.v1.facts.services.held_entries import HELD, NOT_COUNTED, REPLACED, REVERSAL, HeldEntry
@@ -112,6 +112,7 @@ ANSWERS: dict[str, tuple[tuple[str, str], ...]] = {
     HELD_UNCLEAR: ((DATE, "The bank booked it on this date"), STAYS),
     HELD_POSSIBLE_COPY: ((IGNORE, "It is the same entry"), (COUNT, "It is a separate entry"), STAYS),
     HELD_CONFLICT: ((IGNORE, "Keep the first one"), (COUNT, "Use the new one"), STAYS),
+    HELD_UNKNOWN_BANK: ((COUNT, "I know this bank. Check the entry again"), (IGNORE, "Do not count it"), STAYS),
     HELD_REVERSAL: ((COUNT, "The money came back. Count it"), (IGNORE, "Do not count it"), STAYS),
 }
 
@@ -120,7 +121,7 @@ def answers_for(day: Day, entry: HeldEntry) -> list[dict]:
     """What a person can say about this entry, with the usable cash after each answer."""
     m = entry.movement
     choices = ANSWERS.get(m.date_state, ())
-    if m.date_state == HELD_VALUE_DATE and m.value_date > business_date(None, day.now):
+    if m.date_state == HELD_VALUE_DATE and m.value_date > day.today(m.account_id):
         # It was booked today, so it is not in the opening balance. A credit cannot be used before its date.
         choices = tuple(c for c in choices if c[0] != IGNORE) if m.direction == "out" else ()
     if m.date_state == HELD_CONFLICT and not _can_replace(day, m):
@@ -153,7 +154,7 @@ def _usable_after(day: Day, m: Movement, answer: str) -> float | None:
             usable += signed(m)
     elif answer == COUNT:
         place = _place(day, m)
-        normal = m.date_state == HELD_POSSIBLE_COPY  # an unexpected credit then goes to a person
+        normal = m.date_state in (HELD_POSSIBLE_COPY, HELD_UNKNOWN_BANK)  # an unexpected credit then goes to a person
         held_again = normal and _checked_again(day, m, m.booking_date).held
         if m.direction == "in" and not m.is_reversal and place.status == "confirmed":
             adds = place.share.applied  # the rest is more than we expected, so it is held

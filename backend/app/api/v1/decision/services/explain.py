@@ -54,6 +54,9 @@ def _chance(inputs: dict, result: dict) -> dict:
                    for f in inputs["arrival_facts"]]
         figures += [(f"{f['party']}: of these, arrived in the next {f['left']} minutes", str(f["arrived"]))
                     for f in inputs["arrival_facts"]]
+        figures += [(f"{f['party']}: where the history comes from",
+                     f"{'Real' if f['history'] == 'real' else 'Made-up'} history, {f['history_cases']} cases")
+                    for f in inputs["arrival_facts"] if f.get("history")]
     return note("Chance of a shortfall", "Count the past cases where money from this bank was as late as it is now. "
                 "The share that still did not arrive in time is the chance. When history cannot be trusted, CLEM takes "
                 "100%.", [*figures, ("Chance", f"{result['chance'] * 100:.0f}%"), *_careful(result)],

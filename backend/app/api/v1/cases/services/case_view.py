@@ -94,6 +94,8 @@ def case_detail(case_id: int, user: User, for_report: bool = False) -> dict:
             "amount": float(flow.amount), "settled": float(flow.settled_amount), "due_at": flow.due_at,
             "tolerance": day.reference.parties[party_id].tolerance_minutes, "status": flow.status},
         "past_delays": day.reference.delays.get(party_id, []) if party_id else [],
+        "past_delays_from": day.reference.delays_from(party_id) if party_id else None,
+        "data_origin": day.data_origin(case.account_id) if case.account_id else None,
         "proposals": [{
             "id": p.id, "card_version": p.card_version, "option": p.option, "amount": float(p.amount),
             "parts": parts_view(day.flows, p), "label": _label(cards, p),
@@ -209,6 +211,7 @@ def card_view(card: DecisionCard) -> dict:
         "feed_ok": inputs.get("feed_ok", True),
         "many_late": inputs.get("many_late", False),
         "forecast_model": inputs.get("forecast_model"),
+        "forecast_history": inputs.get("forecast_history"),
         "explain": card_explained(card),
     }
 

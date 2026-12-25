@@ -11,6 +11,7 @@ import { ChanceBar } from "@/components/charts/ChanceBar";
 import { HowCalculated } from "@/components/explain/HowCalculated";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { historyWords } from "@/components/ui/DataOrigin";
 import { Dialog } from "@/components/ui/Dialog";
 import { Notice } from "@/components/ui/Status";
 import { ADVICE_TONE } from "@/components/ui/words";
@@ -94,7 +95,7 @@ function PastCases({ card }: { card: Card }) {
   if (!fact || !fact.cases || !card.feed_ok || card.many_late) return null;
   return (
     <p className="small soft">
-      Based on {fact.cases} past cases ({fact.based_on}) that were still missing after {fact.waited} minutes.{" "}
+      Based on {fact.cases} past cases ({fact.based_on}{fact.history && fact.history_cases !== undefined && `, ${historyWords(fact.history, fact.history_cases)}`}) that were still missing after {fact.waited} minutes.{" "}
       {fact.cases - fact.arrived} of them did not arrive in time.
     </p>
   );

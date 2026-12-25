@@ -5,7 +5,8 @@ Purpose: The one check for every bank entry, whatever file it came from. It answ
          or is it held, and why? Only entries that count reach matching, balances and cases.
 """
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from app.core.clock import zone
 from app.models import Account
@@ -20,6 +21,7 @@ HELD_INFO = "HELD_INFO"
 HELD_CONFLICT = "HELD_CONFLICT"
 HELD_POSSIBLE_COPY = "HELD_POSSIBLE_COPY"
 HELD_REVERSAL = "HELD_REVERSAL"
+HELD_UNKNOWN_BANK = "HELD_UNKNOWN_BANK"
 
 WHY = {
     HELD_PRIOR_DAY: "The booking date is before today, so this may already be in the opening balance",
@@ -31,6 +33,7 @@ WHY = {
     HELD_CONFLICT: "It does not agree with an entry that already counts",
     HELD_POSSIBLE_COPY: "It may be a copy of an entry that came in another message",
     HELD_REVERSAL: "The bank gives money back, but CLEM cannot find the first entry",
+    HELD_UNKNOWN_BANK: "CLEM does not know this bank",
 }
 NO_VALUE_DATE = "value date not given"
 
@@ -59,8 +62,17 @@ class DateResult:
 
 
 def business_date(account: Account | None, moment: datetime) -> date:
-    """The business day of a moment on this account. Every account uses CLEM's time zone until Phase 6."""
-    return moment.astimezone(zone()).date()
+    """The business day of a moment on this account, from its calendar. Without one it is CLEM's own day."""
+    calendar = account.calendar if account else None
+    if calendar is None:
+        return moment.astimezone(zone()).date()
+    local = moment.astimezone(ZoneInfo(calendar.time_zone) if calendar.time_zone else zone())
+    day = local.date()
+    if calendar.closes and local.strftime("%H:%M") >= calendar.closes:
+        day += timedelta(days=1)  # the bank is closed, so this belongs to the next day
+    while day.weekday() not in calendar.open_days:
+        day += timedelta(days=1)
+    return day
 
 
 def is_reached(booked_at: datetime | None, booking_date: date, account: Account | None, now: datetime) -> bool:

@@ -11,6 +11,7 @@ import { usePlan } from "@/api/plans/hooks";
 import type { PlanPayment, PlanView } from "@/api/plans/types";
 import { TimelineChart } from "@/components/charts/TimelineChart";
 import { Badge } from "@/components/ui/Badge";
+import { historyWords } from "@/components/ui/DataOrigin";
 import { Panel } from "@/components/ui/Panel";
 import { Loaded, Notice, Problem } from "@/components/ui/Status";
 import { ADVICE_TONE } from "@/components/ui/words";
@@ -83,6 +84,8 @@ function Payment({ payment: p, currency }: { payment: PlanPayment; currency: str
       {p.at_risk && p.shortfall > 0 && (
         <>
           <p>Gap <strong>{exactMoney(p.shortfall, currency)}</strong>. {whatBreaksIt(p.groups)} Careful chance {percent(p.chance_used)}.</p>
+          {p.history.length > 0 && <p className="small soft">The chance uses {p.history.map((h) => `${historyWords(h.history, h.history_cases)} for ${h.party}`).join(", and ")}.</p>}
+          {p.forecast_history && <p className="small soft">Unplanned cash is forecast from {historyWords(p.forecast_history.source, p.forecast_history.days, "day")}.</p>}
           {options.length > 0 && (
             <div className="scroll-x">
               <table>

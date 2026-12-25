@@ -1,5 +1,5 @@
 import { get, post } from "@/api/core/client";
-import type { BankFileAnswer, EntryAnswer, EntryDetail, EntryPage, FeedsView, StatementsView, UploadAnswer } from "./types";
+import type { BankFileAnswer, EntryAnswer, EntryDetail, EntryPage, FeedsView, LoadedFile, StatementsView, UploadAnswer, WaitingRows } from "./types";
 
 interface UploadChoices { kind: string; number_format: string }
 
@@ -17,6 +17,11 @@ export const feedsApi = {
   /** Checks every row. Nothing is saved. */
   checkUpload: (file: File, choices: UploadChoices) => upload("check", file, choices),
   loadUpload: (file: File, choices: UploadChoices) => upload("load", file, choices),
+  waiting: (filters: string) => get<WaitingRows>(`/uploads/quarantine?${filters}`),
+  fixRow: (id: number, values: Record<string, string>) => post<UploadAnswer>(`/uploads/quarantine/${id}/fix`, { values }),
+  dismissRows: (ids: number[], reason: string) => post<{ dismissed: number }>("/uploads/quarantine/dismiss", { ids, reason }),
+  files: () => get<{ files: LoadedFile[] }>("/uploads/files"),
+  packUrl: "/api/uploads/sample-pack",
   /** An address for a download link. */
   sampleUrl: (kind: string, ending: "csv" | "xlsx") => `/api/uploads/samples/${kind}.${ending}`,
 };

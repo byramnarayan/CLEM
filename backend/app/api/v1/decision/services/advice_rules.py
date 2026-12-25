@@ -94,15 +94,16 @@ def decide_funding(inputs: dict) -> dict:
     break_even = best["cost_if_needed"] / fail if best and fail > 0 else None
     check_first = inputs.get("held_debits", {}).get("check_first", 0)
     bad_statement = "statement_failed" in inputs
+    unsure = _why_unsure(inputs)
     options.append({
         "id": "wait",
         "label": "Wait and accept the risk",
         "cost_if_needed": fail,
         "cost_if_not_needed": 0.0,
-        "available": not check_first and not bad_statement,
+        "available": not check_first and not bad_statement and not unsure,
         "why_not": (f"A held debit of {show_money(check_first, currency)} must be checked first"
                     if check_first else "The bank statement does not agree with the balance" if bad_statement
-                    else None),
+                    else unsure),
     })
     figures |= {
         "options": [{**o, "cost_if_needed": round(o["cost_if_needed"], 2),
@@ -127,7 +128,7 @@ def decide_funding(inputs: dict) -> dict:
     # The balance may be too high with an unchecked debit or a wrong statement, so accepting the risk is not offered.
     most = settings.get("clearing_failure_limit") or 0  # zero means that this limit is off
     too_likely = joint and most > 0 and payment["hard_deadline"] and chance * 100 > most
-    worth_acting = check_first or bad_statement or too_likely or chance > break_even
+    worth_acting = check_first or bad_statement or unsure or too_likely or chance > break_even
     can_wait = inputs["feed_ok"] and settings["funding_confirmed"] >= 1 and now < decide_by
     if not worth_acting:
         return _card(ACCEPT, "Wait and accept the risk", option="wait", amount=amount, **figures)
@@ -202,8 +203,22 @@ def _confidence(low: float, high: float, break_even: float | None) -> str | None
     return "solid" if low > break_even or high < break_even else "close call"
 
 
+def _why_unsure(inputs: dict) -> str | None:
+    """Money may have moved that is not in the balance. Then nobody may accept the risk on this account."""
+    rows = inputs.get("missing_rows", {}).get("movements", 0)
+    if rows:
+        return f"Bank movements of this account that wait in quarantine: {rows}"
+    if "old_opening" in inputs:
+        return f"The opening balance is of {inputs['old_opening']}, so later days are not in it"
+    return None
+
+
 def _notes(inputs: dict) -> list[str]:
     notes = []
+    if missing := sum(inputs.get("missing_rows", {}).values()):
+        notes.append(f"The data of this account is not complete. Rows in quarantine: {missing}. They are not counted.")
+    if "old_opening" in inputs:
+        notes.append(f"The opening balance is of {inputs['old_opening']}. Load the opening balance of today.")
     if not inputs["feed_ok"]:
         notes.append("We cannot see arrivals. The feed is silent, so CLEM assumes the missing "
                      "money will not come.")

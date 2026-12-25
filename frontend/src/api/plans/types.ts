@@ -8,6 +8,9 @@ export interface PlanPayment {
   groups: string[][];
   break_even: number | null; cost_of_failing: number | null; avoidable_loss: number | null; decide_by: string | null;
   options: Option[]; notes: string[]; missing: number | null; at_risk: boolean; due_now: boolean; rank: number | null;
+  /** Where the past cases behind the chance come from, for each late bank. */
+  history: { party: string; history: "real" | "made-up"; history_cases: number }[];
+  forecast_history: { source: "real" | "made-up"; days: number } | null;
 }
 
 export interface LateReceipt {

@@ -20,7 +20,7 @@ def _account(day: Day, account_id: int) -> dict:
     account = day.reference.accounts[account_id]
     flows = [f for f in day.flows.values() if f.account_id == account_id]
     flows = [f for f in flows if f.due_at.astimezone(zone()).date() == day.now.astimezone(zone()).date()]
-    held = day.held_debits(account_id)
+    held, missing = day.held_debits(account_id), day.missing_rows(account_id)
     return {
         "id": account.id, "name": account.name, "code": account.code, "bank": account.correspondent,
         "currency": account.currency, "balance": float(day.balance(account_id)),
@@ -29,6 +29,11 @@ def _account(day: Day, account_id: int) -> dict:
         "later_debits": float(held["later_day"]),
         "figures": {name: float(value) for name, value in day.figures(account_id).items()},
         "statement": _statement(day, account_id),
+        "origin": day.data_origin(account_id), "calendar": account.calendar.name if account.calendar else None,
+        "by_file": day.feeds[account.feed_id].by_file,
+        # While rows wait in quarantine, or the opening balance is old, the balance may leave money out.
+        "missing_rows": {"plan": missing.plan, "movements": missing.movements, "total": missing.total},
+        "opening_date": account.opening_balance_date, "opening_is_old": day.old_opening(account_id) is not None,
         "feed_ok": day.feed_ok(account_id), "past": _past(day, account_id), "planned": _planned(day, account_id),
         "forecast": _forecast(day, account_id),
         "flows": [{
@@ -83,4 +88,7 @@ def _planned(day: Day, account_id: int) -> list[dict]:
 
 def _forecast(day: Day, account_id: int) -> dict | None:
     forecast = day.forecasts.get(account_id)
-    return forecast and {"model": forecast.model, "made_at": forecast.made_at, "slots": forecast.slots}
+    return forecast and {"model": forecast.model, "made_at": forecast.made_at, "slots": forecast.slots,
+                         "only_out": not day.reference.accounts[account_id].has_unscheduled,
+                         "history": day.reference.days_from(account_id),
+                         "history_days": len(day.reference.unscheduled.get(account_id, []))}

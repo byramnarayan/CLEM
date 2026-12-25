@@ -4,7 +4,7 @@ CLEM watches a bank's cash during the day. When money is late or a payment looks
 **decision card**: what is at risk, what to do, what each choice costs, and how long you can still wait.
 A person decides, and a second person approves. CLEM never moves money by itself.
 
-All names, balances and history in this project are made up.
+The bank that comes with this project is made up. You can load your own accounts, banks and history beside it.
 
 ## 1. How to run it
 
@@ -149,7 +149,8 @@ largest amount is not first, one decision for two cases, a $50M credit for a $5M
 | **Proof** | Chronos against the simple forecast, the AI agent on 20 cases with known answers, the learning result, and CLEM's order against "largest first" |
 | **Account plan** (from Exceptions or a case) | Every payment of one account, what each gap needs, and what happens if a receipt comes or stays away |
 | **Checks** | Six checks on CLEM's own records. A check that cannot run says "Not checked", never "Pass" |
-| **Bank feeds** | Load your own CSV or Excel file |
+| **Bank feeds** | Load your own CSV or Excel file. **Quarantine** keeps every row with a mistake until a person corrects or dismisses it |
+| **Settings**, "Banks and accounts" | Your accounts, banks and their other names. One person adds, a senior approves |
 
 Cases, Value and Stress the day also have **How is this calculated?** notes. A case has a **Download the case report**
 button. It gives an Excel file with the decision, the evidence, the approvals and the history.
@@ -167,6 +168,17 @@ button. It gives an Excel file with the decision, the evidence, the approvals an
 **Combined funding plan, by hand.** Start the day again. Press **Only $2M can be borrowed** and
 **Add a flexible payment at 14:15**. Jump to **14:00**. No single source is enough now, so the card joins several. One
 approval covers the whole plan, and each part shows if it is done.
+
+**Your own bank, by hand.** This shows CLEM with data that it has never seen.
+
+1. Start the day again. As **Dev**, open **Bank feeds**, then **Load a file**. Download **all files to try a new bank** and unzip it.
+2. Load files 1, 2 and 3: a bank, two other names and an account. Nothing uses them yet.
+3. As **Sunita**, open **Settings**, then **Banks and accounts**, and approve all three. The person who loaded them can't.
+4. As **Dev** again, load files 4 and 5, the history. From now on this bank says "real history, 30 cases".
+5. Load file 6. Three rows load and two wait. **Cash position** says "Data incomplete (2)" for the new account.
+6. Load file 7, the corrected rows. The note goes away. You can also correct a row by hand in **Quarantine**.
+7. Load file 8. One movement uses another name of Kestrel Bank, and it matches. The other names a bank that nobody knows, so it
+   doesn't count before a person decides.
 
 More buttons in **Demo controls** (start the day again before each one):
 
@@ -250,8 +262,9 @@ The API list is at <http://localhost:8000/api/docs>.
 
 - **New bank file format:** write one reader in `facts/services/readers/` and add one line to `message_reader.py`.
   camt.052, camt.053, camt.054, MT940 and MT950 already work. Send files to `POST /api/bank-files`.
-- **Your own data:** on **Bank feeds**, download the sample CSV or Excel file, fill it in, and load it. CLEM lists every
-  mistake with its row and how to fix it. One mistake means that nothing is loaded. The columns are in
+- **Your own data:** on **Bank feeds**, download the sample CSV or Excel file, fill it in, and load it. There are seven kinds: expected payments,
+  bank movements, accounts, banks, other names of banks, past receipts and past unplanned cash. CLEM lists every mistake with its row and how
+  to fix it. Good rows load and wrong rows wait. A file of accounts, banks or names must be right as a whole. The columns are in
   `facts/services/readers/upload/columns.py`.
 - **New check:** add one function and one line in `checks/services/record_checks.py`. It then appears on the Checks screen.
 - **New kind of problem for the stress test:** add it in `stress/services/problems.py` and use it in `bad_day_test.py`.
@@ -295,7 +308,8 @@ If the requests run out, it stops, and you can go on later.
   limit. Rotation helps when a key fails. It gives more capacity only when keys come from different organisations.
   When the limit is reached, CLEM shows the fixed template and everything else still works.
 - Run only **one** copy of CLEM on a database. It makes one change at a time inside the program.
-- Every number here comes from made-up data. Accuracy on a real bank's data is not known.
+- The demo bank and the results on the Proof screen are made up. Accuracy on a real bank's data is not known.
+- The business days know weekends and hours, but no bank holidays. Accounts can only be in US dollars.
 - The stress test uses planned cash only. It is a test, not a prediction.
 - CLEM drafts messages and records decisions. It does not send messages or payments.
 - Before real use, replace the demo sign-in with the bank's own sign-in, and take out the `simulator` folder and the demo routes.

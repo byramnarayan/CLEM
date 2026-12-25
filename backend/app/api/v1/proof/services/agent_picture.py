@@ -13,6 +13,7 @@ import numpy as np
 from app.api.v1.agent.services.tools.snapshot import Snapshot
 from app.api.v1.decision.services.advice_rules import decide
 from app.api.v1.decision.services.inputs import amount_inputs, funding_inputs
+from app.api.v1.facts.services.readers.event_store import KnownEntries
 from app.api.v1.proof.services.agent_cases import AgentCase
 from app.api.v1.simulator.services.bank_data import ACCOUNTS, FEEDS, PARTIES, past_delays
 from app.core.clock import at_local, local_today
@@ -48,7 +49,7 @@ class PictureDay(Day):
         self.movements, self.matches, self.failures, self.proposals = [], [], [], []
         self.results, self.case_payments = {}, []
         self.cases, self.cards, self.forecasts, self.held = {}, {}, {}, {}
-        self.statements = []
+        self.statements, self.waiting_rows, self.entries = [], [], KnownEntries()
 
 
 def _reference() -> tuple[Reference, dict[str, int]]:

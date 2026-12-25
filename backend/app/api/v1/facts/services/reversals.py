@@ -63,7 +63,7 @@ def _taken_back(day: Day, first: Movement) -> Decimal:
 def _undo(pipeline, entry: Movement, first: Movement, left: Decimal, now: datetime) -> None:
     day, money = pipeline.day, show_money(entry.amount, day_currency(pipeline.day, entry))
     why, proof = f"Reversed by the bank: MV-{entry.id}, {money}.", [f"MV-{entry.id}", f"EV-{entry.event_id}"]
-    waiting, today = day.held_entry(first.id), business_date(None, now)
+    waiting, today = day.held_entry(first.id), business_date(day.reference.accounts[entry.account_id], now)
     if waiting and not day.is_earlier_day(first) and left == 0:
         day.stop_holding(waiting, REVERSED, SYSTEM, why)
         for part in [m for m in day.movements if m.reverses_id == first.id]:

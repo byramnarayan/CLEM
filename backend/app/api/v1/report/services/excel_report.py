@@ -28,13 +28,17 @@ def case_report(case: dict) -> bytes:
     return report.as_bytes()
 
 
+ORIGIN = {"made-up": "Made-up demo data", "real": "Your own data", "mixed": "Your own data and made-up demo data"}
+
+
 def _decision(case: dict) -> list:
     decided, newest, outcome = case["decided_card"], case["card"], case["outcome"]
     facts = [["Case", f"{case['id']}: {case['title']}"], ["Type", case["type_name"]], ["Step", case["step"]],
              ["Critical", "Yes" if case["critical"] else "No"], ["Why it has this mark", case["why_marked"]],
              ["Owner", case["owner"]["name"]], ["Account", case["account"] or "None"], ["Currency", case["currency"]],
              ["Opened", _time(case["opened_at"])], ["Closed", _time(case["closed_at"]) or "Still open"],
-             ["Report made at (demo clock)", _time(case["now"])], ["Data", "Made-up demo data"]]
+             ["Report made at (demo clock)", _time(case["now"])],
+             ["Data", ORIGIN.get(case["data_origin"], ORIGIN["made-up"])]]
     blocks = [("Case", [], facts)]
     if case["figures"]:
         f = case["figures"]

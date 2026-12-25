@@ -108,19 +108,20 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
         if flow.due_at > until or not payment or flow.kind == "funding":
             continue
         party = day.reference.parties[flow.counterparty_id]
-        group = [d for p in day.reference.parties.values() if p.group_name == party.group_name
-                 for d in day.reference.delays.get(p.id, [])]
+        own = day.reference.delays.get(party.id, [])
+        group, group_from = day.reference.similar_delays(party)
         waited, left = _minutes(now - flow.due_at), _minutes(until - now)
-        chance = arrival_chance(day.reference.delays.get(party.id, []), group, waited, left)
+        chance = arrival_chance(own, group, waited, left)
         late = is_late(day, flow, now)
         receipts.append({"id": flow.id, "label": flow.reference, "amount": float(flow.remaining),
                          "late": late, "chance": chance.chance, "low": chance.low,
                          "high": chance.high})
         if late:
             facts.append({"party": party.name, "flow_id": flow.id, "waited": round(waited),
-                          "left": round(left), **chance.as_dict()})
+                          "left": round(left), **chance.as_dict(), **_history(
+                              chance.based_on, (own, day.reference.delays_from(party.id)), (group, group_from))})
     sources, held = spare_accounts(day, account_id), day.held_debits(account_id)
-    failed = day.statement_failed(account_id)
+    failed, missing, old = day.statement_failed(account_id), day.missing_rows(account_id), day.old_opening(account_id)
     unscheduled, model = _unscheduled(day, account_id, now, until) if payment else ([], "none")
     return {
         "kind": "funding",
@@ -158,7 +159,17 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
         # Only when there are some, so older cards can still be rebuilt.
         **({"held_debits": {key: float(value) for key, value in held.items()}} if any(held.values()) else {}),
         **({"statement_failed": failed.reason} if failed else {}),
+        **({"missing_rows": {"plan": missing.plan, "movements": missing.movements}} if missing.total else {}),
+        **({"old_opening": old.isoformat()} if old else {}),
+        **({"forecast_history": {"source": day.reference.days_from(account_id),
+                                 "days": len(day.reference.unscheduled.get(account_id, []))}} if unscheduled else {}),
     }
+
+
+def _history(based_on: str, own: tuple[list, str], group: tuple[list, str]) -> dict:
+    """Does the chance use your own past cases, or the made-up ones? Every screen that shows it must say so."""
+    used = {"own history": own, "similar banks": group}.get(based_on)
+    return {"history": used[1], "history_cases": len(used[0])} if used else {}
 
 
 def amount_inputs(day: Day, instruction: PaymentInstruction, now: datetime) -> dict:

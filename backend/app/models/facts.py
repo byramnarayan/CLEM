@@ -20,6 +20,32 @@ class SourceFile(Base):
     format: Mapped[str] = mapped_column(String(20))
     loaded_by: Mapped[str] = mapped_column(String(80))
     loaded_at: Mapped[datetime] = mapped_column(Moment)
+    rows_read: Mapped[int | None]  # only for CSV and Excel files
+    rows_loaded: Mapped[int | None]
+    rows_quarantined: Mapped[int | None]
+    kept: Mapped[bool] = mapped_column(default=False, server_default="false")  # not a file of one day. A reset keeps it
+
+
+class QuarantineRow(Base):
+    """A row of a file that CLEM could not read safely. It is only a record: nothing here can ever count as cash."""
+
+    __tablename__ = "quarantine_row"
+    __table_args__ = (Index("ix_quarantine_state", "state", "kind"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    file_id: Mapped[int] = mapped_column(ForeignKey(SourceFile.id))
+    kind: Mapped[str] = mapped_column(String(20))  # what the file holds, see upload/columns.py
+    line: Mapped[int]  # the row number that Excel shows
+    key: Mapped[str] = mapped_column(String(200))  # what the row is about. A corrected row has the same one
+    values: Mapped[dict] = mapped_column(JSONB)
+    number_format: Mapped[str] = mapped_column(String(20))
+    problems: Mapped[list] = mapped_column(JSONB)  # [{column, value, fix}]
+    accounts: Mapped[list] = mapped_column(JSONB)  # the codes of the accounts that may miss this row
+    state: Mapped[str] = mapped_column(String(20), default="waiting")  # waiting, corrected, dismissed
+    made_at: Mapped[datetime] = mapped_column(Moment)
+    corrected: Mapped[dict | None] = mapped_column(JSONB)
+    answered_by: Mapped[str | None] = mapped_column(String(80))
+    answered_at: Mapped[datetime | None] = mapped_column(Moment)
+    reason: Mapped[str | None] = mapped_column(Text)
 
 
 class Event(Base):

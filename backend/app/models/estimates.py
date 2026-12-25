@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.models.reference import Account, Counterparty, Moment, Money
+from app.models.reference import MADE_UP, Account, Counterparty, Moment, Money
 
 
 class ReceiptHistory(Base):
@@ -19,18 +19,19 @@ class ReceiptHistory(Base):
     due_at: Mapped[datetime] = mapped_column(Moment)
     delay_minutes: Mapped[int]
     amount: Mapped[Decimal] = mapped_column(Money)
-    source: Mapped[str] = mapped_column(String(20), default="synthetic")  # synthetic, observed
+    source: Mapped[str] = mapped_column(String(20), default="synthetic")  # synthetic, observed, loaded
 
 
 class UnscheduledDay(Base):
     """Net unscheduled cash per 30-minute slot on one past day."""
 
     __tablename__ = "unscheduled_day"
-    __table_args__ = (UniqueConstraint("account_id", "day"),)
+    __table_args__ = (UniqueConstraint("account_id", "day", "source"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[int] = mapped_column(ForeignKey(Account.id))
     day: Mapped[date]
-    slots: Mapped[list] = mapped_column(JSONB)
+    slots: Mapped[list] = mapped_column(JSONB)  # 20 half hours from 08:00. Empty when a file had no row for it
+    source: Mapped[str] = mapped_column(String(20), default=MADE_UP, server_default=MADE_UP)
 
 
 class Forecast(Base):

@@ -3,8 +3,8 @@
 **Read [PROBLEM_CONTEXT.md](PROBLEM_CONTEXT.md) first.** It explains the problem. This page explains the project that solves it.
 
 Written on 2026-12-25 after Phase 1 (dates of bank entries), Phase 2 (a decision for each payment), Phase 3 (reliable
-cash), Phase 4 (matching rules and held excess), Phase 5 (one plan for each account) and Phase 7 (safety and demo).
-Phase 6 is not built. When this page and the code differ, the code is right.
+cash), Phase 4 (matching rules and held excess), Phase 5 (one plan for each account), Phase 6 (your own accounts, banks
+and history) and Phase 7 (safety and demo). When this page and the code differ, the code is right.
 
 Contents: [1 CLEM in five sentences](#1-clem-in-five-sentences) · [2 Technology](#2-technology) ·
 [3 How the parts connect](#3-how-the-parts-connect) · [4 One late receipt](#4-one-late-receipt-from-start-to-end) ·
@@ -21,7 +21,7 @@ Contents: [1 CLEM in five sentences](#1-clem-in-five-sentences) · [2 Technology
 3. For a payment that may be short of cash, it shows one decision card: what is missing, what each option costs, and until when
    people can still wait.
 4. One person proposes and a different person approves, and CLEM then follows the case until a bank record confirms the result.
-5. CLEM never moves money, and today it runs on a made-up bank with its own clock.
+5. CLEM never moves money, and today it runs on a made-up bank with its own clock, beside which you can load your own accounts, banks and history.
 
 ## 2. Technology
 
@@ -179,6 +179,7 @@ The layout is the same for every feature in `backend/app/api/v1/`:
 | `schemas.py` | The bank file request | `routes.py` | Nothing | Safe input |
 | `service.py` | Front door | Other code | Nothing | |
 | `services/entry_check.py` | **The one date check.** `check_entry()` says "counts today" or why the entry is held | Event store, upload check, Day, Pipeline | Nothing | Old or future money is never counted by mistake |
+| `services/waiting_rows.py`, `services/quarantine.py` | Rows with a mistake: which accounts miss data, the list, correct and dismiss | Day, file upload, routes | Writes `quarantine_row` | Missing data is never silent |
 | `services/held_entries.py` | Lists held entries, sums held debits. `change_status()` is the only way to change a saved movement | Day, Pipeline, review, opening question | Reads `movement`, `event`. Writes `movement`, `movement_change` | Held money stays visible |
 | `services/reversals.py` | Links a reversal to the entry that it cancels, and opens the receipt, the loan and the case again | Pipeline | Writes `movement`, `match`, `expected_flow`, `case`, `proposal_result` | Money that the bank took back |
 | `services/statement_check.py` | Does a bank statement add up? Also the answer of the senior | Bank file, routes, Day | Writes `statement` | Proof that no entry is missing |
@@ -193,12 +194,15 @@ The layout is the same for every feature in `backend/app/api/v1/`:
 | `services/readers/mt940.py` | Reads MT940 and MT950 | Message reader | Nothing | Older SWIFT files |
 | `services/readers/event_store.py` | `save_events()`: saves each message once and makes the movement, payment or bank message. Knows an entry by the bank's own number, so camt.054 and camt.053 give one entry | Day, seed | Writes `event`, `movement`, `movement_change`, `expected_flow`, `payment_instruction`, `bank_message` | The same file twice is safe |
 | `services/readers/event_ids.py` | Gives new rows their numbers without asking the database each time | Event store, Day, simulator | Reads the highest ids | Speed |
-| `services/readers/file_upload.py` | `check_file()` and `load_file()`: all rows or none | Routes | Through the event store | Your own data |
+| `services/readers/file_upload.py` | `check_file()`, `load_file()`, `fix_row()` and `load_reference()`: good rows load, wrong rows wait | Routes | Through the event store, quarantine and reference changes | Your own data |
+| `services/readers/history_store.py` | Saves past receipts and past unplanned cash, each once | File upload | Writes `observed_delay`, `unscheduled_day` | Real history |
 | `services/readers/upload/read_file.py` | Opens CSV and Excel safely (5 MB, 5,000 rows) | File upload | Nothing | Safe files |
 | `services/readers/upload/columns.py` | The columns of each kind of file | Upload files, routes | Nothing | One description |
 | `services/readers/upload/fields.py` | `RowReader`: checks each value of a row | Upload check | Nothing | Mistakes with a fix |
 | `services/readers/upload/numbers.py` | Reads an amount in the format that the person chose | Fields, file upload | Nothing | 1.234 is never guessed |
 | `services/readers/upload/check.py` | Turns rows into events, or into problems. Uses the same date check | File upload | Nothing | |
+| `services/readers/upload/reference_rows.py` | Checks accounts, banks and other names | File upload, settings | Nothing | |
+| `services/readers/upload/sample_pack.py` | A zip with every kind of file for one new bank | Routes | Nothing | The outside-data demo |
 | `services/readers/upload/problems.py` | One mistake: where it is and how to fix it | Upload files | Nothing | |
 | `services/readers/upload/samples.py` | Sample files with today's demo date | Routes | Nothing | Easy start |
 
@@ -362,6 +366,7 @@ Paths here start at `backend/app/api/v1/`.
 | File | What it does | Called by | Reads and writes | Part of the problem it solves |
 |---|---|---|---|---|
 | `settings/routes.py`, `settings/schemas.py` | Shows costs and limits, asks for and answers a change. The work is in `cases/services/settings_actions.py` | `v1/router.py` | Reads `setting`, `setting_change` | Prices and limits |
+| `settings/services/reference_changes.py` | Asks for and answers a new account, bank or other name | Routes, file upload | Writes `reference_change`, `account`, `counterparty`, `counterparty_alias` | Two people for reference data |
 | `auth/routes.py`, `auth/schemas.py` | People, sign in, sign out, who am I | `v1/router.py` | Reads the cached users | **Login** |
 | `system/routes.py`, `system/schemas.py` | Live updates and the health check | `v1/router.py` | Asks the database for one number | Screens and monitoring |
 
@@ -415,7 +420,15 @@ Paths here start at `backend/app/api/v1/`.
 | GET | `/api/position` | Balance, plan and forecast of each account | Signed in | Cash position, guided demo |
 | GET | `/api/uploads/samples/{file_name}` | A sample CSV or Excel file | Signed in | Bank feeds |
 | POST | `/api/uploads/check` | Check a file. Nothing is saved | Data owner, analyst, senior | Bank feeds |
-| POST | `/api/uploads/load` | Load a file: all rows or none | Data owner, analyst, senior | Bank feeds |
+| POST | `/api/uploads/load` | Load a file. Good rows load, wrong rows wait in quarantine | Data owner, analyst, senior | Bank feeds |
+| GET | `/api/uploads/sample-pack` | A zip with files of one new bank | Signed in | Bank feeds |
+| GET | `/api/uploads/files` | Every loaded file: who, when, rows and fingerprint | Signed in | Bank feeds |
+| GET | `/api/uploads/quarantine` | Rows with a mistake, with filters | Signed in | Bank feeds |
+| POST | `/api/uploads/quarantine/{id}/fix` | Correct one row and load it | Data owner, analyst, senior | Bank feeds |
+| POST | `/api/uploads/quarantine/dismiss` | Dismiss rows with a reason | Data owner, analyst, senior | Bank feeds |
+| GET | `/api/settings/reference` | Accounts, banks, other names, their versions and what waits | Signed in | Settings |
+| POST | `/api/settings/reference` | Add or change one of them | Data owner, analyst, senior | Settings |
+| POST | `/api/settings/reference/answer` | Approve or reject | Senior, not the person who loaded it | Settings |
 | GET | `/api/feeds` | The feeds and the held entries | Signed in | Bank feeds |
 | POST | `/api/bank-files` | Read a camt or MT file. `?details=true` adds the counts and the statement check | Data owner, analyst, senior | Bank feeds |
 | GET | `/api/entries` | Bank entries, with search, filters and pages | Signed in | Bank feeds |
@@ -462,9 +475,12 @@ checked at the end of the transaction. The classes are in `backend/app/models/`.
 | Table | Purpose | Main columns | Links | Protection |
 |---|---|---|---|---|
 | `user` | People | username, name, role, password_hash | | Unique username |
-| `feed` | Bank feeds | code, name, limit_minutes, last_heartbeat, state | | Unique code |
-| `account` | Our accounts | code, currency, opening_balance, opening_balance_date, has_unscheduled, may_move | `feed` | Unique code |
-| `counterparty` | Other banks | name, group_name, clearing_agent, tolerance_minutes | | Unique name |
+| `feed` | Bank feeds | code, name, limit_minutes, last_heartbeat, state, by_file | | Unique code |
+| `account` | Our accounts | code, currency, opening_balance, opening_balance_date, minimum_balance, has_unscheduled, may_move, source | `feed`, `calendar` | Unique code |
+| `counterparty` | Other banks | name, group_name, clearing_agent, tolerance_minutes, bic, lei, source | | Unique name |
+| `counterparty_alias` | Another name of a bank | name, clean name | `counterparty` | Unique clean name |
+| `calendar` | When the business day of an account starts and ends | code, time_zone, opens, closes, open_days | | Unique code |
+| `reference_change` | One version of an account, bank or other name | kind, key, version, old, new, status, loaded_by, answered_by | `source_file` | CHECK `reference_two_people`. One waiting change for each record. Trigger `keep_answered()` |
 | `setting` | A cost, limit or time | key, version, value, set_by, approved_by | | Unique key and version. A change adds a version |
 | `setting_change` | A requested change | key, old_value, new_value, status | `user` twice | CHECK `setting_two_people` |
 
@@ -476,7 +492,8 @@ checked at the end of the transaction. The classes are in `backend/app/models/`.
 | `expected_flow` | Money we expect to receive or must pay, also approved funding (kind `funding`) | reference, direction, kind, amount, due_at, hard_deadline, late_charge, settled_amount, charge_amount, uetr, status | `account`, `counterparty` | Unique reference. Index `ix_expected_open`. Day |
 | `movement` | Cash that moved | amount, reference, booked_at, booking_date, value_date, date_state, counted_on, status, bank_status, servicer_ref, entry_key, is_reversal, excess_amount | `event`, `account`, `counterparty`, `movement` (reverses_id), `statement` | Status changes only through `change_status()`. Unique index: one live movement for each `entry_key`. Day |
 | `movement_change` | Each status change of a movement | old_status, new_status, by, at, reason | `movement` | **Add-only.** Day |
-| `source_file` | A file that a person loaded | fingerprint, name, format, loaded_by, loaded_at | | Unique fingerprint. Day |
+| `source_file` | A file that a person loaded | fingerprint, name, format, loaded_by, loaded_at, rows_read, rows_loaded, rows_quarantined | | Unique fingerprint. Day, but files of accounts, banks and history stay |
+| `quarantine_row` | A row with a mistake, as it came | line, kind, accounts, values, problems, state, reason | `source_file` | Never counts as cash. Day |
 | `statement` | One page of a bank statement and its check | number, page, opening, closing, entries_total, business_date, state, reason, answered_by | `account`, `source_file` | Day |
 | `match` | A link between plan and movement | rule, rule_code, reason, amount, status, answered_by | `expected_flow`, `movement` | Day |
 | `payment_instruction` | A payment in the bank's release queue | amount, reference, release_at, status | `event`, `account`, `counterparty`, `expected_flow` | Day |
@@ -549,6 +566,7 @@ CLEM applies new migrations by itself when the backend starts (`prepare()` in `b
 | `0007_reliable_cash.py` | Phase 3. Tables `source_file` and `statement`, the references of a movement, `opening_balance_date`, and one live movement for each bank entry. Old rows keep empty references | Stops while an entry is pending, copied or reversed, or while a person has answered a statement check |
 | `0008_matching.py` | Phase 4. Excess on `movement`, charge and tracking number on `expected_flow`, rule code, reason and answer on `match` | Stops while there is an excess, a bank charge or an overpayment case |
 | `0009_account_plans.py` | Phase 5. Tables `plan` and `plan_case`, `proposal.plan_id`, `account.may_move` | Stops when a proposal was made on a plan |
+| `0010_realistic_input.py` | Phase 6. Tables `calendar`, `counterparty_alias`, `reference_change` and `quarantine_row`, and where accounts, banks and history come from | Stops while there are accounts, banks, names or files of your own, waiting rows, or entries of an unknown bank |
 
 ## 8. Frontend
 
@@ -562,14 +580,14 @@ All paths start at `frontend/src/`. A page file in `app/(screens)/` is small. It
 | `/` | `app/(screens)/page.tsx`, `features/cases/components/ExceptionsPage.tsx` | How many cases are critical, open and closed. "What matters first" by risk or largest first. A table with owner, step and clock | Open a case or a plan | `/api/cases`, `/api/plans` |
 | `/cases/[id]` | `app/(screens)/cases/[id]/page.tsx`, `features/cases/components/CasePage.tsx` | Title, steps, clock, result. Payments in this case. The decision card with costs, notes and parts of a plan. The proposals. Funding that is not confirmed. The critical mark. Tabs: why it happened, the missing money, history | Propose, approve, reject, close. Record the lender's answer. Answer the opening balance question. Accept a weak match. Dismiss, finish, agree or disagree. Try other numbers. Check the card. Start the agent. Download the report | All `/api/cases/{case_id}...` endpoints |
 | `/plans/[accountId]` | `app/(screens)/plans/[accountId]/page.tsx`, `features/decision/components/planner/PlanPage.tsx` | One account: late money, each payment in time order with its gap and choices, the balance through the day, and the difference to the cards | Try "it arrives" or "it does not come". Open a case to decide | `/api/plans/...` |
-| `/position` | `app/(screens)/position/page.tsx`, `features/estimates/components/PositionPage.tsx` | For each account: bank balance, usable cash and committed funding, chart, plan, forecast. Warnings for a silent feed, held debits and a wrong statement | Read only | `/api/position` |
+| `/position` | `app/(screens)/position/page.tsx`, `features/estimates/components/PositionPage.tsx` | For each account: bank balance, usable cash and committed funding, chart, plan, forecast. Warnings for a silent feed, held debits, a wrong statement, waiting rows and an old opening balance. Says if data is real or made-up | Read only | `/api/position` |
 | `/stress` | `app/(screens)/stress/page.tsx`, `features/stress/components/StressPage.tsx` | What pays and what fails on a bad day, the smallest problem for each payment, saved scenarios | Choose problems, run, save a scenario or a new version, open an old result. `/stress?late=<reference>` starts with one late receipt | All `/api/stress...` endpoints |
 | `/value` | `app/(screens)/value/page.tsx`, `features/value/components/ValuePage.tsx` | Cash at risk, cost of the fixes, cost avoided, missed payments, time to decide, held payments | Click a figure to see its cases | `/api/value` |
-| `/feeds` | `app/(screens)/feeds/page.tsx`, `features/facts/components/FeedsPage.tsx` | Tabs: Feeds, Entries (search, filters in the address, side panel), Statements, Load a file | Answer about a held entry, check a statement (senior), load a CSV or Excel file, load a bank file, download samples (data owner, analyst, senior) | `/api/feeds`, `/api/entries`, `/api/statements`, `/api/uploads/check`, `/api/uploads/load`, `/api/uploads/samples/{file_name}`, `/api/bank-files` |
+| `/feeds` | `app/(screens)/feeds/page.tsx`, `features/facts/components/FeedsPage.tsx` | Tabs: Feeds, Entries (search, filters in the address, side panel), Statements, Quarantine (correct or dismiss a row, all loaded files), Load a file (seven kinds) | Answer about a held entry, check a statement (senior), load a CSV or Excel file, load a bank file, download samples (data owner, analyst, senior) | `/api/feeds`, `/api/entries`, `/api/statements`, `/api/uploads/check`, `/api/uploads/load`, `/api/uploads/samples/{file_name}`, `/api/bank-files` |
 | `/checks` | `app/(screens)/checks/page.tsx`, `features/checks/components/ChecksPage.tsx` | The six checks: pass, fail or not checked | Check again | `/api/checks` |
 | `/learning` | `app/(screens)/learning/page.tsx`, `features/estimates/learning/components/LearningPage.tsx` | The learned model, suggested waiting times, all reviews | Train, load practice reviews, approve, switch back (model owner). Accept a waiting time (treasurer, senior) | All `/api/learning...` endpoints |
 | `/proof` | `app/(screens)/proof/page.tsx`, `features/proof/components/ProofPage.tsx` | The saved tests of the forecast, the agent and the learned model | Run a test again (model owner) | `/api/proof`, `/api/proof/{kind}/run` |
-| `/settings` | `app/(screens)/settings/page.tsx`, `features/settings/components/SettingsPage.tsx` | All costs, limits and times, and requested changes | Ask for a change, answer another person's change (treasurer, checker, senior) | All `/api/settings...` endpoints |
+| `/settings` | `app/(screens)/settings/page.tsx`, `features/settings/components/SettingsPage.tsx` | Two tabs: all costs, limits and times with requested changes, and Banks and accounts with versions | Ask for a change, answer another person's change (treasurer, checker, senior). Add an account, bank or other name, and approve it (senior) | All `/api/settings...` endpoints |
 
 Other pages: `app/(screens)/error.tsx` (a screen has a fault), `app/not-found.tsx` (wrong address).
 The frames are `app/layout.tsx`, `app/(screens)/layout.tsx` and `app/providers.tsx`.
@@ -581,7 +599,7 @@ Two panels can open on every screen: **Demo controls** and **Guided demo**.
 | Folder or file | What it has |
 |---|---|
 | `components/layout/` | `Shell.tsx`: menu, clock, side panels. `UserMenu.tsx`: change person, sign out |
-| `components/ui/` | `Badge.tsx`, `Button.tsx`, `Dialog.tsx`, `Panel.tsx`, `Tabs.tsx`, `ReasonForm.tsx`, `Status.tsx`, `Logo.tsx`, `PixelField.tsx`, and names of steps in `words.ts` |
+| `components/ui/` | `Badge.tsx`, `Button.tsx`, `Dialog.tsx`, `Panel.tsx`, `Tabs.tsx`, `ReasonForm.tsx`, `Status.tsx`, `Logo.tsx`, `PixelField.tsx`, `DataOrigin.tsx` (real or made-up, the same words everywhere), and names of steps in `words.ts` |
 | `components/charts/` | `BalanceChart.tsx`, `ChanceBar.tsx`, `DelayChart.tsx` |
 | `components/demo/` | `DemoClock.tsx`, `DemoDrawer.tsx` |
 | `components/guide/` | `GuidePanel.tsx`, the six steps in `steps.ts`, their actions in `actions.ts`, their words in `story.ts`, the state in `useGuide.ts` |
@@ -636,7 +654,21 @@ check, results, open again, cards, clocks.
 - An MT entry without an entry date uses the date of the closing balance.
 - The status of the bank comes before the dates. Pending (`HELD_PENDING`) and information (`HELD_INFO`) never count. A camt entry without a status counts, with a note.
 - A held entry that comes again with other values is a new version. The old one is "replaced" and never counts.
-- CSV and Excel use the same check. One held row refuses the whole file.
+- An entry from a bank that CLEM does not know is held (`HELD_UNKNOWN_BANK`). It goes on by itself when a senior approves the bank or its other name.
+- CSV and Excel use the same check. A movement of an earlier day is held, and a movement of a later day waits in quarantine.
+- "Today" is the business day of the account's calendar. An account without one uses CLEM's own time zone.
+
+### Your own accounts, banks and history
+
+- One person loads an account, a bank or another name, from a file or on the screen. It stays a `reference_change` until a senior, who is not
+  that person, approves it. Nothing uses it before. A change adds a version, and an answered version never changes.
+- A row that cannot be read safely waits in `quarantine_row`, and never counts. While rows wait, the account says "Data incomplete".
+  When a bank movement waits, or when the opening balance is not of today, the card never says "wait and accept the risk" for that account,
+  and the account does not fund another one.
+- Past receipts and past unplanned cash go straight in, because they are facts of the past. Real and made-up history are never mixed for one bank:
+  the first real case replaces all made-up cases of that bank. Every chance says "real history, N cases" or "made-up history".
+- Past unplanned cash gives a forecast for your own account. It plans only with money that leaves, because an unplanned credit must be checked there.
+- The minimum balance of an account stays there when cash moves to another account.
 
 ### One entry in several messages
 
@@ -817,6 +849,9 @@ The AI is off when no Groq key is set, or with `AGENT_ENABLED=false`.
 | An approved proposal is never changed | Trigger `proposal_keep_approved` |
 | What happened after an approval is never changed | Trigger `proposal_result_add_only` |
 | The proposer never approves | `cases/services/approval.py`, CHECK `proposal_two_people` |
+| A new account, bank or other name needs two people | `settings/services/reference_changes.py`, CHECK `reference_two_people`, trigger `keep_answered()` |
+| A row with a mistake never counts, and is never lost silently | `facts/services/quarantine.py`, "Data incomplete" on the account |
+| Real and made-up history are never mixed for one bank | `reference_cache.py` |
 | Changing a cost or limit needs two people | `cases/services/settings_actions.py`, CHECK `setting_two_people` |
 | The same gap is never funded twice | `cases/services/approval.py`, the four unique indexes on `proposal`, the lock |
 | The same bank message counts once | `save_events()`, UNIQUE (source, message_id) on `event` |
@@ -937,13 +972,13 @@ Numbers in test names, such as `test_64_...`, are the test numbers in `docs/clem
 
 ### Latest result
 
-Run on 2026-12-25 with the Phase 3 code, on a local temporary PostgreSQL:
+Run on 2026-12-25 with the Phase 6 code, on a local temporary PostgreSQL:
 
 | Check | Result |
 |---|---|
-| Backend tests | 448 pass. In the last full run 447 passed, and one new test compared times as text. It was corrected and passed when it ran again |
+| Backend tests | 578 pass. In the full run 577 passed, and one could not connect to the busy test database in time. Its file passed when it ran again |
 | Backend style (Ruff) | No problems |
-| Frontend tests | 35 passed, in 7 files |
+| Frontend tests | 52 passed, in 12 files |
 | Frontend types (`tsc`) | No problems |
 
 The production build (`npm run build`) passed too.
@@ -989,6 +1024,7 @@ The backend tests take many minutes in one run. Parts can run at the same time w
 | `test_more_exceptions.py` | Wrong amounts, unusual cash, weak matches, a whole day |
 | `test_one_change.py` | All or nothing, waiting for another backend |
 | `test_proof.py` | Running and saving model tests |
+| `test_realistic_input.py` | Phase 6: tests 38 to 40 and 94 to 108, the outside-data script, and the undo of migration 0010 |
 | `test_reliable_cash.py` | Phase 3: tests 21 to 25, 72, 73 and 75 to 82, and migration 0007 |
 | `test_second_payment.py` | Phase 2: tests 1 to 10, 45, 46 and 59 to 63, and migration 0006 |
 | `test_silent_feed.py` | Phase 2: tests 64 to 71 |
@@ -1009,6 +1045,8 @@ the demo payments).
 | `features/decision/services/ranking.test.ts` | By risk and largest first |
 | `features/agent/services/words.test.ts` | Names of records and fields |
 | `features/facts/services/filters.test.ts` | The filters in the web address, and the effect of an answer in words |
+| `features/facts/services/uploads.test.ts` | Words for loaded files, and for real and made-up history |
+| `features/settings/services/reference.test.ts` | What a senior agrees to, and the business days |
 | `features/proof/services/words.test.ts` | Weak results are called weak |
 | `features/stress/services/words.test.ts` | Sentences about problems |
 | `lib/format.test.ts` | Money, shares and times |
@@ -1033,9 +1071,8 @@ The phase that will fix it is in `docs/clem-spec.md`.
 |---|---|---|
 | While the account plan is off, the borrowing limit is not reduced by loans that were approved earlier today | `cost_calculator.py`, `funding_plan.py` | 5, right in the plan |
 | Cards, costs and plans use floating point numbers, rounded to cents. Balances are exact | `decision/services/` | 5 |
-| One time zone for all accounts. No bank calendars | `business_date()` in `entry_check.py` | 6 |
-| One bad CSV row refuses the whole file | `facts/services/readers/file_upload.py` | 6 |
-| Unknown banks are not matched to other names | `event_store.py` | 6 |
+| The calendars know weekends and hours, but no bank holidays | `models/reference.py` | |
+| Only US dollar accounts | `reference_rows.py` | |
 | Amounts and times still go to the AI provider. Names and references are hidden, but a bank or person that CLEM does not know, written in free text, is not | `agent/services/masking.py` | |
 
 ### Limits of the current design
@@ -1045,14 +1082,16 @@ The phase that will fix it is in `docs/clem-spec.md`.
   (`api/deps.py`). Run one backend.
 - **A changed reversal:** when a reversal comes again with another amount, a person can only keep the first one. The same is true for an entry that was reversed
   before the change came (`_can_replace()` in `cases/services/opening_question.py`).
-- **After migrations 0007 to 0009, older code does not start** on the same database. Undo the migration first.
+- **After migrations 0007 to 0010, older code does not start** on the same database. Undo the migration first.
 - **Undoing migration 0006** deletes the table `proposal_result`. The contact names and the answers of lenders are lost, without a saved copy.
 - **A new day needs demo mode.** With `DEMO_MODE` off, there is no way to start a new day, and the clock stays on the day of the last reset (`setup.py`).
 - **In demo mode, any signed-in person can move the clock and press demo buttons.**
 - **The 20 mornings on the Proof page were written by the CLEM team,** not by an outside person.
 - **The database does not check every status word.** Allowed values are only in the code and its comments (`backend/app/models/`).
 - **Demo sign-in:** all users share one password. A real bank needs its own sign-in.
-- **All data is made up.** How exact CLEM is with real data is not known.
+- **Payments on your own accounts are simulated.** The simulated bank pays them. A receipt on your account arrives only when you load it.
+- **The demo has one senior.** What the senior loads, another senior must approve, so load as the data owner or the analyst.
+- **The demo bank is made up.** How exact CLEM is with the data of a real bank is not known.
 
 ### Not checked yet
 
@@ -1069,6 +1108,7 @@ Backend paths start at `backend/app/`, frontend paths at `frontend/src/`.
 | What counts as balance | `worker/day.py` (`balance`, `USABLE_IN`), and the check in `api/v1/checks/services/check_facts.py` |
 | A new bank file format | A new reader in `api/v1/facts/services/readers/`, one line in `message_reader.py` there, the list in `frontend/src/features/facts/components/BankFileForm.tsx` |
 | Columns of the upload files | `api/v1/facts/services/readers/upload/columns.py`, `check.py` and `samples.py` in the same folder |
+| What an account, bank or other name must have | `api/v1/facts/services/readers/upload/reference_rows.py`, the form in `frontend/src/features/settings/services/reference.ts` |
 | The advice | `api/v1/decision/services/advice_rules.py`. New facts: `inputs.py`. Keep old cards rebuildable |
 | A cost formula | `api/v1/decision/services/cost_calculator.py`, the note in `explain.py` |
 | A new cost or limit | `core/settings_store.py`. It appears on the Settings screen by itself |

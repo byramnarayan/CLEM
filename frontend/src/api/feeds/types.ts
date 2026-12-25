@@ -1,7 +1,7 @@
 /** Shapes that match backend/app/api/routes/overview.py and uploads.py. */
 export interface FeedView {
   id: number; code: string; name: string; state: "healthy" | "silent"; last_signal: string; limit_minutes: number;
-  accounts: string[];
+  accounts: string[]; /** People load files for these accounts, so there is no signal to watch. */ by_file: boolean;
 }
 
 /** A bank entry that does not count today. */
@@ -61,4 +61,29 @@ export interface UploadProblem { row: number; column: string; value: string; fix
 
 export interface UploadAnswer {
   rows: number; problem_count: number; problems: UploadProblem[]; new: number; already_known: number; saved: boolean;
+  /** Rows with a mistake. They wait, and they are never counted. */
+  quarantined: number;
+  /** Rows that load, but that a person must look at before they can count. */
+  needs_answer: number;
+  /** Nothing in the file can load. */
+  refused: boolean;
+  /** Accounts, banks or aliases that a second person must approve. */
+  waits_for_approval: number;
+  /** Waiting rows that this file corrected. */
+  cleared: number;
+}
+
+export interface WaitingRow {
+  id: number; file_id: number; file: string; loaded_by: string; kind: string; line: number; accounts: string[];
+  number_format: string; state: "waiting" | "corrected" | "replaced" | "dismissed"; made_at: string;
+  problems: { column: string; value: string; fix: string }[];
+  values: { column: string; help: string; required: boolean; value: string }[];
+  answered_by: string | null; answered_at: string | null; reason: string | null;
+}
+
+export interface WaitingRows { total: number; rows: WaitingRow[]; may_answer: boolean }
+
+export interface LoadedFile {
+  id: number; name: string; format: string; loaded_by: string; loaded_at: string; fingerprint: string;
+  rows: number | null; loaded: number | null; quarantined: number | null;
 }

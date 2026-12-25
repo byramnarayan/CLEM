@@ -22,9 +22,15 @@ CURRENCY = Column("currency", "The currency of the account, for example USD")
 DATE = Column("date", "The demo day, written as 2026-12-31")
 TIME = Column("time", "The local time, written as 14:30")
 
+# Accounts, banks and other names. One mistake stops the whole file, and a second person must agree.
+REFERENCE_KINDS = ("banks", "aliases", "accounts")  # in the order in which they need each other
+HISTORY_KINDS = ("past_delays", "past_unplanned")
+GROUPS = ("large banks", "regional banks", "clearing houses", "agents", "own accounts")
+USES = ("any use", "payments only")
+
 KINDS: dict[str, tuple[Column, ...]] = {
     "expected_flows": (
-        REFERENCE, ACCOUNT, Column("counterparty", "The other bank, with the same name as in CLEM"), DIRECTION,
+        REFERENCE, ACCOUNT, Column("counterparty", "The other bank, by a name or alias that CLEM knows"), DIRECTION,
         Column("kind", "What the payment is for, for example FX settlement"), AMOUNT, CURRENCY, DATE, TIME,
         Column("fixed_deadline", "yes when the payment cannot be made later. Empty means no", required=False),
         Column("late_charge", "What the other bank charges when we pay late", required=False),
@@ -33,4 +39,37 @@ KINDS: dict[str, tuple[Column, ...]] = {
         Column("bank_reference", "The bank's own number for this movement. It must be different on every row"),
         REFERENCE, ACCOUNT, Column("counterparty", "The other bank, if it is known", required=False), DIRECTION,
         AMOUNT, CURRENCY, DATE, TIME),
+    "banks": (
+        Column("name", "The name of the bank"),
+        Column("group", f"Banks that behave alike. One of: {', '.join(GROUPS)}"),
+        Column("bic", "The BIC of the bank, 8 or 11 characters", required=False),
+        Column("lei", "The LEI of the bank, 20 characters", required=False),
+        Column("agent", "The bank that clears for it. Empty means the bank itself", required=False),
+        Column("tolerance_minutes", "How late its money may be before CLEM opens a case. Empty means 15",
+               required=False)),
+    "aliases": (
+        Column("alias", "Another way to write the name, for example KESTREL BK"),
+        Column("bank", "The name of the bank. An alias belongs to one bank")),
+    "accounts": (
+        Column("code", "Your code for the account. It never changes"),
+        Column("name", "The name that people see"),
+        Column("bank", "The bank that holds the account"),
+        Column("currency", "USD. CLEM works with one currency"),
+        Column("opening_balance", "The bank's balance at the start of the business day. It can be below zero"),
+        Column("opening_balance_date", "The business day of that balance, written as 2026-12-31"),
+        Column("minimum_balance", "Cash that must stay when CLEM looks for money to move. Empty means 0",
+               required=False),
+        Column("permitted_use", f"{USES[0]}, or {USES[1]} when its cash may not move to another account. "
+                                f"Empty means {USES[1]}", required=False),
+        Column("calendar", "The code of its business day, for example IN or US. Empty means CLEM's own day",
+               required=False)),
+    "past_delays": (
+        Column("bank", "The bank that paid: its name, or another name that CLEM knows"),
+        Column("expected_time", "When the money was due, in local time, written as 2026-12-01 13:00"),
+        Column("actual_time", "When the bank booked it. A date without a time proves no delay"),
+        Column("amount", "More than zero, in the number format you chose")),
+    "past_unplanned": (
+        ACCOUNT, Column("date", "The past day, written as 2026-12-01"),
+        Column("half_hour", "When the half hour starts, from 08:00 to 17:30. Leave out one with no unplanned cash"),
+        Column("net_amount", "Money in minus money out. It can be below zero")),
 }

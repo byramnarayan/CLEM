@@ -117,6 +117,8 @@ def _moments(bank: SimulatedBank, pipeline: Pipeline, now: datetime) -> Iterator
         if card and card.decide_by:
             yield card.decide_by
     for feed in day.feeds.values():
+        if feed.by_file:
+            continue
         yield feed.last_heartbeat + minutes(feed.limit_minutes) + MOMENT
 
 

@@ -175,6 +175,7 @@ def _same_place(movement: Movement, flow: ExpectedFlow) -> bool:
 def _close_in_time(movement: Movement, flow: ExpectedFlow) -> bool:
     """Without a booking time, only the dates are compared."""
     if movement.booked_at is None:
+        # This only suggests, so the day of CLEM is close enough for an account with another calendar.
         return movement.booking_date == business_date(None, flow.due_at)
     return abs(movement.booked_at - flow.due_at) <= CLOSE_IN_TIME
 

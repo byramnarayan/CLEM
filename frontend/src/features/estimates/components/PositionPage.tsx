@@ -10,9 +10,10 @@ import { usePosition } from "@/api/position/hooks";
 import type { AccountView, Flow } from "@/api/position/types";
 import { BalanceChart } from "@/components/charts/BalanceChart";
 import { Badge, type Tone } from "@/components/ui/Badge";
+import { historyWords, OriginBadge } from "@/components/ui/DataOrigin";
 import { Panel } from "@/components/ui/Panel";
 import { Loaded, Notice } from "@/components/ui/Status";
-import { exactMoney, money, time } from "@/lib/format";
+import { date, exactMoney, money, time } from "@/lib/format";
 import "./position.css";
 
 export function PositionPage() {
@@ -35,13 +36,18 @@ function Account({ account: a, now }: { account: AccountView; now: string }) {
       <div className="row between">
         <div>
           <h2>{a.name}</h2>
-          <p className="small soft">{a.bank}, {a.code}</p>
+          <p className="small soft">{a.bank}, {a.code}{a.calendar && `. Business day: ${a.calendar}`}</p>
         </div>
+        <OriginBadge origin={a.origin} />
       </div>
       <Figures account={a} />
       {a.statement?.state === "failed" && !a.statement.answered_by && (
         <Notice tone="red">Statement {a.statement.number} does not agree. {a.statement.reason} <Link href="/feeds?tab=statements">Open the statement check</Link></Notice>
       )}
+      {a.missing_rows.total > 0 && (
+        <Notice tone="amber"><strong>Data incomplete ({a.missing_rows.total}).</strong> {a.missing_rows.movements > 0 ? "Bank movements wait in quarantine, so money may have moved that is not in this balance." : "Planned rows wait in quarantine, so a payment or a receipt may be missing here."} <Link href={`/feeds?tab=quarantine&account=${a.code}`}>Open the quarantine</Link></Notice>
+      )}
+      {a.opening_is_old && a.opening_date && <Notice tone="amber">The opening balance is of {date(a.opening_date)}. Later days are not in it. Load the opening balance of today.</Notice>}
       {!a.feed_ok && <Notice tone="red">The bank feed is silent. This balance may be out of date.</Notice>}
       {a.held_debits > 0 && <Notice tone="amber">Cash may be too high by {money(a.held_debits, a.currency)}. Held debits are not in this balance. <Link href={`/feeds?tab=entries&state=held&direction=out&account=${a.code}`}>See them</Link></Notice>}
       {a.later_debits > 0 && <Notice tone="blue">Debits of {money(a.later_debits, a.currency)} are dated tomorrow or later. They are not in today's balance.</Notice>}
@@ -55,7 +61,7 @@ function Account({ account: a, now }: { account: AccountView; now: string }) {
           </table>
         </div>
       </div>
-      {a.forecast && <p className="small soft">The plan includes normal unscheduled cash, forecast with {a.forecast.model} at {time(a.forecast.made_at)}.</p>}
+      {a.forecast && <p className="small soft">The plan includes normal unscheduled cash, forecast with {a.forecast.model} at {time(a.forecast.made_at)}, from {historyWords(a.forecast.history, a.forecast.history_days, "day")}.{a.forecast.only_out && " Only money that leaves is planned, because money that nobody expected must be checked on this account."}</p>}
     </Panel>
   );
 }

@@ -6,7 +6,7 @@ import pytest
 from app.api.v1.facts.services.readers.file_upload import check_file, load_file
 from app.api.v1.facts.services.readers.upload.columns import KINDS
 from app.api.v1.facts.services.readers.upload.samples import sample
-from app.models import Event, ExpectedFlow, Movement
+from app.models import Event, ExpectedFlow, Movement, QuarantineRow
 from tests.flows.test_api import client, sign_in  # noqa: F401
 
 US = "1,234.56"
@@ -53,13 +53,25 @@ def test_the_samples_load_and_loading_twice_counts_once(demo, ending, clock):
     assert demo.flow("UPL-1001").status == "settled"  # the two samples belong together
 
 
-def test_one_bad_row_stops_the_whole_file(demo, today):
+def test_one_bad_row_waits_and_the_good_rows_load(demo, today):
+    """Phase 6 changed this. Before, one bad row stopped the whole file."""
     data = _file("expected_flows", _flow(today), _flow(today, reference="UPL-2", amount="1.000,00"))
     answer = load_file("expected_flows", "a.csv", data, US)
-    assert not answer["saved"] and answer["problem_count"] == 1
+    assert answer["saved"] and (answer["problem_count"], answer["new"], answer["quarantined"]) == (1, 1, 1)
     assert answer["problems"][0] | {"fix": ""} == {"row": 3, "column": "amount", "value": "1.000,00", "fix": ""}
-    assert not demo.rows(ExpectedFlow, ExpectedFlow.reference.like("UPL%")) and not demo.rows(
-        Event, Event.source == "uploaded file")
+    assert [f.reference for f in demo.rows(ExpectedFlow, ExpectedFlow.reference.like("UPL%"))] == ["UPL-1"]
+    assert [e.message_id for e in demo.rows(Event, Event.source == "uploaded file")] == ["flow:UPL-1"]
+    waiting = demo.rows(QuarantineRow)
+    assert [(q.line, q.values["reference"], q.accounts, q.state) for q in waiting] == [
+        (3, "UPL-2", ["NOSTRO-USD-1"], "waiting")]
+
+
+def test_a_file_with_only_wrong_rows_is_refused(demo, today):
+    """Then the number format or the kind of file is wrong, so hundreds of rows must not wait."""
+    data = _file("expected_flows", _flow(today, amount="1.000,00"), _flow(today, reference="UPL-2", amount="2.000,00"))
+    answer = load_file("expected_flows", "a.csv", data, US)
+    assert (answer["saved"], answer["refused"], answer["problem_count"]) == (False, True, 2)
+    assert not demo.rows(QuarantineRow) and not demo.rows(Event, Event.source == "uploaded file")
 
 
 @pytest.mark.parametrize(("change", "column", "words"), [

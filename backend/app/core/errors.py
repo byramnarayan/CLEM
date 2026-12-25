@@ -8,6 +8,7 @@ class ClemError(Exception):
         super().__init__(message)
         self.message = message
         self.code = code
+        self.details: dict = {}  # more to show, such as the current card
 
 
 class NotFound(ClemError):
@@ -29,4 +30,3 @@ class Conflict(ClemError):
 
     def __init__(self, message: str, code: str = "conflict"):
         super().__init__(message, code)
-        self.details: dict = {}  # more to show, such as the current card

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Empty, Loaded, Problem } from "@/components/ui/Status";
 import { dateTime, money } from "@/lib/format";
 import { type Filters, isFiltered, NO_FILTERS, readFilters, SORTS, STATES, toQuery } from "../../services/filters";
-import { useAddress } from "../../services/useAddress";
+import { useAddress } from "@/lib/useAddress";
 import { entryWords } from "../../services/words";
 import { EntryPanel } from "./EntryPanel";
 import "./entries.css";

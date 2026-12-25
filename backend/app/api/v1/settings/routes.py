@@ -10,12 +10,17 @@ from sqlalchemy.orm import Session
 from app.api.deps import CurrentUser, get_reference
 from app.api.schemas.requests import Answer
 from app.api.v1.cases.services.case_rows import person
+from app.api.v1.cases.services.roles import need
 from app.api.v1.cases.services.settings_actions import answer_change, ask_change
-from app.api.v1.settings.schemas import SettingAsk
+from app.api.v1.facts.services.readers.file_upload import load_reference, screen_row
+from app.api.v1.settings.schemas import ReferenceAnswer, ReferenceRow, SettingAsk
+from app.api.v1.settings.services.reference_changes import answer_changes, list_reference
 from app.core.database import read_together
+from app.core.errors import ClemError
 from app.core.settings_store import CATALOGUE, current_settings
 from app.models import SettingChange
-from app.worker.engine import change_and_update, changing
+from app.worker.engine import change_and_update, change_now, changing
+from app.worker.pipeline import Pipeline
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
 
@@ -61,3 +66,34 @@ def answer(change_id: int, body: Answer, user: CurrentUser) -> dict:
 
     change_and_update(save)  # new costs change the cards at once
     return {"ok": True}
+
+
+# --- banks and accounts ---
+
+
+@router.get("/reference")
+def reference(user: CurrentUser) -> dict:
+    """Every account, bank and alias: what CLEM uses, what waits for a second person, and the earlier versions."""
+    return read_together(lambda session: list_reference(session, user))[0]
+
+
+@router.post("/reference")
+def add_reference(body: ReferenceRow, user: CurrentUser) -> dict:
+    """One new or changed account, bank or alias from the screen, with the same checks as a file."""
+    need(user, "load_files")
+    answer = load_reference(body.kind, screen_row(body.kind, body.values), "1,234.56", user)
+    if not answer["saved"]:
+        error = ClemError("Correct the marked fields.", "bad_row")
+        error.details = {"problems": answer["problems"]}
+        raise error
+    return answer
+
+
+@router.post("/reference/answer")
+def answer_reference(body: ReferenceAnswer, user: CurrentUser) -> dict:
+    def save(pipeline: Pipeline) -> int:
+        count = answer_changes(pipeline.session, user, body.ids, body.approve, body.reason)
+        pipeline.day.reference_changed()  # a new account or name can change today's cash at once
+        return count
+
+    return {"answered": change_now(save)}

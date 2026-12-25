@@ -29,6 +29,8 @@ export interface Option {
 export interface ArrivalFact {
   flow_id: number; party: string; waited: number; left: number; chance: number; low: number; high: number; cases: number;
   arrived: number; based_on: string;
+  /** Where these past cases come from. Older cards do not have it. */
+  history?: "real" | "made-up"; history_cases?: number;
 }
 
 export interface Card {
@@ -47,6 +49,8 @@ export interface Card {
   chance_used?: number;
   /** True when one plan for the whole account gave this advice. */
   joint?: boolean;
+  /** Where the past days of the forecast come from. */
+  forecast_history?: { source: "real" | "made-up"; days: number } | null;
 }
 
 export interface Proposal {
@@ -80,7 +84,7 @@ export interface CaseDetail extends CaseRow {
     id: number; reference: string; party: string; clearing_agent: string; amount: number; settled: number;
     due_at: string; tolerance: number; status: string;
   } | null;
-  past_delays: number[]; proposals: Proposal[]; payments: CasePayment[];
+  past_delays: number[]; past_delays_from: "real" | "made-up" | null; proposals: Proposal[]; payments: CasePayment[];
   funding_to_confirm: { id: number; reference: string; amount: number; due_at: string }[];
   timeline: { id: number; move: string; by: string; at: string; text: string; evidence: string[] }[];
   investigation: Investigation | null; investigating: boolean;

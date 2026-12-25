@@ -1,6 +1,6 @@
 """Everything the engine needs to know about today, loaded once and then kept up to date."""
 from collections.abc import Callable, Iterable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import Select, select
@@ -8,7 +8,13 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.api.v1.cases.services.lifecycle import OPEN_STEPS
-from app.api.v1.facts.services.entry_check import COUNTS_TODAY, HELD_REVERSAL, HELD_VALUE_DATE, business_date
+from app.api.v1.facts.services.entry_check import (
+    COUNTS_TODAY,
+    HELD_REVERSAL,
+    HELD_UNKNOWN_BANK,
+    HELD_VALUE_DATE,
+    business_date,
+)
 from app.api.v1.facts.services.held_entries import (
     HELD,
     NOT_COUNTED,
@@ -21,6 +27,7 @@ from app.api.v1.facts.services.held_entries import (
 from app.api.v1.facts.services.readers.base import NormalEvent
 from app.api.v1.facts.services.readers.event_ids import load_ids
 from app.api.v1.facts.services.readers.event_store import counted_status, read_known, save_events
+from app.api.v1.facts.services.waiting_rows import MissingRows, missing_rows, read_waiting
 from app.core.clock import at_local, zone
 from app.core.database import read_together
 from app.core.settings_store import PLANNER, current_settings, setting_values, value_or_default
@@ -43,13 +50,18 @@ from app.models import (
     ProposalResult,
     Statement,
 )
-from app.reference_cache import reference_cache
+from app.models.reference import LOADED, MADE_UP
+from app.reference_cache import REAL, reference_cache
+
+MIXED = "mixed"
 
 # Money in counts only when it is matched to something we expected, or is normal unscheduled cash.
 USABLE_IN = ("matched", "unscheduled", "accepted")
+# The bank has booked these. We do not use them yet.
+BOOKED_BUT_HELD = (HELD_VALUE_DATE, HELD_REVERSAL, HELD_UNKNOWN_BANK)
 # The results that end a decision, the strongest first, and the word that people see.
-BOOKED_BUT_HELD = (HELD_VALUE_DATE, HELD_REVERSAL)  # the bank has booked these. We do not use them yet
 ENDED = {"failed": "failed", "out_of_date": "stale", "replaced": "replaced"}
+LONGEST_CLOSED = timedelta(days=4)  # a weekend
 BORROW_TODAY = "borrow_today"  # what the lender offers today, when that is less than our limit
 
 
@@ -78,19 +90,20 @@ class Day:
         (self.reference, settings, feeds, flows, movements, instructions, cases, cards, proposals,
          forecasts, matches, self.failures, self.ids, self.known_messages, self.with_outcome,
          lender_limit, self.held, self.case_payments, results, self.entries,
-         self.statements, planner, plans, plan_cases) = read_together(
+         self.statements, planner, plans, plan_cases, self.waiting_rows) = read_together(
             reference_cache.get,
             current_settings,
             _all(select(Feed).order_by(Feed.id)),
             _all(select(ExpectedFlow).where(ExpectedFlow.due_at >= self.start)
                  .order_by(ExpectedFlow.due_at, ExpectedFlow.id)),
-            _all(select(Movement).where(Movement.counted_on >= self.start.astimezone(zone()).date())),
+            _all(select(Movement).where(
+                Movement.counted_on >= self.start.astimezone(zone()).date() - LONGEST_CLOSED)),
             _all(select(PaymentInstruction).where(PaymentInstruction.release_at >= self.start)
                  .order_by(PaymentInstruction.id)),
             _all(select(Case).order_by(Case.id)),
             _all(newest_card),
             _all(select(Proposal).where(Proposal.status.in_(("pending", "approved", "failed"))).order_by(Proposal.id)),
-            _all(select(Forecast).where(Forecast.made_at >= self.start).order_by(Forecast.made_at)),
+            _all(select(Forecast).where(Forecast.made_at >= self.start).order_by(Forecast.made_at, Forecast.id)),
             _all(select(Match).where(Match.status.in_(("confirmed", "suggested"))).order_by(Match.id)),
             _all(select(Event).where(Event.type == "payment_failed").order_by(Event.id)),
             load_ids,
@@ -105,8 +118,9 @@ class Day:
             lambda s: s.scalar(select(AppState.value["on"].as_boolean()).where(AppState.key == PLANNER)),
             _all(select(Plan).ext(distinct_on(Plan.account_id)).order_by(Plan.account_id, Plan.version.desc())),
             lambda s: list(s.execute(select(PlanCase.plan_id, PlanCase.case_id))),
+            read_waiting,  # rows with a mistake. They can never count, but the account must say that they are missing
         )
-        movements.sort(key=_in_order)
+        movements = sorted((m for m in movements if m.counted_on >= self.today(m.account_id)), key=_in_order)
         if session is not None:
             for rows in (feeds, flows, movements, [h.movement for h in self.held.values()], instructions, cases, cards,
                          proposals, self.case_payments, self.statements,
@@ -133,6 +147,18 @@ class Day:
         self.cards: dict[int, DecisionCard] = {c.case_id: c for c in cards}
         self.proposals: list[Proposal] = proposals
         self.forecasts: dict[int, Forecast] = {f.account_id: f for f in forecasts}
+
+    def today(self, account_id: int) -> date:
+        """The business day of this account, from its own calendar."""
+        return business_date(self.reference.accounts[account_id], self.now)
+
+    def reference_changed(self) -> None:
+        """Accounts, banks or history changed in this step, so the rest of the step must use the new ones."""
+        self.session.flush()
+        reference_cache.changed(self.session)
+        self.reference = reference_cache.get(self.session)
+        for feed in self.session.scalars(select(Feed).order_by(Feed.id)):
+            self.feeds.setdefault(feed.id, feed)
 
     def add(self, rows: Iterable[object]) -> None:
         """Save new rows and use them at once, without reading everything again."""
@@ -166,7 +192,7 @@ class Day:
         movement = entry.movement
         account = self.reference.accounts[movement.account_id]
         self.stop_holding(entry, status or counted_status(entry.payload, account, movement), by, reason)
-        movement.date_state, movement.counted_on = COUNTS_TODAY, business_date(None, self.now)
+        movement.date_state, movement.counted_on = COUNTS_TODAY, self.today(movement.account_id)
         self.add([movement])
 
     def stop_holding(self, entry: HeldEntry, status: str, by: str, reason: str) -> None:
@@ -203,7 +229,7 @@ class Day:
 
     def held_debits(self, account_id: int) -> dict[str, Decimal]:
         return held_debits([h for h in self.held.values() if h.movement.account_id == account_id],
-                           business_date(None, self.now))
+                           self.today(account_id))
 
     # --- matching ---
 
@@ -281,11 +307,11 @@ class Day:
         return m.direction == "out" or m.status in USABLE_IN
 
     def is_earlier_day(self, m: Movement) -> bool:
-        return m.booking_date is not None and m.booking_date < business_date(None, self.now)
+        return m.booking_date is not None and m.booking_date < self.today(m.account_id)
 
     def figures(self, account_id: int) -> dict[str, Decimal]:
         """The three figures that are never mixed. Always: bank balance = usable + under review - held debits."""
-        today, review, debits = business_date(None, self.now), Decimal(0), Decimal(0)
+        today, review, debits = self.today(account_id), Decimal(0), Decimal(0)
         for m in self.movements:
             if m.account_id == account_id:
                 review += (m.amount if m.direction == "in" else -m.amount) - self.usable(m)
@@ -298,6 +324,22 @@ class Day:
                 "held_debits": debits,
                 "committed": sum((f.remaining for f in self.open_flows(account_id, "in") if f.kind == "funding"),
                                  Decimal(0))}
+
+    def missing_rows(self, account_id: int) -> MissingRows:
+        """How many rows of this account wait in quarantine. While there are some, its data is not complete."""
+        return missing_rows(self.waiting_rows, self.reference.accounts[account_id].code)
+
+    def old_opening(self, account_id: int) -> date | None:
+        """The date of an opening balance that is not of today. Then the balance leaves out the days in between."""
+        dated = self.reference.accounts[account_id].opening_balance_date
+        return dated if dated and dated != self.today(account_id) else None
+
+    def data_origin(self, account_id: int) -> str:
+        """Real, made-up, or mixed when the simulated bank and your own files both moved money on this account."""
+        found = {LOADED if self.reference.accounts[account_id].source == LOADED else MADE_UP}
+        found |= {MADE_UP if row.message.startswith("SIM-") else LOADED for row in self.entries.rows
+                  if row.account_id == account_id}
+        return MIXED if len(found) > 1 else REAL if LOADED in found else MADE_UP
 
     def statement_result(self, account_id: int) -> Statement | None:
         """The newest statement that could be checked. One without a result does not clear an earlier failure."""

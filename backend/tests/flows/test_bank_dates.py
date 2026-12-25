@@ -276,14 +276,18 @@ def test_52_an_unclear_debit_warns_and_blocks_accepting_the_risk(bank):
     assert not wait["available"] and "must be checked first" in wait["why_not"]
 
 
-def test_53_one_old_row_stops_the_whole_csv_file(bank):
+def test_53_an_old_row_is_held_and_the_good_rows_load(bank):
+    """Phase 6 changed this. Before, one old row stopped the whole file. The old row still never counts."""
     names = "bank_reference,reference,account,counterparty,direction,amount,currency,date,time"
     row = "{},{},CUSTODY-USD-1,Marlow Savings,in,5000000.00,USD,{},12:50"
     data = "\n".join([names, row.format("A-1", "EXT-1001", bank.today), row.format("A-2", "OLD-1", bank.yesterday)])
     movements = len(bank.demo.rows(Movement))
     answer = load_file("bank_movements", "a.csv", data.encode(), "1,234.56")
-    assert not answer["saved"] and [(p["row"], p["column"]) for p in answer["problems"]] == [(3, "date")]
-    assert (bank.receipt(), bank.balance(), len(bank.demo.rows(Movement))) == ("open", OPENING, movements)
+    assert (answer["saved"], answer["new"], answer["needs_answer"], answer["problems"]) == (True, 2, 1, [])
+    assert (bank.receipt(), bank.balance(), len(bank.demo.rows(Movement))) == (
+        "settled", OPENING + 5_000_000, movements + 2)
+    old = bank.demo.rows(Movement, Movement.reference == "OLD-1")[0]
+    assert (old.status, old.date_state, old.counted_on) == ("held", "HELD_PRIOR_DAY", None)
 
 
 # --- the fix itself ---

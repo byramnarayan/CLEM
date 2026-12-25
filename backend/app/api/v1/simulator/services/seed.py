@@ -6,6 +6,7 @@ Purpose: Creates the made-up bank. Reference data is made once. The demo day can
 Moved:   from app/simulator/seed.py. Only the imports changed.
 """
 from datetime import timedelta
+from decimal import Decimal
 
 import numpy as np
 from sqlalchemy import func, select, text
@@ -39,6 +40,7 @@ from app.models import (
     UnscheduledDay,
     User,
 )
+from app.models.reference import MADE_UP
 from app.reference_cache import reference_cache
 
 # Cleared by a reset. Users, settings, feedback and trained models are kept.
@@ -91,8 +93,12 @@ def add_new_settings(session: Session) -> None:
 
 def start_day(session: Session, name: str = "usual") -> None:
     """Clear the last demo day and plan a new one, one of day_plan.DEMO_DAYS. The caller then moves the clock."""
-    tables = ", ".join(f'{SCHEMA}."{name}"' for name in DAY_TABLES)
+    # Approved accounts and past history point at the files that brought them, so those files stay.
+    tables = ", ".join(f'{SCHEMA}."{name}"' for name in DAY_TABLES if name != "source_file")
     session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY"))
+    session.execute(text(f"DELETE FROM {SCHEMA}.quarantine_row WHERE file_id IN "
+                         f"(SELECT id FROM {SCHEMA}.source_file WHERE NOT kept)"))
+    session.execute(text(f"DELETE FROM {SCHEMA}.source_file WHERE NOT kept"))
     session.expire_all()
     # What happened on an earlier demo day must not change today's worked example.
     session.execute(text(f"DELETE FROM {SCHEMA}.receipt_history WHERE source = 'observed'"))
@@ -101,8 +107,10 @@ def start_day(session: Session, name: str = "usual") -> None:
         party.tolerance_minutes = usual.get(party.name, party.tolerance_minutes)
     session.flush()
     day = local_today()
-    for account in session.scalars(select(Account)):
-        account.opening_balance_date = day
+    first = {code: opening for code, _, _, opening, _, _ in ACCOUNTS}
+    for account in session.scalars(select(Account).where(Account.source == MADE_UP)):
+        account.opening_balance_date = day  # a loaded account keeps the date that its bank gave
+        account.opening_balance = Decimal(first.get(account.code, account.opening_balance))
     session.flush()
     reference_cache.changed(session)
     reference = reference_cache.get(session)

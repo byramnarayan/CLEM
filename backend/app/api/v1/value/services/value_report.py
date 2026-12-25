@@ -38,12 +38,19 @@ def value_today() -> dict:
     figures = totals(values)
     return {
         "now": day.now,
+        "origin": _origin(day, cases.values()),
         "totals": figures,
         "explain": value_explained(figures, day.settings),
         "cases": [{**_row(v), **_people(day, cases[v.facts.case_id], v.facts.payment_id,
                                              versions[v.facts.case_id, v.facts.payment_id])} for v in values],
         "holds": [_hold(day, c) for c in cases.values() if c.type == "wrong_amount" and c.id in day.cards],
     }
+
+
+def _origin(day: Day, cases) -> str:
+    """Real, mixed or made-up: where the money of these cases was seen."""
+    found = {day.data_origin(c.account_id) for c in cases if c.account_id}
+    return found.pop() if len(found) == 1 else "mixed" if found else "made-up"
 
 
 def _facts(day: Day, case: Case, link: CasePayment, cards: list[tuple[int, dict]]) -> CaseFacts:

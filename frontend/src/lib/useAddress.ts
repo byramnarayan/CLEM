@@ -1,6 +1,5 @@
 /**
- * File:    src/features/facts/services/useAddress.ts
- * Feature: facts
+ * File:    src/lib/useAddress.ts
  * Purpose: Keeps the open tab, the filters and the open entry in the web address, so a view can be shared.
  */
 import { useSearchParams } from "next/navigation";

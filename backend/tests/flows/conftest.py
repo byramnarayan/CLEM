@@ -4,10 +4,11 @@ from sqlalchemy import select, text
 from app.api.v1.cases.services import approval as decide
 from app.api.v1.cases.services import review
 from app.api.v1.simulator.services.demo_buttons import play
-from app.api.v1.simulator.services.seed import seed_reference
+from app.api.v1.simulator.services.seed import DAY_TABLES, seed_reference
 from app.core.clock import at_local, zone
 from app.core.database import session_scope
-from app.models import Case, CaseEvent, DecisionCard, ExpectedFlow, Outcome, Proposal, User
+from app.models import AppState, Case, CaseEvent, DecisionCard, ExpectedFlow, Outcome, Proposal, User
+from app.reference_cache import reference_cache
 from app.setup import new_demo_day, upgrade_tables
 from app.worker.engine import change_bank_plan, change_now, changing, move_clock, read_clock
 
@@ -85,11 +86,30 @@ def database():
         seed_reference(session)
 
 
+def forget_own_data(session) -> None:
+    """Accounts, banks and history of an earlier test. A new demo day keeps them, so a test must remove them."""
+    if not session.scalar(text("SELECT EXISTS (SELECT FROM clem.source_file WHERE kept) OR "
+                               "EXISTS (SELECT FROM clem.reference_change)")):
+        return
+    tables = ", ".join(f'clem."{name}"' for name in (*DAY_TABLES, "reference_change", "quarantine_row",
+                                                     "counterparty_alias"))
+    clock = session.scalar(text("SELECT value FROM clem.app_state WHERE key = 'clock'"))
+    session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY"))
+    session.add(AppState(key="clock", value=clock))
+    session.execute(text("DELETE FROM clem.receipt_history WHERE source <> 'synthetic'"))
+    session.execute(text("DELETE FROM clem.unscheduled_day WHERE source = 'loaded'"))
+    session.execute(text("DELETE FROM clem.account WHERE source = 'loaded'"))
+    session.execute(text("DELETE FROM clem.counterparty WHERE source = 'loaded'"))
+    session.execute(text("DELETE FROM clem.feed WHERE by_file"))
+    reference_cache.changed(session)
+
+
 @pytest.fixture
 def demo(database) -> DemoDay:
     with changing() as session:
         session.execute(text("TRUNCATE clem.feedback, clem.feedback_result, clem.model_version, "
                              "clem.limit_suggestion, clem.setting_change RESTART IDENTITY CASCADE"))
         session.execute(text("DELETE FROM clem.setting WHERE version > 1"))
+        forget_own_data(session)
     new_demo_day()
     return DemoDay()

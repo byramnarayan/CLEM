@@ -52,6 +52,7 @@ def past_delays(shot: Snapshot) -> list[dict]:
         return []
     return [{
         "id": f"HIST-{party_id}", "bank": shot.party(party_id), "what_this_is": "history before today",
+        "where_it_comes_from": f"{shot.day.reference.delays_from(party_id)} history",
         "receipts_on_earlier_days": len(delays),
         "within_30_minutes": sum(d <= 30 for d in delays),
         "31_to_90_minutes": sum(30 < d <= 90 for d in delays),

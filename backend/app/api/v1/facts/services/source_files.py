@@ -22,3 +22,11 @@ def save_file(session: Session, data: bytes, name: str, kind: str, by: str, now:
     session.add(file)
     session.flush()
     return file, False
+
+
+def list_files(session: Session) -> list[dict]:
+    """The newest first. A file of an earlier demo day is gone, but one with accounts or history stays."""
+    return [{"id": f.id, "name": f.name, "format": f.format, "loaded_by": f.loaded_by, "loaded_at": f.loaded_at,
+             "fingerprint": f.fingerprint, "rows": f.rows_read, "loaded": f.rows_loaded,
+             "quarantined": f.rows_quarantined}
+            for f in session.scalars(select(SourceFile).order_by(SourceFile.id.desc()).limit(100))]

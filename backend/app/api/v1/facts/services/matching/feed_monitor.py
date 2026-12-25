@@ -18,6 +18,8 @@ def check_feeds(feeds: list[Feed], now: datetime) -> list[tuple[Feed, str]]:
     """Updates each feed and returns the ones that changed."""
     changed = []
     for feed in feeds:
+        if feed.by_file:
+            continue  # people load these files, so there is no signal that could stop
         state = feed_state(feed, now)
         if state != feed.state:
             feed.state = state

@@ -16,6 +16,7 @@ from app.api.v1.facts.services.entry_check import (
     HELD_POSSIBLE_COPY,
     HELD_PRIOR_DAY,
     HELD_UNCLEAR,
+    HELD_UNKNOWN_BANK,
     HELD_VALUE_DATE,
     WHY,
 )
@@ -27,7 +28,7 @@ NOT_COUNTED = "not_counted"  # a person decided that this money must not be adde
 REVERSAL = "reversal"  # the bank cancelled an earlier entry. It counts when that entry counts
 REVERSED = "reversed"  # it was cancelled before it ever counted
 # A debit like this blocks "Wait and accept the risk".
-CHECK_FIRST = (HELD_UNCLEAR, HELD_VALUE_DATE, HELD_CONFLICT, HELD_POSSIBLE_COPY)
+CHECK_FIRST = (HELD_UNCLEAR, HELD_VALUE_DATE, HELD_CONFLICT, HELD_POSSIBLE_COPY, HELD_UNKNOWN_BANK)
 
 
 @dataclass

@@ -23,7 +23,7 @@ export function dateTime(value: string): string {
   }).format(new Date(value));
 }
 
-/** A calendar date without a time, such as a review date. */
+/** A calendar date without a time, such as a review date or the day of an opening balance. */
 export function date(value: string): string {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value));
 }

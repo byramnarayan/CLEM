@@ -81,6 +81,9 @@ def plan_shown(plan: dict) -> dict:
     order = sorted((r for r in plan["payments"] if at_risk(r)), key=rank)
     return {"account_id": plan["account_id"], "account": plan["account"], "currency": plan["currency"], "payments": [{
         **row["inputs"]["payment"], **{name: row["result"].get(name) for name in SHOWN}, "at_risk": at_risk(row),
+        "history": [{name: fact[name] for name in ("party", "history", "history_cases")}
+                    for fact in row["inputs"]["arrival_facts"] if fact.get("history")],
+        "forecast_history": row["inputs"].get("forecast_history"),
         "due_now": row["result"]["advice"] in DUE_NOW, "rank": order.index(row) + 1 if row in order else None,
     } for row in plan["payments"]]}
 

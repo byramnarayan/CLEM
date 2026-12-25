@@ -15,11 +15,12 @@ def spare_accounts(day: Day, account_id: int) -> list[dict]:
     """Cash we can move from each of our other accounts in the same currency, the most first."""
     mine, found = day.reference.accounts[account_id], []
     for other in day.reference.accounts.values():
-        if other.id == mine.id or other.currency != mine.currency or not other.may_move or not day.feed_ok(other.id):
+        if other.id == mine.id or other.currency != mine.currency or not other.may_move or not day.feed_ok(other.id) \
+                or day.missing_rows(other.id).movements or day.old_opening(other.id):
             continue
-        # The account keeps its safety buffer and enough for all its own payments.
+        # The account keeps its safety buffer, its own minimum balance and enough for all its own payments.
         leaving = sum((f.remaining for f in day.open_flows(other.id, "out")), Decimal(0))
-        spare = day.balance(other.id) - leaving - day.setting("cash_buffer")
+        spare = day.balance(other.id) - leaving - day.setting("cash_buffer") - (other.minimum_balance or 0)
         forecast = day.forecasts.get(other.id)
         if forecast:  # plan for the low end of the forecast
             spare += Decimal(str(round(min(0.0, sum(s["low"] for s in forecast.slots)), 2)))

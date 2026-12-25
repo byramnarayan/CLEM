@@ -5,7 +5,7 @@ Purpose: What each request must contain. FastAPI rejects anything else.
 """
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -24,6 +24,23 @@ class EntryAnswer(BaseModel):
 
 
 class StatementAnswer(BaseModel):
+    reason: str = Field(default="", max_length=1000)
+
+
+class RowFilters(BaseModel):
+    state: Literal["", "waiting", "corrected", "replaced", "dismissed"] = "waiting"
+    kind: str = Field(default="", max_length=20)
+    account: str = Field(default="", max_length=40)
+    file_id: int | None = None
+    search: str = Field(default="", max_length=80)
+
+
+class RowFix(BaseModel):
+    values: dict[str, Annotated[str, Field(max_length=200)]] = Field(max_length=20)
+
+
+class RowsDismissed(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=5000)
     reason: str = Field(default="", max_length=1000)
 
 

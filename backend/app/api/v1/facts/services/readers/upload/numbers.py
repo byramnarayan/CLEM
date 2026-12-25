@@ -16,6 +16,21 @@ FORMATS = {
 LARGEST = Decimal(10) ** 15
 
 
+def read_signed(value: object, number_format: str) -> Decimal | None:
+    """The same, for an amount that can be below zero."""
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        found = read_amount(abs(value), number_format)
+        return -found if found is not None and value < 0 else found
+    text = str(value).strip()
+    found = read_amount(text.removeprefix("-"), number_format)
+    return -found if found is not None and text.startswith("-") else found
+
+
+def write_number(value: object, number_format: str) -> str:
+    """A number of Excel as text that `read_signed` reads back."""
+    return str(value).replace(".", FORMATS[number_format][2])
+
+
 def read_amount(value: object, number_format: str) -> Decimal | None:
     """Returns None when the value does not fit the format. It never guesses."""
     if isinstance(value, bool):
