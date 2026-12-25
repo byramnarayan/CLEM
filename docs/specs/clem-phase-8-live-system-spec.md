@@ -13,6 +13,8 @@ What was built in another way than written below:
 - **C9: changing or cancelling one payment for one day** works for every open payment of the plan, and also needs a senior.
 - **D2 is strict.** A holiday or payday that was loaded today is not used in the test of an earlier day. So load holidays early.
 - **D6: a failed monthly test** shows a red note on the Proof screen for the model owner. It opens no case.
+- **D: two words for each day, and the newest 120 days.** With seven separate series and 250 days, one forecast took 17 seconds and everybody had to wait.
+  Now it takes about 3.
 - **D: migration 0014 is there from the start**, because the test results must be saved. Everything stays off until a test passes and two people agree.
 
 You decided: a separate Admin role, and this order of work:

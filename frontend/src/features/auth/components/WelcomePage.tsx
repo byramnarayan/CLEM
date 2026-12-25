@@ -62,7 +62,7 @@ export function WelcomePage() {
         <form className="stack" onSubmit={send}>
           <h1>Choose your password</h1>
           <p className="soft">You need the code with 6 digits. The person who approved you tells you the code.</p>
-          <label>Code<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.trim())} required autoFocus title="6 digits" /></label>
+          <label>Code<input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.trim())} required autoFocus title="6 digits" /></label>
           <label>New password<input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
           <p className="small soft">Use at least 12 characters. A few words together are easy to remember. Do not use your name.</p>
           <label>The same password again<input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required /></label>

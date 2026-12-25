@@ -707,7 +707,8 @@ check, results, open again, cards, clocks.
 - Repeating payouts are added at each new day with the reference `REP-<number>-<date>` (`facts/services/repeating.py`). When the plan holds the same
   payment, a person is asked. Until then money that leaves counts twice, and money that comes counts once (`facts/services/same_payout.py`).
 - The forecast may know the weekday, month ends, holidays, closed partner countries and paydays (`estimates/services/covariates.py`). It is off until the test
-  on real days passes (`proof/services/covariate_score.py`), the model owner asks, and a senior agrees.
+  on real days passes (`proof/services/covariate_score.py`), the model owner asks, and a senior agrees. Chronos gets this as two words for each day and reads
+  the newest 120 days, because each series more makes it slower, and people wait for the forecast. The test of one account can run for an hour or more.
 
 ### One entry in several messages
 
@@ -1018,13 +1019,13 @@ Numbers in test names, such as `test_64_...`, are the test numbers in `docs/clem
 
 ### Latest result
 
-Run on 2026-12-25 with the Phase 6 code, on a local temporary PostgreSQL:
+Run on 2026-12-25 with the Phase 8 code, on a local temporary PostgreSQL:
 
 | Check | Result |
 |---|---|
-| Backend tests | 578 pass. In the full run 577 passed, and one could not connect to the busy test database in time. Its file passed when it ran again |
+| Backend tests | 645 passed, run in four parts |
 | Backend style (Ruff) | No problems |
-| Frontend tests | 52 passed, in 12 files |
+| Frontend tests | 58 passed, in 15 files |
 | Frontend types (`tsc`) | No problems |
 
 The production build (`npm run build`) passed too.
@@ -1123,7 +1124,8 @@ The phase that will fix it is in `docs/clem-spec.md`.
 |---|---|---|
 | While the account plan is off, the borrowing limit is not reduced by loans that were approved earlier today | `cost_calculator.py`, `funding_plan.py` | 5, right in the plan |
 | Cards, costs and plans use floating point numbers, rounded to cents. Balances are exact | `decision/services/` | 5 |
-| The calendars know weekends and hours, but no bank holidays | `models/reference.py` | |
+| A calendar knows a holiday only when a senior loaded it. The position says when a year has none | `facts/services/open_days.py` | |
+| A live system reads all closed cases every minute, so it gets slower over many months | `worker/day.py` | |
 | Only US dollar accounts | `reference_rows.py` | |
 | Amounts and times still go to the AI provider. Names and references are hidden, but a bank or person that CLEM does not know, written in free text, is not | `agent/services/masking.py` | |
 
@@ -1134,15 +1136,16 @@ The phase that will fix it is in `docs/clem-spec.md`.
   (`api/deps.py`). Run one backend.
 - **A changed reversal:** when a reversal comes again with another amount, a person can only keep the first one. The same is true for an entry that was reversed
   before the change came (`_can_replace()` in `cases/services/opening_question.py`).
-- **After migrations 0007 to 0010, older code does not start** on the same database. Undo the migration first.
+- **After migrations 0007 to 0014, older code does not start** on the same database. Undo the migration first.
 - **Undoing migration 0006** deletes the table `proposal_result`. The contact names and the answers of lenders are lost, without a saved copy.
-- **A new day needs demo mode.** With `DEMO_MODE` off, there is no way to start a new day, and the clock stays on the day of the last reset (`setup.py`).
+- **A demo database needs demo mode.** With `CLEM_KIND=demo` and `DEMO_MODE` off, the clock stands still. Real days need a live system with its own database.
 - **In demo mode, any signed-in person can move the clock and press demo buttons.**
 - **The 20 mornings on the Proof page were written by the CLEM team,** not by an outside person.
 - **The database does not check every status word.** Allowed values are only in the code and its comments (`backend/app/models/`).
-- **Demo sign-in:** all users share one password. A real bank needs its own sign-in.
+- **Demo sign-in:** the demo people share one password. People who were added have their own. A bank may want its own sign-in (SSO), which is not built.
 - **Payments on your own accounts are simulated.** The simulated bank pays them. A receipt on your account arrives only when you load it.
-- **The demo has one senior.** What the senior loads, another senior must approve, so load as the data owner or the analyst.
+- **The demo starts with one senior.** What a senior loads, another senior must approve. Holidays can only be loaded by a senior, so add a second senior first
+  (Settings, People).
 - **The demo bank is made up.** How exact CLEM is with the data of a real bank is not known.
 
 ### Not checked yet
