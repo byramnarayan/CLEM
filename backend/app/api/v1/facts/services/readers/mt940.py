@@ -15,6 +15,7 @@ from app.api.v1.facts.services.readers.base import (
     EntryRefs,
     NormalEvent,
     StatementPage,
+    quiet_day,
     real_reference,
 )
 
@@ -128,7 +129,9 @@ def parse_mt(text: str, source: str) -> list[NormalEvent]:
                                    reversal=found["side"] in ("RC", "RD")),
                 )
             )
+    page_of_all = _page(single, events)
+    if not events and page_of_all:
+        return [quiet_day(source, f"{statement}/{page}", account, page_of_all)]
     if not events:
         raise BadMessage("No cash entries were found.")
-    page_of_all = _page(single, events)
     return [replace(event, statement=page_of_all) for event in events]

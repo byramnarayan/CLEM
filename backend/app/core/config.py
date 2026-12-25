@@ -1,6 +1,7 @@
 """All settings come from environment variables or the .env file. See .env.example."""
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,7 +18,18 @@ class Settings(BaseSettings):
     display_currency: str = "USD"
     cookie_secure: bool = False
     log_level: str = "INFO"
+    clem_kind: Literal["demo", "live"] = "demo"  # chosen once for a database, and never changed
+    app_url: str = "http://localhost:3000"  # where people open CLEM. The links in emails start with it
     demo_mode: bool = False  # allows everything in "Demo controls": the clock, the buttons and a new day
+
+    # Email (optional). Without it, the Admin passes on the link for a new password.
+    mail_server: str = ""
+    mail_port: int = 587
+    mail_username: str = ""
+    mail_password: str = ""
+    mail_from: str = ""
+    mail_use_tls: bool = True
+    mail_daily_limit: int = 50
 
     # Language model (optional). Any of the three keys may be empty.
     groq_api_key_1: str = ""

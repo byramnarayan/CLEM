@@ -50,7 +50,7 @@ def question_for(day: Day, case: Case) -> dict | None:
     if entry is None or case.step == CLOSED:
         return None
     account = day.reference.accounts[entry.movement.account_id]
-    return {"question": QUESTION, "account": account.name, "opening_balance": float(account.opening_balance),
+    return {"question": QUESTION, "account": account.name, "opening_balance": float(day.opening(account.id)),
             "entry": entry.shown(account)}
 
 
@@ -73,7 +73,7 @@ def answer_question(pipeline: Pipeline, user: User, case_id: int, answer: str) -
         raise Conflict("This case has no held entry, so there is nothing to answer.")
     account = day.reference.accounts[entry.movement.account_id]
     said = (f"{QUESTION} {MEANING[answer]}. The opening balance was "
-            f"{show_money(account.opening_balance, account.currency)}.")
+            f"{show_money(day.opening(account.id), account.currency)}.")
     evidence = [f"MV-{entry.movement.id}"]
     if answer == NOT_SURE:
         day.set_status(entry.movement, HELD, user.name, said)

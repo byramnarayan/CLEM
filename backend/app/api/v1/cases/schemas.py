@@ -21,6 +21,11 @@ class OpeningAnswer(BaseModel):
     answer: str = Field(pattern="^(yes|no|not_sure)$")
 
 
+class DifferenceAnswer(BaseModel):
+    answer: str = Field(pattern="^(bank|clem)$")
+    reason: str = Text
+
+
 class Propose(BaseModel):
     card_version: int
     plan_version: int | None = None  # needed while one plan for each account decides

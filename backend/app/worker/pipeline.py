@@ -40,6 +40,7 @@ from app.api.v1.facts.services.entry_check import (
 from app.api.v1.facts.services.held_entries import HELD, HeldEntry, change_status
 from app.api.v1.facts.services.matching.feed_monitor import check_feeds
 from app.api.v1.facts.services.matching.matcher import Share, match_movements
+from app.api.v1.facts.services.openings import compare_openings
 from app.api.v1.facts.services.reversals import link_reversals
 from app.core.clock import show_time
 from app.core.money import show_money
@@ -61,6 +62,7 @@ class Pipeline:
         self.day.now = now
         self._feeds(now)
         self._held(now)
+        compare_openings(self)
         self._match(now)
         link_reversals(self, now)
         self._late_receipts(now)
@@ -98,6 +100,10 @@ class Pipeline:
             today = business_date(account, now)
             if m.date_state == HELD_UNKNOWN_BANK:
                 self._bank_known_now(entry, today, now)
+            elif m.date_state == HELD_PRIOR_DAY and self.day.not_in_opening(m):
+                self._came_a_day_late(entry, today, now)
+            elif m.date_state == HELD_VALUE_DATE and m.value_date <= today and self.day.not_in_opening(m):
+                self.day.count_held(entry, SYSTEM, "Its value date is here, and CLEM did not count it before.")
             elif m.date_state == HELD_FUTURE and is_reached(m.booked_at, m.booking_date, account, now):
                 if self._unknown_bank(entry):
                     m.date_state = HELD_UNKNOWN_BANK
@@ -113,6 +119,20 @@ class Pipeline:
                     f"{m.reference} was booked on {m.booking_date} for use from {m.value_date}. It "
                     "may already be in the opening balance, so CLEM did not add it. A person must decide.",
                     [f"MV-{m.id}", f"EV-{m.event_id}"], account_id=m.account_id, movement_id=m.id)
+
+    def _came_a_day_late(self, entry: HeldEntry, today: date, now: datetime) -> None:
+        """Many banks send the statement of a day on the next morning. CLEM worked out the opening balance without this
+        entry, so it counts today, once."""
+        m = entry.movement
+        if self._unknown_bank(entry):
+            m.date_state = HELD_UNKNOWN_BANK
+            change_status(self.session, m, HELD, SYSTEM, now, WHY[HELD_UNKNOWN_BANK])
+        elif m.value_date and m.value_date > today:
+            m.date_state = HELD_VALUE_DATE
+            change_status(self.session, m, HELD, SYSTEM, now, WHY[HELD_VALUE_DATE])
+        else:
+            self.day.count_held(entry, SYSTEM, f"It is of {m.booking_date} and came late. CLEM worked out the opening "
+                                               "balance without it, so it counts today.")
 
     def _unknown_bank(self, entry: HeldEntry) -> bool:
         name = entry.payload.get("counterparty")
@@ -359,7 +379,7 @@ class Pipeline:
         """One case for each problem. Returns nothing when it is already known."""
         if key in self.day.cases:
             return None
-        owner = self.day.reference.first_user(role or OWNER_ROLE[kind])
+        owner = self.day.owner_for(role or OWNER_ROLE[kind])
         case = Case(id=self.day.ids.next(Case), key=key, type=kind, title=title[:200], step=DETECTED, owner_id=owner.id,
                     opened_at=now, features={}, critical=False, critical_by="rule",
                     priority=Decimal(0), reminded=False, escalated=False, **links)
@@ -422,7 +442,7 @@ class Pipeline:
         """No mix of sources is enough, so a person with more authority must take over now."""
         if case.escalated:
             return
-        senior = self.day.reference.first_user("senior")
+        senior = self.day.owner_for("senior")
         case.escalated, case.owner_id = True, senior.id
         missing = show_money(result["missing"], self._currency(case.account_id))
         record(self.session, case, "escalated", SYSTEM, now,

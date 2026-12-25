@@ -40,14 +40,14 @@ from app.models import (
     UnscheduledDay,
     User,
 )
-from app.models.reference import MADE_UP
+from app.models.reference import LOADED, MADE_UP
 from app.reference_cache import reference_cache
 
 # Cleared by a reset. Users, settings, feedback and trained models are kept.
 DAY_TABLES = ("investigation", "outcome", "case_event", "case_payment",
               "proposal_result", "proposal", "plan_case", "plan", "decision_card", "case", "match",
               "bank_message", "payment_instruction", "movement_change", "movement", "expected_flow", "event",
-              "statement", "source_file",
+              "account_day", "statement", "source_file",
               "forecast", "sim_event", "app_state")
 
 
@@ -82,6 +82,32 @@ def seed_reference(session: Session) -> bool:
                             approved_by="Setup", valid_from=now) for s in CATALOGUE.values())
     session.flush()
     return True
+
+
+OUR_BANK = "Our bank"  # funding between our own accounts
+
+
+def seed_live(session: Session) -> bool:
+    """A live system starts with its settings and its clock, and with nothing else. Returns False when it exists."""
+    if session.scalar(select(AppState.key).where(AppState.key == "clock")):
+        return False
+    now = real_now()
+    session.add(Counterparty(name=OUR_BANK, group_name="own accounts", clearing_agent=OUR_BANK, tolerance_minutes=5,
+                             source=LOADED))
+    session.add(AppState(key="clock", value={"now": now.isoformat(), "running": True, "speed": 1,
+                                             "started": now.isoformat()}))
+    session.add(AppState(key=PLANNER, value={"on": False}))
+    session.add(AppState(key="broken_feeds", value={"codes": []}))
+    session.flush()
+    return True
+
+
+def add_new_people(session: Session) -> None:
+    """A newer CLEM can bring a new demo person. They get the password that the others already have."""
+    known = {u.username: u for u in session.scalars(select(User).where(User.email.is_(None)))}
+    session.add_all(User(username=u, name=n, role=r, password_hash=next(iter(known.values())).password_hash)
+                    for u, n, r in PEOPLE if known and u not in known)
+    session.flush()
 
 
 def add_new_settings(session: Session) -> None:

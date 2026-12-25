@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from app.core.database import read_together
 from app.models import Event, Match, Proposal
-from app.worker.day import Day
+from app.worker.day import Day, signed
 from app.worker.engine import read_clock
 
 
@@ -40,8 +40,10 @@ def bank_balances(facts: CheckFacts) -> dict[int, Decimal]:
     expected is under review, so it is left out."""
     totals = defaultdict(Decimal)
     for m in facts.day.movements:
-        if facts.day.counts(m):
+        if m.id in facts.day.carried:  # the whole entry is in the opening balance, so only what is not usable goes off
+            totals[m.account_id] += facts.day.usable(m) - signed(m)
+        elif facts.day.counts(m):
             said = facts.booked.get(m.event_id)
             amount = Decimal(str(said["amount"])) - m.excess_amount if said else Decimal(0)
             totals[m.account_id] += amount if m.direction == "in" else -amount
-    return {a.id: a.opening_balance + totals[a.id] for a in facts.day.reference.accounts.values()}
+    return {a.id: facts.day.opening(a.id) + totals[a.id] for a in facts.day.reference.accounts.values()}

@@ -16,7 +16,8 @@ def spare_accounts(day: Day, account_id: int) -> list[dict]:
     mine, found = day.reference.accounts[account_id], []
     for other in day.reference.accounts.values():
         if other.id == mine.id or other.currency != mine.currency or not other.may_move or not day.feed_ok(other.id) \
-                or day.missing_rows(other.id).movements or day.old_opening(other.id):
+                or day.missing_rows(other.id).movements or day.old_opening(other.id) \
+                or day.opening_problem(other.id) or day.file_late(other.id):
             continue
         # The account keeps its safety buffer, its own minimum balance and enough for all its own payments.
         leaving = sum((f.remaining for f in day.open_flows(other.id, "out")), Decimal(0))

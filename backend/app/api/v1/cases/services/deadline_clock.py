@@ -13,7 +13,7 @@ from app.models import Case, Proposal
 from app.worker.day import Day
 
 DEFAULT_MINUTES = {"duplicate": 60, "unusual_cash": 60, "overpayment": 60, "feed_silent": 30, "late_receipt": 60,
-                   "wrong_amount": 60}
+                   "wrong_amount": 60, "opening_differs": 60}
 
 
 def _start(case: Case, ends: datetime, label: str) -> None:
@@ -75,10 +75,12 @@ def check_clock(day: Day, case: Case, now: datetime) -> None:
     ends = show_time(case.clock_ends_at)
     if now > case.clock_ends_at:
         if not case.escalated:
-            senior = day.reference.first_user("senior")
+            senior = day.owner_for("senior")
             missed = "did not answer" if waiting else "did not finish"
+            found = f"Found late, because CLEM was off: this ended at {ends}" if day.was_off \
+                else f"{who} {missed} by {ends}"
             record(day.session, case, "escalated", SYSTEM, now,
-                   f"{who} {missed} by {ends}. {senior.name} now owns this case. CLEM took no action itself.")
+                   f"{found}. {senior.name} now owns this case. CLEM took no action itself.")
             case.escalated, case.owner_id = True, senior.id
         return
     if not case.reminded and now >= case.clock_ends_at - reminder_time(day, case) and now > case.opened_at:

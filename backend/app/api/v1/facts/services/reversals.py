@@ -23,6 +23,8 @@ from app.core.money import show_money
 from app.models import Case, ExpectedFlow, Movement, ReceiptHistory
 from app.worker.day import Day
 
+NEVER_USABLE = ("suggested", "duplicate", "unexpected")
+
 
 def link_reversals(pipeline, now: datetime) -> None:
     """After matching, so that a credit and its reversal in one file are handled in the right order."""
@@ -72,7 +74,9 @@ def _undo(pipeline, entry: Movement, first: Movement, left: Decimal, now: dateti
     day.set_status(entry, REVERSAL, SYSTEM, f"It cancels MV-{first.id}.")
     if waiting and not day.is_earlier_day(first):
         return  # a part of a held entry. Both count from the same moment
-    if waiting or first.counted_on is None or first.counted_on < today:
+    earlier = first.counted_on is None or first.counted_on < today and not (
+        day.live and first.status in NEVER_USABLE)  # a live system keeps such money until it is explained
+    if waiting or earlier:
         pipeline.open_case(
             f"reversed:{entry.id}", "unusual_cash", f"The bank took back {money} of an earlier day"
             if entry.direction == "out" else f"A payment of {money} from an earlier day was returned", now,
@@ -80,7 +84,7 @@ def _undo(pipeline, entry: Movement, first: Movement, left: Decimal, now: dateti
             role="treasurer", account_id=entry.account_id, movement_id=entry.id)
         return
     usable = day.counts(first)
-    never_usable = first.status in ("suggested", "duplicate", "unexpected")
+    never_usable = first.status in NEVER_USABLE
     day.set_status(first, REVERSED if never_usable and left == 0 else first.status, SYSTEM, why)
     if entry.direction == "in":
         pipeline.open_case(

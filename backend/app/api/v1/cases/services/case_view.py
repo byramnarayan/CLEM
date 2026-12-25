@@ -4,6 +4,8 @@ Feature: Case handling (5)
 Purpose: Builds what the case screens show.
 Moved:   from app/api/views/cases.py. Only the imports changed.
 """
+from datetime import date
+
 from sqlalchemy import select
 
 from app.api.v1.agent.services.agent_jobs import agent_jobs
@@ -23,6 +25,7 @@ from app.api.v1.decision.services.planner.saved_plans import funding_cases
 from app.api.v1.estimates.learning.services.features import LABELS
 from app.api.v1.estimates.learning.services.similar_cases import similar_correction
 from app.api.v1.estimates.learning.services.small_model import why
+from app.api.v1.facts.services.openings import opening_question
 from app.core.database import read_together
 from app.models import (
     BankMessage,
@@ -37,13 +40,17 @@ from app.models import (
     User,
 )
 from app.worker.day import Day, funding_references
+from app.worker.earlier import limits, today_of
 from app.worker.engine import active_model, read_clock
 
 FINISHED_LAST = {"closed": 1}
 
 
-def list_cases(day: Day) -> list[dict]:
-    rows = [case_row(day.reference, c, day.cards.get(c.id)) for c in day.cases.values()]
+def list_cases(day: Day, on: date | None = None) -> list[dict]:
+    """In a live system: the cases that were open on this day, or were closed on it."""
+    start, end = limits(on or today_of(day.now))
+    rows = [case_row(day.reference, c, day.cards.get(c.id)) for c in day.cases.values()
+            if not day.live or c.opened_at < end and (c.closed_at is None or c.closed_at >= start)]
     far = day.now.replace(year=9000)
     # Critical first, then the most important, then the clock that ends first.
     rows.sort(key=lambda r: (r["step"] == "closed", not r["critical"], -r["priority"], r["clock_ends_at"] or far,
@@ -53,7 +60,7 @@ def list_cases(day: Day) -> list[dict]:
 
 def case_detail(case_id: int, user: User, for_report: bool = False) -> dict:
     now = read_together(read_clock)[0]["now"]
-    day = Day(None, now)
+    day = Day(None, now, (case_id,))
     case = find_case(day, case_id)
     flow = day.flows.get(case.expected_id) if case.expected_id else None
     party_id = flow.counterparty_id if flow else None
@@ -108,6 +115,7 @@ def case_detail(case_id: int, user: User, for_report: bool = False) -> dict:
         } for f in day.open_funding(case) if day.not_confirmed(f)],
         "out_of_date": _why_out_of_date(day, proposals, events),
         "opening_question": question_for(day, case),
+        "opening_difference": opening_question(day, case),
         "timeline": [{"id": e.id, "move": e.move, "by": e.by, "at": e.at, "text": e.text,
                       "evidence": e.evidence} for e in events],
         "investigation": investigation_view(investigations[-1]) if investigations else None,
@@ -248,6 +256,7 @@ def _what_can_i_do(day: Day, case, card, user: User) -> dict:
         "confirm_funding": is_open and may(user, "confirm_funding")
         and any(day.not_confirmed(f) for f in day.open_funding(case)),
         "review": is_open and may(user, "review"),
+        "answer_difference": may(user, "check_statement") and opening_question(day, case) is not None,
         "dismiss": is_open and not held and may(user, "review") and not approved
         and (not case.critical or user.role == "senior"),
         "answer_opening": is_open and held and may(user, "review") and (not case.critical or user.role == "senior"),

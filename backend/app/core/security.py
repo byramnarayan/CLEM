@@ -28,12 +28,17 @@ def _signer() -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(get_settings().session_secret, salt="clem-login")
 
 
-def make_token(user_id: int) -> str:
-    return _signer().dumps({"id": user_id})
+NO_PASSWORD = hash_password(os.urandom(16).hex())  # nobody knows it
 
 
-def read_token(token: str) -> int | None:
+def make_token(user_id: int, session_number: int) -> str:
+    return _signer().dumps({"id": user_id, "session": session_number})
+
+
+def read_token(token: str) -> tuple[int, int] | None:
+    """The person, and the number of the session. A block, a new role or a new password ends older sessions."""
     try:
-        return int(_signer().loads(token, max_age=MAX_AGE_SECONDS)["id"])
+        found = _signer().loads(token, max_age=MAX_AGE_SECONDS)
+        return int(found["id"]), int(found.get("session", 0))
     except (BadSignature, KeyError, ValueError, TypeError):
         return None

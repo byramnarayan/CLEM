@@ -19,7 +19,7 @@ ACCOUNT = Column("account", "The account code, for example NOSTRO-USD-1")
 DIRECTION = Column("direction", "in for money we receive, out for money we pay")
 AMOUNT = Column("amount", "More than zero, in the number format you chose")
 CURRENCY = Column("currency", "The currency of the account, for example USD")
-DATE = Column("date", "The demo day, written as 2026-12-31")
+DATE = Column("date", "The day, written as 2026-12-31")
 TIME = Column("time", "The local time, written as 14:30")
 
 # Accounts, banks and other names. One mistake stops the whole file, and a second person must agree.
@@ -62,7 +62,9 @@ KINDS: dict[str, tuple[Column, ...]] = {
         Column("permitted_use", f"{USES[0]}, or {USES[1]} when its cash may not move to another account. "
                                 f"Empty means {USES[1]}", required=False),
         Column("calendar", "The code of its business day, for example IN or US. Empty means CLEM's own day",
-               required=False)),
+               required=False),
+        Column("file_due_by", "When the bank's file of the day must be here, for example 09:00. Empty means no fixed "
+                              "time", required=False)),
     "past_delays": (
         Column("bank", "The bank that paid: its name, or another name that CLEM knows"),
         Column("expected_time", "When the money was due, in local time, written as 2026-12-01 13:00"),

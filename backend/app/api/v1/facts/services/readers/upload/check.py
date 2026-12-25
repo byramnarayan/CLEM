@@ -50,7 +50,7 @@ def check_rows(kind: str, rows: list[Row], number_format: str, day: Day, loaded:
     """`loaded` holds what earlier files brought, by message id. The same row again is fine; a changed row is not."""
     result, bad = Checked(len(rows)), []
     first_row: dict[str, int] = {}
-    in_plan = {f.reference for f in day.flows.values()}
+    in_plan = {f.reference for f in day.flows.values()} | day.planned_before()
     for row in rows:
         reader = RowReader(row, day.reference, day.now, number_format)
         key_column, event = READERS[kind](reader)

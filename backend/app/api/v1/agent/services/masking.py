@@ -86,7 +86,7 @@ def full_mask(reference: Reference, references: list[str]) -> NameMask:
                      *(text for _, text in reference.aliases.values()),
                      *(a.correspondent for a in accounts)], references,
                     [*(a.code for a in accounts), *(a.name for a in accounts)],
-                    [u.name for u in reference.users.values()])
+                    [text for u in reference.users.values() for text in (u.name, u.email) if text])
 
 
 def known_references(session: Session) -> list[str]:

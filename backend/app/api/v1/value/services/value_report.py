@@ -5,6 +5,7 @@ Purpose: Collects today's cases, decisions and results for the business value sc
 Moved:   from app/value/service.py. Only the imports changed.
 """
 from collections import defaultdict
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -17,17 +18,26 @@ from app.core.database import read_together
 from app.core.money import money
 from app.models import Case, CasePayment, DecisionCard
 from app.worker.day import Day
+from app.worker.earlier import check_day, limits, today_of
 from app.worker.engine import read_clock
 
 
-def value_today() -> dict:
+def value_today(on: date | None = None) -> dict:
+    """In a live system a case counts once, on the day on which it was opened."""
     now, cards = read_together(
         read_clock,
         lambda s: list(s.execute(select(DecisionCard.case_id, DecisionCard.version, DecisionCard.result,
                                         DecisionCard.inputs["payment"]["id"].as_integer())
                                  .order_by(DecisionCard.case_id, DecisionCard.version))),
     )
+    if on:
+        check_day(on, now["now"])
+    start, end = limits(on or today_of(now["now"]))
     day = Day(None, now["now"])
+    if day.live:
+        ours = {c.id for c in day.cases.values() if start <= c.opened_at < end}
+        day = Day(None, now["now"], ours)
+        day.cases = {key: c for key, c in day.cases.items() if c.id in ours}
     versions: dict[tuple[int, int | None], list[tuple[int, dict]]] = defaultdict(list)
     for case_id, version, result, payment_id in cards:
         versions[case_id, payment_id].append((version, result))

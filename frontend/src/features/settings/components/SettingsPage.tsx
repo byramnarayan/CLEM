@@ -6,6 +6,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePeopleList } from "@/api/auth/hooks";
 import { useReference, useSettings } from "@/api/settings/hooks";
 import type { SettingView } from "@/api/settings/types";
 import { useMe } from "@/auth/AuthContext";
@@ -17,17 +18,21 @@ import { useAddress } from "@/lib/useAddress";
 import { show } from "../services/values";
 import { ChangeForm } from "./ChangeForm";
 import { ChangeList } from "./ChangeList";
+import { PeoplePart } from "./people/PeoplePart";
 import { ReferencePart } from "./reference/ReferencePart";
 
 export function SettingsPage() {
   const { params, set } = useAddress();
   const waiting = useReference().data?.changes.filter((c) => c.status === "pending").length ?? 0;
+  const sees = useMe().may.includes("approve_people");
+  const asked = usePeopleList(sees).data?.changes.filter((c) => c.status === "pending").length;
   return (
     <div className="stack">
       <h1>Settings</h1>
       <Tabs label="Settings" chosen={params.get("part") ?? "costs"} onChoose={(part) => set({ part })} tabs={[
         { id: "costs", name: "Costs, limits and times", content: <Costs /> },
         { id: "reference", name: "Banks and accounts", alert: waiting ? String(waiting) : undefined, content: <ReferencePart /> },
+        ...(sees ? [{ id: "people", name: "People", alert: asked ? String(asked) : undefined, content: <PeoplePart /> }] : []),
       ]} />
     </div>
   );

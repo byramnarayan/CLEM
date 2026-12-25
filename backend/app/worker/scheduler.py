@@ -1,15 +1,18 @@
 """Moves the demo clock while it is running. It does nothing, and uses no database, when paused."""
 import logging
 import threading
+from uuid import uuid4
 
 from app.api.v1.agent.services.agent_jobs import agent_jobs
 from app.core.database import session_scope
 from app.core.errors import ClemError
-from app.worker.engine import read_clock, run_clock
+from app.core.kind import is_live
+from app.worker.engine import look_now, read_clock, run_clock
 
 log = logging.getLogger(__name__)
 
 SECONDS_BETWEEN_STEPS = 5
+SECONDS_BETWEEN_LOOKS = 60  # in a live system
 DAY_ENDS_AFTER_HOURS = 19
 
 
@@ -20,13 +23,14 @@ class Scheduler:
         self._stop = threading.Event()
         self._running = threading.Event()
         self._speed = 1
+        self._name = uuid4().hex  # of this CLEM. Another one may use the same database
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
         with session_scope() as session:
             clock = read_clock(session)
         self.set_running(clock["running"], clock["speed"])
-        self._thread = threading.Thread(target=self._loop, name="clock", daemon=True)
+        self._thread = threading.Thread(target=self._live_loop if is_live() else self._loop, name="clock", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
@@ -52,6 +56,16 @@ class Scheduler:
                 self._running.clear()
             except Exception:  # for example, the database was away for a moment
                 log.exception("One clock step failed. It will be tried again.")
+
+    def _live_loop(self) -> None:
+        """The first look comes at once. After a stop it goes through everything that was missed."""
+        while not self._stop.is_set():
+            try:
+                look_now(self._name)
+                agent_jobs.look_for_work()
+            except Exception:  # for example, the database was away for a moment
+                log.exception("One look failed. It will be tried again.")
+            self._stop.wait(SECONDS_BETWEEN_LOOKS)
 
     def _tick(self) -> None:
         """`speed` is business minutes for each real minute."""

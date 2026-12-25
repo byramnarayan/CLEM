@@ -21,6 +21,9 @@ th.number { white-space: normal; }
 .soft { color: var(--ink-soft); }
 .small { font-size: 13px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.spread { justify-content: space-between; padding: 8px 0; }
+.break-all { overflow-wrap: anywhere; }
+.big-code { font-size: 36px; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; }
 .between { justify-content: space-between; }
 .stack { display: grid; gap: 16px; align-content: start; }
 .stack > *, .split > * { min-width: 0; }

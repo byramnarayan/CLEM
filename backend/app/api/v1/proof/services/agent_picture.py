@@ -50,6 +50,7 @@ class PictureDay(Day):
         self.results, self.case_payments = {}, []
         self.cases, self.cards, self.forecasts, self.held = {}, {}, {}, {}
         self.statements, self.waiting_rows, self.entries = [], [], KnownEntries()
+        self.live, self.carried, self.account_days, self.first_days, self.last_files = False, set(), {}, {}, {}
 
 
 def _reference() -> tuple[Reference, dict[str, int]]:

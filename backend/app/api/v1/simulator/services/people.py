@@ -11,4 +11,5 @@ PEOPLE = [
     ("senior", "Sunita Rao", "senior"),
     ("dataowner", "Dev Kulkarni", "data_owner"),
     ("modelowner", "Meera Joshi", "model_owner"),
+    ("admin", "Arun Nair", "admin"),
 ]

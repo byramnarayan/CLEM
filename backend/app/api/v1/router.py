@@ -21,6 +21,7 @@ from app.api.v1.value import routes as value
 
 FEATURE_ROUTERS = {
     "auth": auth.router,
+    "people": auth.people_router,
     "feeds": facts.feeds_router,
     "position": estimates.router,
     "settings": settings.router,

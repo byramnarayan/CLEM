@@ -26,6 +26,7 @@ from app.models.facts import (
     Statement,
 )
 from app.models.learning import Feedback, FeedbackResult, LimitSuggestion, ModelVersion
+from app.models.people import SignInEvent, SignInLink, UserChange
 from app.models.proof import ModelTest
 from app.models.reference import (
     Account,
@@ -39,15 +40,17 @@ from app.models.reference import (
     User,
 )
 from app.models.stress import StressRun, StressScenario
-from app.models.system import AppState, SimEvent
+from app.models.system import AccountDay, AppState, SimEvent, SystemKind
 
 __all__ = [
-    "Account", "AppState", "BankMessage", "Calendar", "Case", "CaseEvent", "CasePayment", "Counterparty",
+    "Account", "AccountDay", "AppState", "BankMessage", "Calendar", "Case", "CaseEvent", "CasePayment", "Counterparty",
     "CounterpartyAlias", "DecisionCard", "Event", "ExpectedFlow", "Feed", "Feedback", "FeedbackResult", "Forecast",
     "Investigation", "LimitSuggestion", "Match", "ModelTest", "ModelVersion", "Movement", "MovementChange", "Outcome",
     "PaymentInstruction", "Plan", "PlanCase", "Proposal", "ProposalResult",
-    "QuarantineRow", "ReceiptHistory", "ReferenceChange", "Setting", "SettingChange", "SimEvent", "SourceFile",
-    "Statement", "StressRun", "StressScenario", "UnscheduledDay", "User",
+    "QuarantineRow", "ReceiptHistory", "ReferenceChange", "Setting", "SettingChange", "SignInEvent",
+    "SignInLink", "SimEvent", "SourceFile",
+    "Statement", "StressRun", "StressScenario", "SystemKind",
+    "UnscheduledDay", "User", "UserChange",
 ]
 
 # Links between tables are checked once, when a change is saved. So rows can be written in any order.

@@ -14,6 +14,7 @@ from app.core.clock import at_local, zone
 from app.core.config import get_settings
 from app.core.database import read_together
 from app.core.errors import ClemError
+from app.core.kind import is_live
 from app.models import AppState
 from app.setup import need_demo_mode, new_demo_day
 from app.worker.engine import change_bank_plan, changing, move_clock, read_clock, save_clock
@@ -28,7 +29,7 @@ SHORTCUTS = ("13:15", "13:30", "14:00", "14:30", "15:00", "16:00", "17:00")
 def state(user: CurrentUser) -> dict:
     clock, broken = read_together(read_clock, lambda s: s.get(AppState, "broken_feeds").value["codes"])
     return {**clock, "broken_feeds": broken, "shortcuts": SHORTCUTS,
-            "can_reset": get_settings().demo_mode, "days": DEMO_DAYS,
+            "live": is_live(), "can_reset": get_settings().demo_mode, "days": [] if is_live() else DEMO_DAYS,
             "buttons": [{"name": n, "label": s[0], "help": s[1]} for n, s in SCENARIOS.items()]
             if get_settings().demo_mode else []}
 

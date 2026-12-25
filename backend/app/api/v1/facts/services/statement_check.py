@@ -10,7 +10,7 @@ from decimal import Decimal
 from app.api.v1.cases.services.common import need_reason
 from app.api.v1.cases.services.roles import need
 from app.api.v1.facts.services.entry_check import business_date
-from app.api.v1.facts.services.readers.base import NormalEvent, StatementPage
+from app.api.v1.facts.services.readers.base import BadMessage, NormalEvent, StatementPage
 from app.core.errors import Conflict, NotFound
 from app.core.money import show_money
 from app.models import Movement, Statement, User
@@ -27,7 +27,9 @@ def save_statements(day: Day, events: list[NormalEvent], file_id: int | None) ->
             pages.setdefault((event.payload["account"], id(event.statement)), (event.statement, []))[1].append(event)
     touched: dict[tuple, Statement] = {}
     for (code, _), (page, lines) in pages.items():
-        account = day.reference.account_by_code[code]
+        account = day.reference.account_by_code.get(code)
+        if account is None:
+            raise BadMessage(f"Unknown account: {code}")
         row = Statement(
             account_id=account.id, file_id=file_id, number=page.number, page=page.page, last_page=page.last_page,
             intraday=page.intraday, opens_day=page.opens_day, opening=page.opening, closing=page.closing,
@@ -80,6 +82,8 @@ def _check(day: Day, pages: list[Statement]) -> tuple[str, str]:
     before = _closing_before(day, first)
     if first.opens_day and before is not None and before != first.opening:
         return FAILED, f"It opens with {money(first.opening)}, but the statement before it closed with {money(before)}."
+    if day.live:
+        return PROVEN, "All checks agree."  # openings.py compares it with the balance that CLEM worked out
     ours: date = account.opening_balance_date or business_date(account, day.now)
     if first.opens_day and first.business_date == ours and first.opening != account.opening_balance:
         return FAILED, f"The bank opens with {money(first.opening)}, but CLEM uses {money(account.opening_balance)}."

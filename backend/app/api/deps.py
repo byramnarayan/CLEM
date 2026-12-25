@@ -1,4 +1,5 @@
 """Things every route needs: who is asking, and one place for safe errors."""
+from time import monotonic
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -18,17 +19,22 @@ class NotSignedIn(ClemError):
         super().__init__("Please sign in.", "not_signed_in")
 
 
+LOOK_AGAIN = 5.0  # seconds. Another backend may have blocked somebody
+_looked = {"at": 0.0}
+
+
 def get_reference() -> Reference:
-    if reference_cache.ready:
+    if reference_cache.ready and monotonic() - _looked["at"] < LOOK_AGAIN:
         return reference_cache.ready
+    _looked["at"] = monotonic()
     with session_scope() as session:
         return reference_cache.get(session)
 
 
 def current_user(request: Request) -> User:
-    user_id = read_token(request.cookies.get(COOKIE, ""))
+    user_id, session_number = read_token(request.cookies.get(COOKIE, "")) or (None, 0)
     user = get_reference().users.get(user_id) if user_id else None
-    if user is None:
+    if user is None or not user.active or user.session_number != session_number:
         raise NotSignedIn()
     return user
 

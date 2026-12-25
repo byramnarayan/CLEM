@@ -9,16 +9,20 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.cases.services.deadline_clock import reminder_time
 from app.api.v1.simulator.services.fake_bank import SimulatedBank
-from app.core.clock import minutes, zone
+from app.core.clock import minutes, real_now, zone
 from app.core.database import read_together, reading_own_steps, session_scope, take_change_lock
 from app.core.errors import ClemError
+from app.core.kind import is_live
 from app.core.live import live
 from app.models import AppState, ModelVersion
 from app.reference_cache import reference_cache
+from app.worker.new_day import changes, turn
 from app.worker.pipeline import Pipeline
 
 GRID = timedelta(minutes=15)  # look at everything at least this often
 MOMENT = timedelta(minutes=1)
+WAS_OFF = timedelta(minutes=5)  # a live system looks every minute, so a longer gap means that it did not run
+TAKES_OVER = timedelta(minutes=3)
 # Only one change happens at a time. This keeps approvals and new facts from crossing. The database lock does
 # this for all backends. The lock here keeps the waiting threads of this backend from using up its connections.
 _one_at_a_time = threading.RLock()
@@ -65,11 +69,55 @@ def active_model(session: Session) -> dict | None:
     return session.scalar(select(ModelVersion.params).where(ModelVersion.status == "active"))
 
 
+def _ready(session: Session) -> Pipeline:
+    """The day as it is now. In a live system the time goes on by itself, so first everything until now is done."""
+    if is_live():
+        return _until_now(session)
+    clock, model = read_together(read_clock, active_model)
+    return Pipeline(session, clock["now"], model)
+
+
+def _until_now(session: Session) -> Pipeline:
+    """From the last saved moment to the real time, step by step, also when CLEM was off for some days."""
+    clock, model = read_together(read_clock, active_model)
+    now = clock["now"]
+    until = max(real_now(), now)  # when the clock of the computer was set back, CLEM waits
+    if until - now > WAS_OFF:
+        session.merge(AppState(key="off", value={"from": now.isoformat(), "to": until.isoformat()}))
+    pipeline = Pipeline(session, now, model)
+    while now < until:
+        now = min((t for t in _moments(None, pipeline, now) if now < t <= until), default=until)
+        if changes(pipeline.day, now):
+            turn(pipeline.day, now)
+            _forget_old_history(pipeline)
+            with reading_own_steps(session):
+                pipeline = Pipeline(session, now, model)
+        pipeline.day.was_off = until - now > WAS_OFF
+        pipeline.step(now)
+    pipeline.day.was_off = False
+    save_clock(session, now=until)
+    return pipeline
+
+
+def look_now(name: str) -> bool:
+    """One look of a live system at everything. Only one CLEM does this. Another one waits, and takes over when the
+    first one stops."""
+    with changing() as session:
+        saved = session.get(AppState, "looks")
+        if saved and saved.value["name"] != name and datetime.fromisoformat(saved.value["until"]) > real_now():
+            return False
+        session.merge(AppState(key="looks", value={"name": name, "until": (real_now() + TAKES_OVER).isoformat()}))
+        _forget_old_history(_until_now(session))
+        return True
+
+
 def _advance(session: Session, until: datetime | None, minutes_more: float) -> None:
     clock, plan, broken, model = read_together(
         read_clock, SimulatedBank.read_plan, SimulatedBank.read_broken, active_model)
     now = clock["now"]
     until = until or now + minutes(minutes_more)
+    if is_live():
+        raise ClemError("Nobody can move the clock of a live system.", "live")
     if until < now:
         raise ClemError("The clock cannot go back. Reset the demo day instead.")
     bank = SimulatedBank(session, plan, broken)
@@ -91,11 +139,11 @@ def _process(bank: SimulatedBank, pipeline: Pipeline, now: datetime) -> None:
     pipeline.step(now)
 
 
-def _moments(bank: SimulatedBank, pipeline: Pipeline, now: datetime) -> Iterator[datetime]:
+def _moments(bank: SimulatedBank | None, pipeline: Pipeline, now: datetime) -> Iterator[datetime]:
     """The times at which something could change."""
     day = pipeline.day
     yield now + GRID - (now - day.start) % GRID
-    planned = bank.next_time(now)
+    planned = bank and bank.next_time(now)
     if planned:
         yield planned
     for entry in day.held.values():
@@ -130,10 +178,9 @@ def _forget_old_history(pipeline: Pipeline) -> None:
 def change_now(action: Callable[[Pipeline], object]) -> object:
     """Do what a person asked, then bring cards and clocks up to date at the same moment."""
     with changing() as session:
-        clock, model = read_together(read_clock, active_model)
-        pipeline = Pipeline(session, clock["now"], model)
+        pipeline = _ready(session)
         answer = action(pipeline)
-        pipeline.step(clock["now"])
+        pipeline.step(pipeline.day.now)
         _forget_old_history(pipeline)
         return answer
 
@@ -144,13 +191,12 @@ def change_if_current(refusal: Callable[[Pipeline], ClemError | None], action: C
     decision is refused and only the new card is saved. When nothing changed, there is no new card to save.
     """
     with changing() as session:
-        clock, model = read_together(read_clock, active_model)
-        pipeline = Pipeline(session, clock["now"], model)
-        pipeline.step(clock["now"])
+        pipeline = _ready(session)
+        pipeline.step(pipeline.day.now)
         refused = refusal(pipeline)
         if refused is None:
             action(pipeline)
-            pipeline.step(clock["now"])
+            pipeline.step(pipeline.day.now)
         _forget_old_history(pipeline)
     if refused is not None:
         raise refused

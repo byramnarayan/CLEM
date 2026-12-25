@@ -63,8 +63,10 @@ class Reference:
     def days_from(self, account_id: int) -> str:
         return REAL if account_id in self.real_days else MADE_UP
 
-    def first_user(self, role: str) -> User:
-        return next(u for u in self.users.values() if u.role == role)
+    def people_with(self, role: str) -> list[User]:
+        """Everybody who has this role and can sign in. When nobody has it, the seniors do the work."""
+        active = [u for u in self.users.values() if u.active]
+        return [u for u in active if u.role == role] or [u for u in active if u.role == "senior"]
 
 
 class ReferenceCache:

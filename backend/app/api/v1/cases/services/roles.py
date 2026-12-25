@@ -14,6 +14,7 @@ ROLE_NAMES = {
     "senior": "On-call senior",
     "data_owner": "Data owner",
     "model_owner": "Model owner",
+    "admin": "Admin",
 }
 
 MAY: dict[str, tuple[str, ...]] = {
@@ -23,13 +24,15 @@ MAY: dict[str, tuple[str, ...]] = {
     "review": ("analyst", "treasurer", "senior"),  # confirm, dismiss, correct a mark
     "check_statement": ("senior",),  # the bank confirmed a statement that does not add up
     "match": ("analyst", "treasurer", "senior"),
-    "give_feedback": tuple(ROLE_NAMES),
+    "give_feedback": tuple(role for role in ROLE_NAMES if role != "admin"),
     "change_setting": ("treasurer", "checker", "senior"),
     "load_files": ("data_owner", "analyst", "senior"),
     "approve_reference": ("senior",),  # a new account, bank or alias, or a new opening balance
     "save_scenario": ("treasurer", "senior"),
     "manage_learning": ("model_owner",),
     "change_limit": ("treasurer", "senior"),
+    "manage_people": ("admin",),  # and nothing else, so nobody gives themselves power over money
+    "approve_people": ("admin", "senior"),
 }
 
 

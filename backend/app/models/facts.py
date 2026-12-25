@@ -87,6 +87,7 @@ class ExpectedFlow(Base):
     uetr: Mapped[str | None] = mapped_column(String(40))  # when the plan has it
     # A small bank fee that was taken off. The receipt is paid, and nobody waits for this amount.
     charge_amount: Mapped[Decimal] = mapped_column(Money, default=Decimal(0), server_default="0")
+    carried_from: Mapped[date | None]  # it was due on this earlier day, and it is still open
     # open, settled, held, failed, cancelled
     status: Mapped[str] = mapped_column(String(20), default="open")
 

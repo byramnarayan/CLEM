@@ -38,7 +38,7 @@ app = FastAPI(title="CLEM", description="Cash and liquidity exception management
 api = APIRouter(prefix="/api")
 v1 = FEATURE_ROUTERS
 for part in (
-    "auth", "cases", "decision", "report", "position", "facts", "feeds", "system", "stress", "value",
+    "auth", "people", "cases", "decision", "report", "position", "facts", "feeds", "system", "stress", "value",
     "checks", "proof", "learning", "settings", "simulator",
 ):
     api.include_router(v1[part])

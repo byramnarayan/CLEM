@@ -3,6 +3,8 @@ File:    app/api/v1/cases/routes.py
 Feature: Case handling (5)
 Moved:   from app/api/routes/cases.py. Only the imports changed.
 """
+from datetime import date
+
 from fastapi import APIRouter
 from sqlalchemy import select
 
@@ -10,6 +12,7 @@ from app.api.deps import CurrentUser
 from app.api.schemas.requests import Answer
 from app.api.v1.agent.services.agent_jobs import agent_jobs
 from app.api.v1.cases.schemas import (
+    DifferenceAnswer,
     Dismiss,
     LenderAnswer,
     MarkReview,
@@ -26,19 +29,24 @@ from app.api.v1.cases.services.case_view import case_detail, list_cases
 from app.api.v1.cases.services.decision_step import decide_on
 from app.api.v1.decision.services.advice_rules import decide as make_card
 from app.api.v1.decision.services.what_if import what_if
+from app.api.v1.facts.services.openings import answer_opening
 from app.core.database import read_together
 from app.core.errors import ClemError, NotFound
 from app.models import DecisionCard
 from app.worker.day import Day
+from app.worker.earlier import check_day
 from app.worker.engine import change_now, read_clock
 
 router = APIRouter(prefix="/cases", tags=["Cases"])
 
 
 @router.get("")
-def cases(user: CurrentUser) -> dict:
+def cases(user: CurrentUser, day: date | None = None) -> dict:
+    """In a live system `day` can be an earlier day. Every case is shown as it is now."""
     now = read_together(read_clock)[0]["now"]
-    return {"now": now, "cases": list_cases(Day(None, now))}
+    if day:
+        check_day(day, now)
+    return {"now": now, "cases": list_cases(Day(None, now), day)}
 
 
 @router.get("/{case_id}")
@@ -62,6 +70,13 @@ def dismiss(case_id: int, body: Dismiss, user: CurrentUser) -> dict:
 def answer_opening_question(case_id: int, body: OpeningAnswer, user: CurrentUser) -> dict:
     """Is the held money already in the opening balance? Only "no" adds it, and only once."""
     change_now(lambda p: opening_question.answer_question(p, user, case_id, body.answer))
+    return {"ok": True}
+
+
+@router.post("/{case_id}/opening-difference")
+def answer_opening_difference(case_id: int, body: DifferenceAnswer, user: CurrentUser) -> dict:
+    """The bank has another opening balance than CLEM. The senior takes the figure of the bank, or keeps ours."""
+    change_now(lambda p: answer_opening(p, user, case_id, body.answer, body.reason))
     return {"ok": True}
 
 

@@ -13,6 +13,7 @@ TYPE_NAMES = {
     "wrong_amount": "Wrong amount",
     "feed_silent": "Silent feed",
     "unusual_cash": "Unusual cash",
+    "opening_differs": "Bank has another balance",
 }
 
 

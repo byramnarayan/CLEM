@@ -31,7 +31,7 @@ def is_late(day: Day, flow: ExpectedFlow, now: datetime) -> bool:
 def many_late_today(day: Day, now: datetime) -> bool:
     seen = []
     for flow in day.flows.values():
-        if flow.direction == "in" and flow.kind != "funding" and flow.due_at < now:
+        if flow.direction == "in" and flow.kind != "funding" and day.start <= flow.due_at < now:
             end = min(flow.settled_at or now, now)
             seen.append((day.reference.delays.get(flow.counterparty_id, []),
                          _minutes(end - flow.due_at)))
@@ -122,6 +122,7 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
                               chance.based_on, (own, day.reference.delays_from(party.id)), (group, group_from))})
     sources, held = spare_accounts(day, account_id), day.held_debits(account_id)
     failed, missing, old = day.statement_failed(account_id), day.missing_rows(account_id), day.old_opening(account_id)
+    bank_differs = failed.reason if failed else day.opening_problem(account_id)
     unscheduled, model = _unscheduled(day, account_id, now, until) if payment else ([], "none")
     return {
         "kind": "funding",
@@ -158,7 +159,7 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
         "careful": True,  # advice uses the careful limit of the chance. Older cards used the average
         # Only when there are some, so older cards can still be rebuilt.
         **({"held_debits": {key: float(value) for key, value in held.items()}} if any(held.values()) else {}),
-        **({"statement_failed": failed.reason} if failed else {}),
+        **({"statement_failed": bank_differs} if bank_differs else {}),
         **({"missing_rows": {"plan": missing.plan, "movements": missing.movements}} if missing.total else {}),
         **({"old_opening": old.isoformat()} if old else {}),
         **({"forecast_history": {"source": day.reference.days_from(account_id),

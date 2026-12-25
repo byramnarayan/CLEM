@@ -32,6 +32,7 @@ OWNER_ROLE = {
     "wrong_amount": "treasurer",
     "feed_silent": "data_owner",
     "unusual_cash": "analyst",
+    "opening_differs": "senior",
 }
 
 

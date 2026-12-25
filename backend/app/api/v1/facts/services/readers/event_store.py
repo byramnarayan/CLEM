@@ -23,14 +23,14 @@ from app.api.v1.facts.services.entry_check import (
     check_entry,
 )
 from app.api.v1.facts.services.held_entries import HELD, REPLACED, HeldEntry, change_status
-from app.api.v1.facts.services.readers.base import BadMessage, NormalEvent
+from app.api.v1.facts.services.readers.base import QUIET, BadMessage, NormalEvent
 from app.api.v1.facts.services.readers.event_ids import NUMBERED, NewIds
 from app.core.money import money
 from app.models import Account, BankMessage, Event, ExpectedFlow, Movement, PaymentInstruction
 from app.reference_cache import Reference
 
 # Events that change something else, so they have no row of their own.
-RECORD_ONLY = ("payment_failed",)
+RECORD_ONLY = ("payment_failed", QUIET)
 
 
 @dataclass

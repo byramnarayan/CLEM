@@ -12,12 +12,24 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.cases.services.common import need_reason
 from app.api.v1.cases.services.roles import may, need
+from app.api.v1.facts.services.entry_check import business_date
 from app.api.v1.facts.services.readers.upload.columns import REFERENCE_KINDS, USES
 from app.api.v1.facts.services.readers.upload.reference_rows import Known, Records, account_record, bank_record
 from app.core.clock import real_now
 from app.core.errors import ClemError, Conflict, NotAllowed
+from app.core.kind import is_live
 from app.core.names import clean_name
-from app.models import Account, Calendar, Counterparty, CounterpartyAlias, Feed, ReferenceChange, SourceFile, User
+from app.models import (
+    Account,
+    AccountDay,
+    Calendar,
+    Counterparty,
+    CounterpartyAlias,
+    Feed,
+    ReferenceChange,
+    SourceFile,
+    User,
+)
 from app.models.reference import LOADED
 from app.reference_cache import Reference, reference_cache
 
@@ -61,7 +73,8 @@ def answer_changes(session: Session, user: User, ids: list[int], approve: bool, 
 
 
 def _changed_since(change: ReferenceChange, now: dict | None) -> None:
-    if now != change.old:
+    # A change that was asked before an update of CLEM does not know the newer columns.
+    if (now and {k: v for k, v in now.items() if k in (change.old or now) or v}) != change.old:
         raise Conflict(f"{change.key} changed after this was loaded. Reject it, and load the file again.")
 
 
@@ -106,10 +119,29 @@ def _apply_account(session: Session, change: ReferenceChange) -> None:
                           feed_id=_file_feed(session).id)
         session.add(account)
     account.name, account.correspondent = new["name"], new["bank"]
-    account.opening_balance = Decimal(new["opening_balance"])
-    account.opening_balance_date = date.fromisoformat(new["opening_balance_date"])
+    opening, first_day = Decimal(new["opening_balance"]), date.fromisoformat(new["opening_balance_date"])
+    changed = (opening, first_day) != (account.opening_balance, account.opening_balance_date)
+    account.opening_balance, account.opening_balance_date = opening, first_day
     account.minimum_balance, account.may_move = Decimal(new["minimum_balance"]), new["permitted_use"] == USES[0]
     account.calendar = session.scalar(select(Calendar).where(Calendar.code == new["calendar"]))
+    account.file_due_by = new.get("file_due_by") or None
+    if is_live():
+        _first_day(session, account, changed)
+
+
+def _first_day(session: Session, account: Account, changed: bool) -> None:
+    """From the first opening balance on, CLEM works out the balance of every day itself."""
+    session.flush()
+    if session.scalar(select(AccountDay.id).where(AccountDay.account_id == account.id).limit(1)):
+        if changed:
+            raise ClemError("CLEM works out the opening balance of this account itself, so it cannot be changed here. "
+                            "When the bank has another figure, load its statement.", "live_balance")
+        return
+    today = business_date(account, real_now())
+    if account.opening_balance_date != today:
+        raise ClemError(f"{account.name} must start with the opening balance of today, {today}. Reject this, and load "
+                        "the balance of today.", "old_opening")
+    session.add(AccountDay(account_id=account.id, day=today, opening=account.opening_balance, state="given"))
 
 
 APPLY = {"banks": _apply_bank, "aliases": _apply_alias, "accounts": _apply_account}

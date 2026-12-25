@@ -43,7 +43,7 @@ def _tell_senior_once(day: Day, case: Case, flow: ExpectedFlow, now: datetime) -
 
 
 def _give_to_senior(day: Day, case: Case, now: datetime, text: str, evidence: list[str]) -> None:
-    senior = day.reference.first_user("senior")
+    senior = day.owner_for("senior")
     case.escalated, case.owner_id = True, senior.id
     record(day.session, case, "escalated", SYSTEM, now, f"{text} {senior.name} owns this case.", evidence)
 

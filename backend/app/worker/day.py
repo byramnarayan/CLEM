@@ -1,7 +1,9 @@
 """Everything the engine needs to know about today, loaded once and then kept up to date."""
+from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Select, select
 from sqlalchemy.dialects.postgresql import distinct_on
@@ -30,6 +32,8 @@ from app.api.v1.facts.services.readers.event_store import counted_status, read_k
 from app.api.v1.facts.services.waiting_rows import MissingRows, missing_rows, read_waiting
 from app.core.clock import at_local, zone
 from app.core.database import read_together
+from app.core.kind import is_live
+from app.core.money import show_money
 from app.core.settings_store import PLANNER, current_settings, setting_values, value_or_default
 from app.models import (
     AppState,
@@ -49,9 +53,11 @@ from app.models import (
     Proposal,
     ProposalResult,
     Statement,
+    User,
 )
 from app.models.reference import LOADED, MADE_UP
 from app.reference_cache import REAL, reference_cache
+from app.worker import live_day
 
 MIXED = "mixed"
 
@@ -61,8 +67,12 @@ USABLE_IN = ("matched", "unscheduled", "accepted")
 BOOKED_BUT_HELD = (HELD_VALUE_DATE, HELD_REVERSAL, HELD_UNKNOWN_BANK)
 # The results that end a decision, the strongest first, and the word that people see.
 ENDED = {"failed": "failed", "out_of_date": "stale", "replaced": "replaced"}
-LONGEST_CLOSED = timedelta(days=4)  # a weekend
+LONGEST_CLOSED = timedelta(days=4)  # a weekend. A live system knows the day of each account, see live_day.py
 BORROW_TODAY = "borrow_today"  # what the lender offers today, when that is less than our limit
+
+
+def signed(m: Movement) -> Decimal:
+    return m.amount if m.direction == "in" else -m.amount
 
 
 def _in_order(m: Movement) -> tuple:
@@ -81,24 +91,30 @@ class Day:
     change anything in the session, and use `add` for new rows.
     """
 
-    def __init__(self, session: Session | None, now: datetime) -> None:
+    def __init__(self, session: Session | None, now: datetime, look_at: Iterable[int] = ()) -> None:
+        """`look_at` holds closed cases that a person looks at. In a live system their items are of earlier days."""
         self.session = session
         self.now = now
+        self.live, looked = is_live(), set(look_at)
+        self.was_off = False  # CLEM goes through a time in which it did not run
         self.start = at_local(now.astimezone(zone()).date(), "00:00")
         newest_card = select(DecisionCard).ext(distinct_on(DecisionCard.case_id)).order_by(
             DecisionCard.case_id, DecisionCard.version.desc())
         (self.reference, settings, feeds, flows, movements, instructions, cases, cards, proposals,
          forecasts, matches, self.failures, self.ids, self.known_messages, self.with_outcome,
          lender_limit, self.held, self.case_payments, results, self.entries,
-         self.statements, planner, plans, plan_cases, self.waiting_rows) = read_together(
+         self.statements, planner, plans, plan_cases, self.waiting_rows, *live_parts) = read_together(
             reference_cache.get,
             current_settings,
             _all(select(Feed).order_by(Feed.id)),
-            _all(select(ExpectedFlow).where(ExpectedFlow.due_at >= self.start)
+            _all(live_day.flows_of(self.start, looked) if self.live else
+                 select(ExpectedFlow).where(ExpectedFlow.due_at >= self.start)
                  .order_by(ExpectedFlow.due_at, ExpectedFlow.id)),
-            _all(select(Movement).where(
-                Movement.counted_on >= self.start.astimezone(zone()).date() - LONGEST_CLOSED)),
-            _all(select(PaymentInstruction).where(PaymentInstruction.release_at >= self.start)
+            _all(live_day.movements_of(self.start.astimezone(zone()).date() - LONGEST_CLOSED, looked) if self.live else
+                 select(Movement).where(
+                     Movement.counted_on >= self.start.astimezone(zone()).date() - LONGEST_CLOSED)),
+            _all(live_day.instructions_of(self.start, looked) if self.live else
+                 select(PaymentInstruction).where(PaymentInstruction.release_at >= self.start)
                  .order_by(PaymentInstruction.id)),
             _all(select(Case).order_by(Case.id)),
             _all(newest_card),
@@ -119,11 +135,20 @@ class Day:
             _all(select(Plan).ext(distinct_on(Plan.account_id)).order_by(Plan.account_id, Plan.version.desc())),
             lambda s: list(s.execute(select(PlanCase.plan_id, PlanCase.case_id))),
             read_waiting,  # rows with a mistake. They can never count, but the account must say that they are missing
+            *((live_day.open_days(), live_day.first_days, live_day.last_files) if self.live else ()),
         )
-        movements = sorted((m for m in movements if m.counted_on >= self.today(m.account_id)), key=_in_order)
+        self.account_days, self.first_days, self.last_files = live_parts or ({}, {}, {})
+        if self.live:
+            flows = [f for f in flows if not self._later(f)]
+            # What is not of today is in the opening balance already.
+            self.carried = {m.id for m in movements if m.counted_on < self.today(m.account_id)}
+        else:
+            self.carried = set()
+            movements = [m for m in movements if m.counted_on >= self.today(m.account_id)]
+        movements = sorted(movements, key=_in_order)
         if session is not None:
             for rows in (feeds, flows, movements, [h.movement for h in self.held.values()], instructions, cases, cards,
-                         proposals, self.case_payments, self.statements,
+                         proposals, self.case_payments, self.statements, self.account_days.values(),
                          [m for m in matches if m.status == "suggested"]):
                 session.add_all(rows)
         self.results: dict[int, list[ProposalResult]] = {}
@@ -152,6 +177,48 @@ class Day:
         """The business day of this account, from its own calendar."""
         return business_date(self.reference.accounts[account_id], self.now)
 
+    def _later(self, flow: ExpectedFlow) -> bool:
+        """The plan of a live system can hold later days. They join when their day begins."""
+        return self.live and business_date(self.reference.accounts[flow.account_id], flow.due_at) \
+            > self.today(flow.account_id)
+
+    def planned_before(self) -> set[str]:
+        """The references of other days. A reference names one payment, for ever."""
+        return set(read_together(lambda s: s.scalars(select(ExpectedFlow.reference)).all())[0]) if self.live else set()
+
+    def opening(self, account_id: int) -> Decimal:
+        """In a live system every day has its own opening balance. The one of the account was only the first."""
+        found = self.account_days.get(account_id)
+        return found.opening if found else self.reference.accounts[account_id].opening_balance
+
+    def not_in_opening(self, m: Movement) -> bool:
+        """An entry of an earlier day that came late. When CLEM worked out the opening balance itself, it knows that
+        this entry is not in it. For an opening balance that the bank or a person gave, only a person can know."""
+        first = self.first_days.get(m.account_id)
+        return first is not None and m.booking_date is not None and m.booking_date >= first
+
+    def opening_problem(self, account_id: int) -> str | None:
+        """The bank gives another opening balance than CLEM, and the senior did not answer yet."""
+        found = self.account_days.get(account_id)
+        if found is None or found.state != "differs":
+            return None
+        currency = self.reference.accounts[account_id].currency
+        return f"The bank opens with {show_money(found.bank_figure, currency)}, but CLEM worked out " \
+               f"{show_money(found.opening, currency)}."
+
+    def file_today(self, account_id: int) -> bool:
+        last = self.last_files.get(account_id)
+        return last is not None and business_date(self.reference.accounts[account_id], last) == self.today(account_id)
+
+    def file_late(self, account_id: int) -> bool:
+        """The file of today had to be here by now. Before the account is open today, nothing is late."""
+        account = self.reference.accounts[account_id]
+        if not self.live or not account.file_due_by or self.file_today(account_id):
+            return False
+        zone_name = account.calendar.time_zone if account.calendar and account.calendar.time_zone else None
+        local = self.now.astimezone(ZoneInfo(zone_name) if zone_name else zone())
+        return local.date() == self.today(account_id) and local.strftime("%H:%M") >= account.file_due_by
+
     def reference_changed(self) -> None:
         """Accounts, banks or history changed in this step, so the rest of the step must use the new ones."""
         self.session.flush()
@@ -166,14 +233,15 @@ class Day:
         self.session.add_all(rows)
         for row in rows:
             if isinstance(row, ExpectedFlow):
-                self.flows[row.id] = row
+                if not self._later(row):
+                    self.flows[row.id] = row
             elif isinstance(row, Movement):
                 self.movements.append(row)
             elif isinstance(row, PaymentInstruction):
                 self.instructions.append(row)
             elif isinstance(row, Match):
                 (self.suggestions if row.status == "suggested" else self.matches).append(row)
-            elif isinstance(row, Event):
+            elif isinstance(row, Event) and row.type == "payment_failed":
                 self.failures.append(row)
         self.flows = dict(sorted(self.flows.items(), key=lambda item: (item[1].due_at, item[0])))
         self.movements.sort(key=_in_order)
@@ -267,6 +335,11 @@ class Day:
     def open_cases(self) -> Iterable[Case]:
         return [c for c in self.cases.values() if c.step in OPEN_STEPS]
 
+    def owner_for(self, role: str) -> User:
+        """The person of this role with the fewest open cases."""
+        work = Counter(c.owner_id for c in self.open_cases())
+        return min(self.reference.people_with(role), key=lambda u: (work[u.id], u.id))
+
     def feed_ok(self, account_id: int) -> bool:
         return self.feeds[self.reference.accounts[account_id].feed_id].state == "healthy"
 
@@ -276,11 +349,16 @@ class Day:
 
     def balance(self, account_id: int) -> Decimal:
         """Confirmed balance. Duplicates and unmatched credits are not counted as cash we can use."""
-        total = self.reference.accounts[account_id].opening_balance
+        total = self.opening(account_id)
         for m in self.movements:
             if m.account_id == account_id:
-                total += self.usable(m)
+                total += self.usable(m) - (signed(m) if m.id in self.carried else 0)
         return total
+
+    def book(self, account_id: int) -> Decimal:
+        """What the bank should have: the opening balance and every entry of today, also the ones under review."""
+        return self.opening(account_id) + sum((signed(m) for m in self.movements if m.account_id == account_id
+                                               and m.id not in self.carried), Decimal(0))
 
     def usable(self, m: Movement) -> Decimal:
         """What this movement adds to the cash we can use. Money out is a minus."""
@@ -314,9 +392,10 @@ class Day:
         today, review, debits = self.today(account_id), Decimal(0), Decimal(0)
         for m in self.movements:
             if m.account_id == account_id:
-                review += (m.amount if m.direction == "in" else -m.amount) - self.usable(m)
+                review += signed(m) - self.usable(m)
         for m in (h.movement for h in self.held.values()):
-            if m.account_id == account_id and m.date_state in BOOKED_BUT_HELD and m.booking_date == today:
+            if m.account_id == account_id and m.date_state in BOOKED_BUT_HELD \
+                    and (m.booking_date == today or self.not_in_opening(m)):
                 review += m.amount if m.direction == "in" else 0
                 debits += m.amount if m.direction == "out" else 0
         usable = self.balance(account_id)
@@ -331,6 +410,8 @@ class Day:
 
     def old_opening(self, account_id: int) -> date | None:
         """The date of an opening balance that is not of today. Then the balance leaves out the days in between."""
+        if account_id in self.account_days:
+            return None
         dated = self.reference.accounts[account_id].opening_balance_date
         return dated if dated and dated != self.today(account_id) else None
 

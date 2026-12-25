@@ -63,7 +63,7 @@ def account_record(a: Account) -> dict:
             "opening_balance": f"{a.opening_balance:.2f}",
             "opening_balance_date": a.opening_balance_date and a.opening_balance_date.isoformat(),
             "minimum_balance": f"{a.minimum_balance or 0:.2f}", "permitted_use": USES[0] if a.may_move else USES[1],
-            "calendar": a.calendar.code if a.calendar else ""}
+            "calendar": a.calendar.code if a.calendar else "", "file_due_by": a.file_due_by or ""}
 
 
 def bank_record(p: Counterparty) -> dict:
@@ -153,6 +153,7 @@ def _account(r: RowReader, known: Known) -> tuple[str, str, dict]:
     place = known.calendars.get(str(r.raw("calendar") or "").upper())
     if r.raw("calendar") and place is None:
         r.wrong("calendar", f"Use one of: {', '.join(sorted(known.calendars))}. Or leave it empty.")
+    due_by = r.clock("file_due_by") if r.raw("file_due_by") else ""
     day = r.day("opening_balance_date")
     today = business_date(Account(calendar=place), r.now)
     if day and day > today:
@@ -161,7 +162,7 @@ def _account(r: RowReader, known: Known) -> tuple[str, str, dict]:
         "code": code, "name": name, "bank": bank or wanted, "currency": currency,
         "opening_balance": f"{opening or 0:.2f}",
         "opening_balance_date": day and day.isoformat(), "minimum_balance": f"{lowest or 0:.2f}", "permitted_use": use,
-        "calendar": place.code if place else ""}
+        "calendar": place.code if place else "", "file_due_by": due_by}
 
 
 READERS: dict[str, Callable[[RowReader, Known], tuple[str, str, dict]]] = {

@@ -24,6 +24,9 @@ class EntryRefs:
     reversal: bool = False
 
 
+QUIET = "statement_only"  # the type of such an event
+
+
 @dataclass(frozen=True)
 class StatementPage:
     """The balances of one page. `total` adds up its booked entries, money out as a minus."""
@@ -54,6 +57,11 @@ class NormalEvent:
     dates: EntryDates | None = None  # for cash movements. The shared date check reads them
     refs: EntryRefs = EntryRefs()
     statement: StatementPage | None = None  # every entry of one page has the same one
+
+
+def quiet_day(source: str, message: str, account: str, page: StatementPage) -> NormalEvent:
+    """A statement with balances and no entries. It still proves that nothing happened."""
+    return NormalEvent(source, f"{message}/0", QUIET, None, {"account": account}, statement=page)
 
 
 class BadMessage(ValueError):

@@ -27,7 +27,7 @@ def load_bank_file(user: User, kind: str, text: str, source: str) -> Loaded:
     events = read_message(kind, text, source)
 
     def save(pipeline: Pipeline) -> Loaded:
-        day, found = pipeline.day, Loaded(len(events))
+        day, found = pipeline.day, Loaded(sum(e.type == "cash_movement" for e in events))
         file, found.file_known = save_file(pipeline.session, text.encode(), source, kind, user.name, day.now)
         if found.file_known:
             return found  # all of it was saved together the first time

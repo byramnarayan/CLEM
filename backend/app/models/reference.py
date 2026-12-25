@@ -20,7 +20,14 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(40), unique=True)
     name: Mapped[str] = mapped_column(String(80))
     role: Mapped[str] = mapped_column(String(30))
-    password_hash: Mapped[str] = mapped_column(String(200))
+    password_hash: Mapped[str | None] = mapped_column(String(200))  # empty until the person chose one
+    email: Mapped[str | None] = mapped_column(String(200), unique=True)  # in small letters. Demo people have none
+    status: Mapped[str] = mapped_column(String(20), default="active", server_default="active")
+    session_number: Mapped[int] = mapped_column(default=0, server_default="0")  # a higher one ends older sign-ins
+
+    @property
+    def active(self) -> bool:
+        return self.status == "active"
 
 
 class Feed(Base):
@@ -62,6 +69,7 @@ class Account(Base):
     feed_id: Mapped[int] = mapped_column(ForeignKey(Feed.id))
     source: Mapped[str] = mapped_column(String(20), default=MADE_UP, server_default=MADE_UP)
     minimum_balance: Mapped[Decimal] = mapped_column(Money, default=Decimal(0), server_default="0")  # never moved away
+    file_due_by: Mapped[str | None] = mapped_column(String(5))  # when its file must be here. Empty means no fixed time
     calendar_id: Mapped[int | None] = mapped_column(ForeignKey(Calendar.id))  # empty means CLEM's own day
     calendar: Mapped[Calendar | None] = relationship(lazy="joined")
 

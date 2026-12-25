@@ -4,15 +4,18 @@ Feature: Read bank data and match feeds (1, 2)
 Purpose: Checks one row. Each problem says what is wrong and how to fix it.
 Moved:   from app/facts/upload/fields.py. Only the imports changed.
 """
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from app.api.v1.facts.services.readers.upload.numbers import read_amount, read_signed
 from app.api.v1.facts.services.readers.upload.problems import RowProblem
 from app.api.v1.facts.services.readers.upload.read_file import Row
 from app.core.clock import at_local, show_time, zone
+from app.core.kind import is_live
 from app.core.names import clean_name
 from app.reference_cache import Reference
+
+LONGEST_PLAN = timedelta(days=60)
 
 
 class RowReader:
@@ -131,12 +134,17 @@ class RowReader:
         return at_local(found.date(), found.strftime("%H:%M"))
 
     def moment(self) -> datetime | None:
-        """The date and time together. Only the demo day is accepted."""
+        """The date and time together. The demo has one day. A live system also takes a plan for later days."""
         found = self.any_moment()
         if found is None:
             return None
         day = found.astimezone(zone()).date()
         today = self.now.astimezone(zone()).date()
+        if is_live() and today <= day <= today + LONGEST_PLAN:
+            return found
+        if is_live():
+            self.wrong("date", f"A plan can start today, {today.isoformat()}, and go {LONGEST_PLAN.days} days ahead.")
+            return None
         if day != today:
             self.wrong("date", f"CLEM works on one day at a time. Today is {today.isoformat()}.")
             return None

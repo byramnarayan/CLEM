@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from app.api.v1.estimates.services.forecaster import SLOT
 from app.core.clock import at_local, zone
-from app.worker.day import Day
+from app.worker.day import Day, signed
 
 
 def position_view(day: Day) -> dict:
@@ -19,7 +19,8 @@ def position_view(day: Day) -> dict:
 def _account(day: Day, account_id: int) -> dict:
     account = day.reference.accounts[account_id]
     flows = [f for f in day.flows.values() if f.account_id == account_id]
-    flows = [f for f in flows if f.due_at.astimezone(zone()).date() == day.now.astimezone(zone()).date()]
+    flows = [f for f in flows if f.due_at.astimezone(zone()).date() == day.now.astimezone(zone()).date()
+             or day.live and f.status == "open"]
     held, missing = day.held_debits(account_id), day.missing_rows(account_id)
     return {
         "id": account.id, "name": account.name, "code": account.code, "bank": account.correspondent,
@@ -34,13 +35,14 @@ def _account(day: Day, account_id: int) -> dict:
         # While rows wait in quarantine, or the opening balance is old, the balance may leave money out.
         "missing_rows": {"plan": missing.plan, "movements": missing.movements, "total": missing.total},
         "opening_date": account.opening_balance_date, "opening_is_old": day.old_opening(account_id) is not None,
+        "opening": _opening(day, account_id), "file": _file(day, account_id),
         "feed_ok": day.feed_ok(account_id), "past": _past(day, account_id), "planned": _planned(day, account_id),
         "forecast": _forecast(day, account_id),
         "flows": [{
             "id": f.id, "reference": f.reference, "party": day.reference.parties[f.counterparty_id].name,
             "direction": f.direction, "kind": f.kind, "amount": float(f.amount),
             "settled": float(f.settled_amount), "due_at": f.due_at, "settled_at": f.settled_at,
-            "status": f.status, "hard_deadline": f.hard_deadline,
+            "status": f.status, "hard_deadline": f.hard_deadline, "carried_from": f.carried_from,
             "late": f.direction == "in" and f.status == "open" and day.now >= f.due_at + timedelta(
                 minutes=day.reference.parties[f.counterparty_id].tolerance_minutes),
         } for f in flows],
@@ -53,13 +55,29 @@ def _statement(day: Day, account_id: int) -> dict | None:
                       "answered_by": found.answered_by}
 
 
+def _opening(day: Day, account_id: int) -> dict | None:
+    """Only in a live system: did the bank confirm the opening balance that CLEM worked out?"""
+    found = day.account_days.get(account_id)
+    return found and {"day": found.day, "balance": float(found.opening), "state": found.state,
+                      "bank_figure": None if found.bank_figure is None else float(found.bank_figure)}
+
+
+def _file(day: Day, account_id: int) -> dict | None:
+    """Only in a live system: when the last file came, and if the one of today is late."""
+    if not day.live:
+        return None
+    return {"last": day.last_files.get(account_id), "due_by": day.reference.accounts[account_id].file_due_by,
+            "late": day.file_late(account_id), "today": day.file_today(account_id)}
+
+
 def _past(day: Day, account_id: int) -> list[dict]:
     """The real balance after each movement today."""
-    balance = float(day.reference.accounts[account_id].opening_balance)
+    balance = float(day.opening(account_id) + sum(day.usable(m) - signed(m) for m in day.movements
+                                                  if m.account_id == account_id and m.id in day.carried))
     opening = at_local(day.now.astimezone(zone()).date(), "08:00")
     points = [{"at": opening, "balance": balance}]
     for m in day.movements:
-        if m.account_id != account_id or not day.counts(m):
+        if m.account_id != account_id or not day.counts(m) or m.id in day.carried:
             continue
         balance += float(day.usable(m))
         points.append({"at": max(m.seen_at, opening), "balance": round(balance, 2)})

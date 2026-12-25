@@ -20,6 +20,7 @@ from app.api.v1.facts.services.readers.base import (
     EntryRefs,
     NormalEvent,
     StatementPage,
+    quiet_day,
     real_reference,
 )
 
@@ -79,6 +80,8 @@ def parse_camt(xml: str, source: str) -> list[NormalEvent]:
                  for position, entry in enumerate(entries, start=1)]
         page = _page(body, container_id, found)
         events += [replace(event, statement=page) for event in found] if page else found
+        if page and not found:
+            events.append(quiet_day(source, container_id, account, page))
     if not events:
         raise BadMessage("No cash entries were found.")
     return events
