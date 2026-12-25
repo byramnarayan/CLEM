@@ -1,9 +1,11 @@
 """The combined plan on the demo day: propose once, approve once, and follow every part."""
 import pytest
+from sqlalchemy import text
 
 from app.api.v1.decision.services.advice_rules import decide
 from app.api.v1.simulator.services.demo_buttons import _add_cash
 from app.api.v1.value.services.value_report import value_today
+from app.core.database import session_scope
 from app.core.errors import ClemError, Conflict, NotAllowed
 from app.models import CaseEvent, DecisionCard, ExpectedFlow, Proposal, SimEvent
 from app.worker.engine import change_bank_plan, change_now, changing
@@ -103,7 +105,9 @@ def test_one_late_part_sends_the_case_back_with_the_rest(demo):
     bank_forgets(lost["reference"], lost["reference"] + "-OUT")
     demo.go("14:05")
     case, card = demo.case(), demo.card()
-    assert case.step == "resolving" and demo.rows(Proposal)[0].status == "failed"
+    assert case.step == "resolving" and demo.rows(Proposal)[0].status == "approved"
+    with session_scope() as session:  # the approval stays as it was. Its result is saved beside it
+        assert session.scalars(text("SELECT result FROM clem.proposal_result")).all() == ["failed"]
     assert card.result["shortfall"] == pytest.approx(lost["amount"])
     states = {r: f.status for r, f in funding(demo).items() if not r.endswith("-OUT")}
     assert states.pop(lost["reference"]) == "failed" and set(states.values()) == {"settled"}

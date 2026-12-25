@@ -50,8 +50,9 @@ def test_main_story(client):
     path = f"/api/cases/{row['id']}"
     assert client.post(f"{path}/propose", json={"card_version": case["card"]["version"], "option": "borrow"}).is_success
     sign_in(client, "checker")
-    waiting = client.get(path).json()["can"]["answer"]
-    assert client.post(f"{path}/proposals/{waiting}/answer", json={"approve": True}).is_success
+    shown = client.get(path).json()
+    assert client.post(f"{path}/proposals/{shown['can']['answer']}/answer",
+                       json={"approve": True, "card_version": shown["card"]["version"]}).is_success
     client.post("/api/demo/jump", json={"to": "14:35"})
     sign_in(client, "treasurer")
     assert client.post(f"{path}/accept", json={}).is_success

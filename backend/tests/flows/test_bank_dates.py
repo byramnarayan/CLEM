@@ -399,7 +399,7 @@ def test_58_the_undo_stops_while_an_entry_does_not_count(bank, status):
         with pytest.raises(RuntimeError, match="1 entries do not count today"):
             command.downgrade(Config("alembic.ini"), "0004")
         with session_scope() as session:
-            assert session.scalar(text("SELECT version_num FROM clem.alembic_version")) == "0005"
+            assert session.scalar(text("SELECT version_num FROM clem.alembic_version")) == "0006"
             assert session.scalar(select(Movement).where(Movement.reference == "EXT-1001")).status == status
     finally:
         upgrade_tables()

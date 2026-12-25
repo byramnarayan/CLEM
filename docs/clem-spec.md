@@ -1,6 +1,6 @@
 # Part A: CLEM integration spec
 
-Updated on 2026-12-25 with changes A to R and tests 1 to 20 and 42 to 58, after Phase 0 was approved.
+Updated on 2026-12-25 with changes A to R and tests 1 to 20 and 42 to 71, after Phase 0 was approved.
 
 ## 1. Goal
 
@@ -159,6 +159,24 @@ Step 7 joins the two options: the plan covers the whole account, while approval 
 - Test 45 must cover the case that still blocks: the card already said "Borrow" when "Wait and accept the risk" was
   approved.
 
+Rules approved on 2026-12-25 with the Phase 2 plan:
+
+- **Not confirmed funding.** While the bank feed is silent, or after the lender says it paid, approved funding without a
+  bank record is "not confirmed". It does not return to the gap, it is not confirmed cash, and the payment stays at risk
+  and critical. Only the amount already covered is blocked. A larger gap, or another payment, can still be proposed.
+- **Alert.** The on-call senior is told as soon as the feed goes silent or the funding is overdue.
+- **The senior's answer**, with a reason and a contact name. "Lender did not pay" saves the result "failed" and returns
+  the amount to the gap. "Lender says it paid" keeps it "not confirmed" until a bank record arrives. A replacement loan
+  needs a proposer and a different approver.
+- **Failed funding that arrives later** counts once and is shown as extra funding for a person to review. Nothing is
+  reversed or cancelled automatically.
+- **Approved proposals never change.** Their results are saved in an add-only table.
+- **HTTP 409.** The refused decision saves nothing. A recalculated card is saved under the same lock. Repeated requests
+  with unchanged facts make no more cards. A request without a card version is refused.
+- **The lock** is taken before the first read of any data used in a decision. It is never held during a call to the AI
+  provider or another outside service. If one step of a change fails, all its steps are undone.
+- **"The lender does not pay"** is a demo button. It is shown only in demo mode and affects only simulated funding.
+
 ## 6. Data model
 
 Keep the current `event` and `movement` tables. Together they cover `bank_entry` below.
@@ -238,7 +256,7 @@ These use `plan.csv`, where EXT-1001 is due today.
 19. A held entry sent again with the correct date is counted once.
 20. Loading a counted entry again changes nothing.
 
-### Tests 21 to 58
+### Tests 21 to 71
 
 Unless stated, these use `plan.csv`.
 
@@ -282,3 +300,16 @@ Unless stated, these use `plan.csv`.
 | 56 | 1 | Answer Not sure | Balance does not change. The entry stays held |
 | 57 | 1 | One debit due later today, and one dated tomorrow | The first is in the warning. The second is only a note |
 | 58 | 1 | Undo the migration while an entry is held, replaced or not counted | The undo stops |
+| 59 | 2 | "Start the day again" with demo mode off, then on | Off: refused, and no row changes. On: it works |
+| 60 | 2 | A direct database update or delete of an approved proposal | Refused |
+| 61 | 2 | Plan of tests 1 to 10. EXT-1001 never arrives. Both payments are tried through different cases, with repeated clicks and old cards | Approved borrowing never exceeds 5,000,000 |
+| 62 | 2 | The second payment becomes short only after the first case closes | It gets its own case and can be fixed |
+| 63 | 2 | A 409 answer | Contains the current card, its version and the remaining gap |
+| 64 | 2 | 2,000,000 is approved, then the feed goes silent | The funding is "not confirmed", the payment stays critical, the senior is alerted, and a second loan for the same gap is refused |
+| 65 | 2 | The senior records "Lender did not pay" | The 2,000,000 returns to the gap, and two people can approve a replacement |
+| 66 | 2 | The feed returns with the bank record | The funding is confirmed and counted once |
+| 67 | 2 | 2,000,000 is not confirmed, and EXT-2002 has its own gap of 3,000,000 | The 3,000,000 can still be proposed and approved |
+| 68 | 2 | Funding marked failed is replaced, then the first loan arrives | Both real credits count once, and 2,000,000 is shown as extra funding |
+| 69 | 2 | An approval without a card version | Refused, and nothing is saved |
+| 70 | 2 | Two approvals for the same Hold without `payment_id` | One decision |
+| 71 | 2 | An AI request is waiting | Another person can still approve a case |
