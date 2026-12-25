@@ -41,20 +41,29 @@ def _may_wait(result: dict) -> bool:
     return next((o["available"] for o in result["options"] if o["id"] == "wait"), True)
 
 
-def _stop_old_decisions(day: Day, case: Case, card: DecisionCard, now: datetime) -> None:
+def _what_changed(last: DecisionCard, card: DecisionCard) -> str:
+    """The reason in plain words, for the owner of the case."""
+    if _may_wait(last.result) and not _may_wait(card.result):
+        why = next(o["why_not"] for o in card.result["options"] if o["id"] == "wait")
+        return f"{why}, because it is not in the balance"
+    return f'The advice was "{last.headline.rstrip(".")}" and is now "{card.headline.rstrip(".")}"'
+
+
+def _stop_old_decisions(day: Day, case: Case, last: DecisionCard, card: DecisionCard, now: datetime) -> None:
     """People must never approve advice that has changed since it was proposed."""
+    owner, why = day.reference.users[case.owner_id].name, _what_changed(last, card)
     waiting = day.pending_proposal(case)
     if waiting:
         waiting.status = "stale"
         record(day.session, case, "stale", SYSTEM, now,
-               f"The advice changed, so the proposal on card {waiting.card_version} can no longer be "
-               "approved. Please look at the new card.", [f"CARD-{case.id}.{card.version}"])
+               f"{owner}: the advice changed, so the proposal on card {waiting.card_version} can no longer be "
+               f"approved. {why}. Please look at the new card.", [f"CARD-{case.id}.{card.version}"])
     accepted = day.approved_proposal(case)
     if accepted and accepted.option == "wait" and (
             card.advice == "act" or card.amount > accepted.amount or not _may_wait(card.result)):
         accepted.status = "stale"
         record(day.session, case, "stale", SYSTEM, now,
-               "The risk that was accepted has changed. Please decide again.",
+               f"{owner}: the accepted risk is out of date. {why}. Please decide again.",
                [f"CARD-{case.id}.{card.version}"])
 
 
@@ -76,7 +85,8 @@ def update_card(day: Day, case: Case, inputs: dict, now: datetime) -> dict:
     day.session.add(card)
     day.cards[case.id] = card
     if last is None or not same_advice(last.result, result):
-        _stop_old_decisions(day, case, card, now)
+        if last:
+            _stop_old_decisions(day, case, last, card, now)
         record(day.session, case, "advice", SYSTEM, now, f"Card {card.version}: {result['headline'].rstrip('.')}.",
                [f"CARD-{case.id}.{card.version}"])
     return result

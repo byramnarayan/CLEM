@@ -22,6 +22,7 @@ export const casesApi = {
   opinion: (id: number, opinion: Opinion) => post(`/cases/${id}/opinion`, opinion),
   confirm: (id: number) => post(`/cases/${id}/confirm`, { note: "" }),
   dismiss: (id: number, reason: string, reason_code: string) => post(`/cases/${id}/dismiss`, { reason, reason_code }),
+  answerOpening: (id: number, answer: "yes" | "no" | "not_sure") => post(`/cases/${id}/opening-balance`, { answer }),
   answerMatch: (id: number, match: number, approve: boolean) => post(`/cases/${id}/matches/${match}/answer`, { approve }),
   investigate: (id: number) => post<{ started: boolean }>(`/cases/${id}/investigate`),
   finish: (id: number, note: string) => post(`/cases/${id}/finish`, { note }),

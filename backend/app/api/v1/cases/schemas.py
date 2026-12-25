@@ -17,6 +17,10 @@ class Dismiss(BaseModel):
     reason: str = Text
 
 
+class OpeningAnswer(BaseModel):
+    answer: str = Field(pattern="^(yes|no|not_sure)$")
+
+
 class Propose(BaseModel):
     card_version: int
     option: str = Field(max_length=30)

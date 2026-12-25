@@ -9,9 +9,9 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser
 from app.api.schemas.requests import Answer
 from app.api.v1.agent.services.agent_jobs import agent_jobs
-from app.api.v1.cases.schemas import Dismiss, MarkReview, Note, Opinion, Propose, WhatIf
+from app.api.v1.cases.schemas import Dismiss, MarkReview, Note, OpeningAnswer, Opinion, Propose, WhatIf
 from app.api.v1.cases.services import approval as decide
-from app.api.v1.cases.services import feedback, review
+from app.api.v1.cases.services import feedback, opening_question, review
 from app.api.v1.cases.services.case_view import case_detail, list_cases
 from app.api.v1.decision.services.advice_rules import decide as make_card
 from app.api.v1.decision.services.what_if import what_if
@@ -44,6 +44,13 @@ def confirm(case_id: int, body: Note, user: CurrentUser) -> dict:
 @router.post("/{case_id}/dismiss")
 def dismiss(case_id: int, body: Dismiss, user: CurrentUser) -> dict:
     change_now(lambda p: review.dismiss(p, user, case_id, body.reason_code, body.reason))
+    return {"ok": True}
+
+
+@router.post("/{case_id}/opening-balance")
+def answer_opening_question(case_id: int, body: OpeningAnswer, user: CurrentUser) -> dict:
+    """Is the held money already in the opening balance? Only "no" adds it, and only once."""
+    change_now(lambda p: opening_question.answer_question(p, user, case_id, body.answer))
     return {"ok": True}
 
 

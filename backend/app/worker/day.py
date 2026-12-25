@@ -144,7 +144,8 @@ class Day:
         return entry.movement if entry else next((m for m in self.movements if m.id == movement_id), None)
 
     def held_debits(self, account_id: int) -> dict[str, Decimal]:
-        return held_debits([h for h in self.held.values() if h.movement.account_id == account_id])
+        return held_debits([h for h in self.held.values() if h.movement.account_id == account_id],
+                           business_date(None, self.now))
 
     # --- simple questions about today ---
 

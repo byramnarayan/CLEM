@@ -40,6 +40,7 @@ function Account({ account: a, now }: { account: AccountView; now: string }) {
       </div>
       {!a.feed_ok && <Notice tone="red">The bank feed is silent. This balance may be out of date.</Notice>}
       {a.held_debits > 0 && <Notice tone="amber">Cash may be too high by {money(a.held_debits, a.currency)}. Held debits are not in this balance. See Bank feeds.</Notice>}
+      {a.later_debits > 0 && <Notice tone="blue">Debits of {money(a.later_debits, a.currency)} are dated tomorrow or later. They are not in today's balance.</Notice>}
       {a.earlier_debits > 0 && <Notice tone="blue">Debits of {money(a.earlier_debits, a.currency)} from an earlier day are held. They may already be in the opening balance.</Notice>}
       <div className="position-split">
         <BalanceChart account={a} now={now} />

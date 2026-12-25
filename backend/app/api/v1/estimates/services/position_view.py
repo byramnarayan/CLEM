@@ -24,8 +24,9 @@ def _account(day: Day, account_id: int) -> dict:
     return {
         "id": account.id, "name": account.name, "code": account.code, "bank": account.correspondent,
         "currency": account.currency, "balance": float(day.balance(account_id)),
-        # The balance may be too high by the first amount. The second is from earlier days, so it needs only a note.
+        # The balance may be too high by the first amount. The others are from other days, so they need only a note.
         "held_debits": float(held["too_high"]), "earlier_debits": float(held["earlier_day"]),
+        "later_debits": float(held["later_day"]),
         "feed_ok": day.feed_ok(account_id), "past": _past(day, account_id), "planned": _planned(day, account_id),
         "forecast": _forecast(day, account_id),
         "flows": [{

@@ -4,7 +4,7 @@ Feature: Read bank data and match feeds (1, 2)
 Purpose: The entries that do not count, and the history of every status change of a movement.
 """
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -49,10 +49,12 @@ def change_status(session: Session, movement: Movement, new: str, by: str, at: d
     movement.status = new
 
 
-def held_debits(entries: list[HeldEntry]) -> dict[str, Decimal]:
+def held_debits(entries: list[HeldEntry], today: date) -> dict[str, Decimal]:
     """Payments that left the account but are not in its balance."""
+    debits = [e.movement for e in entries if e.movement.direction == "out"]
+
     def total(*states: str) -> Decimal:
-        return sum((e.movement.amount for e in entries
-                    if e.movement.direction == "out" and e.movement.date_state in states), Decimal(0))
-    return {"check_first": total(*CHECK_FIRST), "too_high": total(*CHECK_FIRST, HELD_FUTURE),
-            "earlier_day": total(HELD_PRIOR_DAY)}
+        return sum((m.amount for m in debits if m.date_state in states), Decimal(0))
+    due_today = sum((m.amount for m in debits if m.date_state == HELD_FUTURE and m.booking_date <= today), Decimal(0))
+    return {"check_first": total(*CHECK_FIRST), "too_high": total(*CHECK_FIRST) + due_today,
+            "later_day": total(HELD_FUTURE) - due_today, "earlier_day": total(HELD_PRIOR_DAY)}

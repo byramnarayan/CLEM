@@ -1,6 +1,7 @@
 /** Shapes that match backend/app/api/views. */
 import type { Person } from "@/api/auth/types";
 import type { Note } from "@/api/core/types";
+import type { HeldEntry } from "@/api/feeds/types";
 
 export type Advice = "wait" | "act" | "accept_risk" | "hold" | "no_action" | "no_advice";
 
@@ -74,9 +75,12 @@ export interface CaseDetail extends CaseRow {
   outcome: { predicted: number | null; shortfall_happened: boolean | null; actual_cost: number; note: string } | null;
   similar: { case: string; old: string; new: string; reason: string; by: string; at: string } | null;
   why_marked: string;
+  /** Why the newest decision can no longer be used. */
+  out_of_date: string | null;
+  opening_question: { question: string; account: string; opening_balance: number; entry: HeldEntry } | null;
   can: {
     propose: boolean; answer: number | null; review: boolean; dismiss: boolean; finish: boolean; accept: boolean;
-    match: boolean;
+    match: boolean; answer_opening: boolean;
   };
   reasons: { mark: Record<string, string>; dismiss: Record<string, string> };
 }

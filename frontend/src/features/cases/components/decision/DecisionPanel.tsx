@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Panel } from "@/components/ui/Panel";
 import { ReasonForm } from "@/components/ui/ReasonForm";
-import { Problem } from "@/components/ui/Status";
+import { Notice, Problem } from "@/components/ui/Status";
 import { time } from "@/lib/format";
 import { PartList } from "../../../decision/components/plan/PartList";
 import { ProposeForm } from "./ProposeForm";
@@ -36,6 +36,7 @@ export function DecisionPanel({ data: c }: { data: CaseDetail }) {
   return (
     <Panel title="Decision">
       <div className="stack">
+        {c.out_of_date && c.step !== "closed" && <Notice tone="amber">{c.out_of_date}</Notice>}
         {c.proposals.map((p) => {
           const [words, tone] = STATUS[p.status];
           return (

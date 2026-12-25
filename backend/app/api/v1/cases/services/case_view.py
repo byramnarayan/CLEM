@@ -13,6 +13,7 @@ from app.api.v1.cases.services.case_rows import case_row, person
 from app.api.v1.cases.services.common import find_case
 from app.api.v1.cases.services.feedback import MARK_REASONS
 from app.api.v1.cases.services.lifecycle import ACCEPTING, OWNER_ROLE
+from app.api.v1.cases.services.opening_question import question_for
 from app.api.v1.cases.services.review import DISMISS_REASONS
 from app.api.v1.cases.services.roles import may
 from app.api.v1.decision.services.explain import card_explained
@@ -88,6 +89,8 @@ def case_detail(case_id: int, user: User, for_report: bool = False) -> dict:
             "reason": p.reason, "status": p.status, "proposed_by": person(users[p.proposed_by_id]),
             "proposed_at": p.proposed_at, "decided_by": person(users.get(p.decided_by_id)),
             "decided_at": p.decided_at, "decision_reason": p.decision_reason} for p in proposals],
+        "out_of_date": _why_out_of_date(proposals, events),
+        "opening_question": question_for(day, case),
         "timeline": [{"id": e.id, "move": e.move, "by": e.by, "at": e.at, "text": e.text,
                       "evidence": e.evidence} for e in events],
         "investigation": investigation_view(investigations[-1]) if investigations else None,
@@ -109,6 +112,13 @@ def case_detail(case_id: int, user: User, for_report: bool = False) -> dict:
         "can": _what_can_i_do(day, case, card, user),
         "reasons": {"mark": MARK_REASONS, "dismiss": DISMISS_REASONS},
     }
+
+
+def _why_out_of_date(proposals: list[Proposal], events: list[CaseEvent]) -> str | None:
+    """Only while the newest decision is the one that is out of date."""
+    if not proposals or proposals[-1].status != "stale":
+        return None
+    return next((e.text for e in reversed(events) if e.move == "stale"), None)
 
 
 def _label(cards: list[DecisionCard], proposal: Proposal) -> str:
@@ -163,14 +173,18 @@ def _what_can_i_do(day: Day, case, card, user: User) -> dict:
     is_open = case.step != "closed"
     waiting, approved = day.pending_proposal(case), day.approved_proposal(case)
     has_choice = bool(card and any(o["available"] for o in card.result["options"]))
+    held = day.held_entry(case.movement_id) is not None  # only the opening balance question ends this review
     owner = user.id == case.owner_id or user.role in (OWNER_ROLE[case.type], "senior")
     return {
         "propose": is_open and has_choice and not waiting and not approved and may(user, "propose")
         and case.step != ACCEPTING,
         "answer": waiting.id if waiting and may(user, "approve") and waiting.proposed_by_id != user.id else None,
         "review": is_open and may(user, "review"),
-        "dismiss": is_open and may(user, "review") and not approved and (not case.critical or user.role == "senior"),
-        "finish": is_open and owner and case.type in ("duplicate", "unusual_cash") and case.step != ACCEPTING,
+        "dismiss": is_open and not held and may(user, "review") and not approved
+        and (not case.critical or user.role == "senior"),
+        "answer_opening": is_open and held and may(user, "review") and (not case.critical or user.role == "senior"),
+        "finish": is_open and owner and not held and case.type in ("duplicate", "unusual_cash")
+        and case.step != ACCEPTING,
         "accept": is_open and owner and case.step == ACCEPTING,
         "match": is_open and may(user, "match"),
     }

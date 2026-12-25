@@ -172,6 +172,9 @@ def _notes(inputs: dict) -> list[str]:
     if held.get("too_high"):
         notes.append(f"Cash may be too high by {show_money(held['too_high'], currency)}. "
                      "Held debits are not in the balance.")
+    if held.get("later_day"):
+        notes.append(f"Debits of {show_money(held['later_day'], currency)} are dated tomorrow or later. "
+                     "They are not in today's balance.")
     if held.get("earlier_day"):
         notes.append(f"Debits of {show_money(held['earlier_day'], currency)} from an earlier day are held. "
                      "They may already be in the opening balance.")
