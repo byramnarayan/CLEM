@@ -56,8 +56,15 @@ def _chance(inputs: dict, result: dict) -> dict:
                     for f in inputs["arrival_facts"]]
     return note("Chance of a shortfall", "Count the past cases where money from this bank was as late as it is now. "
                 "The share that still did not arrive in time is the chance. When history cannot be trusted, CLEM takes "
-                "100%.", [*figures, ("Chance", f"{result['chance'] * 100:.0f}%")],
+                "100%.", [*figures, ("Chance", f"{result['chance'] * 100:.0f}%"), *_careful(result)],
                 "It is based on a small number of past cases. That is why the card also shows a likely range.")
+
+
+def _careful(result: dict) -> list[tuple[str, str]]:
+    """Older cards used the plain chance, and they do not have this figure."""
+    if "chance_used" not in result:
+        return []
+    return [("Careful limit, used for the advice (95% sure it is not higher)", f"{result['chance_used'] * 100:.1f}%")]
 
 
 def _failing(inputs: dict, result: dict) -> dict:
@@ -84,7 +91,7 @@ def _break_even(inputs: dict, result: dict) -> dict:
                 [(f"Cheapest fix: {best['label']}", show(best["cost_if_needed"])),
                  ("Cost if the payment is missed", show(result["cost_of_failing"])),
                  ("Acting is worth it above", f"{result['break_even'] * 100:.1f}%"),
-                 ("Chance of a shortfall now", f"{result['chance'] * 100:.0f}%")],
+                 ("Chance of a shortfall now", f"{result['chance'] * 100:.0f}%"), *_careful(result)],
                 f"The prices are the bank's own settings (borrowing at {inputs['settings']['overnight_rate']:g}% a "
                 "year), not live market prices.")
 
@@ -95,11 +102,23 @@ def _decide_by(inputs: dict, result: dict) -> dict:
     figures += [(name, f"{s[key]:g} minutes") for name, key in (
         ("Time to approve (a setting)", "approval_minutes"), ("Time to fund (a setting)", "funding_minutes"),
         ("Time to confirm (a setting)", "confirm_minutes"))]
+    if "joint" in inputs:
+        return _source_times(figures, result)
     if not inputs["feed_ok"]:
         figures.append(("The bank feed went silent at", show_time(datetime.fromisoformat(inputs["feed_silent_at"]))))
     return note("Decide by", "The time the payment is due, minus the time people need to approve, fund and confirm. If "
                 "the bank feed is silent, waiting has no value, so the time is not later than that moment.",
                 [*figures, ("Decide by", show_time(datetime.fromisoformat(result["decide_by"])))],
+                "The times are usual times. A slow bank can need longer.")
+
+
+def _source_times(figures: list, result: dict) -> dict:
+    times = [(f"{o['label']}: decide by", show_time(datetime.fromisoformat(o["decide_by"])))
+             for o in result["options"] if o.get("decide_by")]
+    return note("Decide by", "Each source of money has its own time: the time the payment is due, minus the time "
+                "people need to approve, fund and confirm, and never after the last time of that source. The plan uses "
+                "the time of the cheapest source.",
+                [*figures, *times, ("Decide by", show_time(datetime.fromisoformat(result["decide_by"])))],
                 "The times are usual times. A slow bank can need longer.")
 
 

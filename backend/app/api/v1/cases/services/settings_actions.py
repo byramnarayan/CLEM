@@ -24,6 +24,8 @@ def ask_change(session: Session, user: User, key: str, value: Decimal, reason: s
         raise ClemError("This setting does not exist.", "bad_setting")
     if not info.low <= value <= info.high:
         raise ClemError(f"{info.label} must be between {info.low:,} and {info.high:,}.", "out_of_range")
+    if info.unit == "time" and value % 1 * 100 >= 60:
+        raise ClemError("Write the time as hours and minutes, for example 17.30.", "out_of_range")
     waiting = select(SettingChange.id).where(SettingChange.key == key, SettingChange.status == "pending")
     if session.scalar(waiting):
         raise Conflict("A change to this setting is already waiting for approval.")

@@ -178,9 +178,6 @@ SCENARIOS: dict[str, tuple[str, str, Scenario]] = {
 }
 
 
-DEMO_ONLY = {"lender_does_not_pay"}  # these buttons need DEMO_MODE=true
-
-
 def play(session: Session, name: str, now: datetime) -> None:
     if name not in SCENARIOS:
         raise ClemError("This demo button does not exist.", "bad_scenario")

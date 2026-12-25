@@ -7,6 +7,8 @@ from app.models.cases import (
     DecisionCard,
     Investigation,
     Outcome,
+    Plan,
+    PlanCase,
     Proposal,
     ProposalResult,
 )
@@ -32,7 +34,7 @@ __all__ = [
     "Account", "AppState", "BankMessage", "Case", "CaseEvent", "CasePayment", "Counterparty", "DecisionCard",
     "Event", "ExpectedFlow", "Feed", "Feedback", "FeedbackResult", "Forecast", "Investigation",
     "LimitSuggestion", "Match", "ModelTest", "ModelVersion", "Movement", "MovementChange", "Outcome",
-    "PaymentInstruction", "Proposal", "ProposalResult",
+    "PaymentInstruction", "Plan", "PlanCase", "Proposal", "ProposalResult",
     "ReceiptHistory", "Setting", "SettingChange", "SimEvent", "SourceFile", "Statement", "StressRun",
     "StressScenario", "UnscheduledDay", "User",
 ]

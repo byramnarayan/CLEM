@@ -38,14 +38,14 @@ def by_words(text: str) -> str:
     return next((name for name, words in WORDS if any(w in lower for w in words)), "unclear")
 
 
-def read_reply(text: str, names: list[str], client: GroqClient | None = None) -> tuple[str, str]:
+def read_reply(text: str, mask: NameMask, client: GroqClient | None = None) -> tuple[str, str]:
     """Returns the category, and what decided it."""
     client = client or get_client()
     if client is not None:
         try:
             answer = client.chat(
                 get_settings().groq_small_model,
-                [{"role": "system", "content": ASK}, {"role": "user", "content": NameMask(names).hide(text[:4000])}],
+                [{"role": "system", "content": ASK}, {"role": "user", "content": mask.hide(text[:4000])}],
                 20, response_format={"type": "json_object"})
             category = json.loads(answer["content"])["category"]
             if category in CATEGORIES:

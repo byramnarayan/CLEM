@@ -23,12 +23,14 @@ class OpeningAnswer(BaseModel):
 
 class Propose(BaseModel):
     card_version: int
+    plan_version: int | None = None  # needed while one plan for each account decides
     option: str = Field(max_length=30)
     reason: str = Text
 
 
 class ProposalAnswer(Answer):
     card_version: int  # the card on the screen of the person who answers
+    plan_version: int | None = None
 
 
 class LenderAnswer(BaseModel):

@@ -7,6 +7,7 @@ Purpose: Joins the routers of every feature into one list, in the order the web 
 from app.api.v1.auth import routes as auth
 from app.api.v1.cases import routes as cases
 from app.api.v1.checks import routes as checks
+from app.api.v1.decision import routes as decision
 from app.api.v1.estimates import routes as estimates
 from app.api.v1.estimates.learning import routes as learning
 from app.api.v1.facts import routes as facts
@@ -26,6 +27,7 @@ FEATURE_ROUTERS = {
     "system": system.router,
     "cases": cases.router,
     "checks": checks.router,
+    "decision": decision.router,
     "facts": facts.router,
     "learning": learning.router,
     "proof": proof.router,

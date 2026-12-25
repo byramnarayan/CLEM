@@ -68,14 +68,14 @@ def answer_opening_question(case_id: int, body: OpeningAnswer, user: CurrentUser
 @router.post("/{case_id}/propose")
 def propose(case_id: int, body: Propose, user: CurrentUser) -> dict:
     decide_on(case_id, body.card_version, lambda p: decide.propose(
-        p.day, user, case_id, body.card_version, body.option, body.reason))
+        p.day, user, case_id, body.card_version, body.option, body.reason), body.plan_version)
     return {"ok": True}
 
 
 @router.post("/{case_id}/proposals/{proposal_id}/answer")
 def answer(case_id: int, proposal_id: int, body: ProposalAnswer, user: CurrentUser) -> dict:
     decide_on(case_id, body.card_version, lambda p: decide.answer(
-        p.day, user, case_id, proposal_id, body.approve, body.reason, body.card_version))
+        p.day, user, case_id, proposal_id, body.approve, body.reason, body.card_version), body.plan_version)
     return {"ok": True}
 
 

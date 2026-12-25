@@ -154,6 +154,7 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
         "delays": flexible_payments(day, payment, now) if payment else [],
         "later": cash_after(day, payment, now) if payment else [],
         "settings": _settings(day),
+        "careful": True,  # advice uses the careful limit of the chance. Older cards used the average
         # Only when there are some, so older cards can still be rebuilt.
         **({"held_debits": {key: float(value) for key, value in held.items()}} if any(held.values()) else {}),
         **({"statement_failed": failed.reason} if failed else {}),

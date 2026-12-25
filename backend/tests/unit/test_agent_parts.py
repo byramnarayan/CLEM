@@ -75,8 +75,8 @@ def test_replies():
     assert by_words("Payment is under review by compliance") == "compliance_hold"
     assert by_words("We missed the cut-off") == "missed_cut_off"
     assert by_words("Hello there") == "unclear"
-    assert read_reply("anything", [], _client({"a": 200}, []))[0] == "sent"
-    assert read_reply("it was not sent", [], _client({"a": 401}, [])) == ("not_sent", "keywords")
+    assert read_reply("anything", NameMask([]), _client({"a": 200}, []))[0] == "sent"
+    assert read_reply("it was not sent", NameMask([]), _client({"a": 401}, [])) == ("not_sent", "keywords")
 
 
 def test_field_names_become_plain_words():

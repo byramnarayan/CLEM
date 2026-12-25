@@ -8,3 +8,4 @@ os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "postgresql://c
 os.environ["SESSION_SECRET"] = "only-for-tests"
 os.environ["FORECASTER"] = "simple"
 os.environ["AGENT_ENABLED"] = "false"
+os.environ["DEMO_MODE"] = "true"  # a test that needs it off turns it off

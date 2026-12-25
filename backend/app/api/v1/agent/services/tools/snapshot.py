@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from sqlalchemy import select
 
+from app.api.v1.agent.services.masking import known_references
 from app.api.v1.cases.services.common import find_case
 from app.core.clock import show_time
 from app.core.database import read_only_scope, read_together
@@ -26,6 +27,7 @@ class Snapshot:
     card: DecisionCard | None
     messages: list[BankMessage]
     good_examples: list[dict] = field(default_factory=list)
+    references: list[str] = field(default_factory=list)  # hidden before anything goes to the AI service
 
     @property
     def flow(self) -> ExpectedFlow | None:
@@ -60,7 +62,7 @@ def take_snapshot(case_id: int) -> Snapshot:
             Feedback.kind == "explanation", Feedback.new_value == "useful").order_by(Feedback.id.desc()).limit(10))
         examples = [row.context["explanation"] for row in liked
                     if row.context.get("type") == case.type and row.context.get("explanation")]
-        return Snapshot(day, case, day.cards.get(case.id), messages, examples[:2])
+        return Snapshot(day, case, day.cards.get(case.id), messages, examples[:2], known_references(session))
 
 
 def flow_record(shot: Snapshot, flow: ExpectedFlow) -> dict:

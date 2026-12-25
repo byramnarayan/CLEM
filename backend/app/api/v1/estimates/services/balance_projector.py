@@ -35,6 +35,7 @@ class Projection:
     high: float
     causes: list[str]
     exact: bool
+    groups: list[list[str]] | None = None  # which late receipts break it together. Only for an account plan
 
 
 def project(certain: float, receipts: list[Receipt], unscheduled: list[dict],

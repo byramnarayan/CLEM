@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.api.v1.agent.services.agent_jobs import agent_jobs
 from app.api.v1.agent.services.proof_records import CHECKS
 from app.api.v1.agent.services.replies import CATEGORIES
+from app.api.v1.cases.services.approved_total import approved_so_far
 from app.api.v1.cases.services.case_rows import case_row, person
 from app.api.v1.cases.services.common import find_case
 from app.api.v1.cases.services.feedback import MARK_REASONS
@@ -18,6 +19,7 @@ from app.api.v1.cases.services.review import DISMISS_REASONS, MONEY_CASES
 from app.api.v1.cases.services.roles import may
 from app.api.v1.decision.services.explain import card_explained
 from app.api.v1.decision.services.plan_progress import parts_view
+from app.api.v1.decision.services.planner.saved_plans import funding_cases
 from app.api.v1.estimates.learning.services.features import LABELS
 from app.api.v1.estimates.learning.services.similar_cases import similar_correction
 from app.api.v1.estimates.learning.services.small_model import why
@@ -76,6 +78,13 @@ def case_detail(case_id: int, user: User, for_report: bool = False) -> dict:
         **case_row(day.reference, case, card),
         "now": now,
         "card": card and card_view(card),
+        "account_id": case.account_id,
+        "figures": {name: float(v) for name, v in day.figures(case.account_id).items()} if case.account_id else None,
+        "plan_version": _plan_version(day, case, card),
+        "linked_cases": [{"id": c.id, "title": c.title} for c in funding_cases(day, case.account_id) if c is not case]
+        if case in funding_cases(day, case.account_id) else [],
+        "approved_today": {"total": float(approved_so_far(day, user)), "limit": float(day.setting("approval_limit"))}
+        if user.role == "checker" else None,
         "decided_card": _decided_card(cards, proposals) if for_report else None,
         "versions": [{"version": c.version, "made_at": c.made_at, "headline": c.headline, "advice": c.advice,
                       "chance": c.result["chance"], "shortfall": c.result["shortfall"]} for c in cards],
@@ -104,7 +113,7 @@ def case_detail(case_id: int, user: User, for_report: bool = False) -> dict:
         "messages": [{"id": m.id, "text": m.text, "received_at": m.received_at, "read_by": m.category_by,
                       "category": CATEGORIES.get(m.category or "", "Not read yet")} for m in messages],
         "suggested_matches": [{
-            "id": m.id, "rule": m.rule, "amount": float(m.amount),
+            "id": m.id, "rule": m.rule, "reason": m.reason, "amount": float(m.amount),
             "reference": next((v.reference for v in day.movements if v.id == m.movement_id), ""),
         } for m in matches if m.status == "suggested"],
         "outcome": {"predicted": outcomes[0].predicted and float(outcomes[0].predicted),
@@ -118,6 +127,12 @@ def case_detail(case_id: int, user: User, for_report: bool = False) -> dict:
         "can": _what_can_i_do(day, case, card, user),
         "reasons": {"mark": MARK_REASONS, "dismiss": DISMISS_REASONS},
     }
+
+
+def _plan_version(day: Day, case: Case, card: DecisionCard | None) -> int | None:
+    """The plan that this card belongs to, while one plan for each account decides."""
+    plan = day.plans.get(case.account_id) if day.planner_on and card and "joint" in card.inputs else None
+    return plan and plan.version
 
 
 def _status(day: Day, proposal: Proposal) -> str:
@@ -188,6 +203,7 @@ def card_view(card: DecisionCard) -> dict:
         "kind": inputs["kind"],
         "balance": inputs.get("balance"),
         "payment": inputs.get("payment"),
+        "joint": "joint" in inputs,
         "receipts": inputs.get("receipts", []),
         "arrival_facts": inputs.get("arrival_facts", []),
         "feed_ok": inputs.get("feed_ok", True),

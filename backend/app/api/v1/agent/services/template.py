@@ -54,6 +54,11 @@ def explain(shot: Snapshot) -> tuple[str, list[dict]]:
         return "The bank may have sent the same credit twice.", [
             {"text": f"{this['reference']} was booked {len(same)} times." if this else "One movement came twice.",
              "records": [m["id"] for m in same]}]
+    if case.type == "overpayment":
+        this = next((m for m in TOOLS["get_account_movements"].run(shot) if m["id"] == f"MV-{case.movement_id}"), None)
+        return "The bank sent more than was planned. The extra money may belong to someone else.", [
+            {"text": f"{this['reference']} came with more money than the plan says.", "records": [this["id"]]}
+        ] if this else []
     return "The reason is not known yet. A person should check.", []
 
 
@@ -74,5 +79,9 @@ def draft(shot: Snapshot) -> str:
         return ("Subject: Possible duplicate credit\n\nHello,\n\nThe same reference and amount were booked on our "
                 "account two times today. Please confirm whether the second booking is correct. If it is not, "
                 "please send us the reversal details.\n\nThank you.")
+    if shot.case.type == "overpayment":
+        return ("Subject: You may have sent too much\n\nHello,\n\nA credit on our account today is larger than the "
+                "amount that we expected. Please tell us what the extra money is for, or ask for it back. We do not "
+                "use it until then.\n\nThank you.")
     return ("Subject: Question about a movement on our account\n\nHello,\n\nWe see a movement on our account today "
             "that we did not expect. Please tell us what it is for.\n\nThank you.")

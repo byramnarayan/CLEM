@@ -6,6 +6,7 @@ Purpose: What the stress page asks for. It only reads the day. Nothing here can 
 Moved:   from app/stress/service.py. Only the imports changed.
 """
 from app.api.v1.cases.services.roles import may
+from app.api.v1.decision.services.planner.plan_view import plan_lines
 from app.api.v1.stress.services.explain import stress_explained
 from app.api.v1.stress.services.picture import take_picture
 from app.api.v1.stress.services.problems import NO_PROBLEM, Problems
@@ -24,7 +25,8 @@ def picture_now() -> dict:
 
 
 def stress_page(user: User) -> dict:
-    picture = picture_now()
+    day = Day(None, read_together(read_clock)[0]["now"])
+    picture = take_picture(day)
     feeds = {a["feed"]: {"code": a["feed"], "name": a["feed_name"], "ok": a["feed_ok"], "accounts": []}
              for a in picture["accounts"]}
     for account in picture["accounts"]:
@@ -32,6 +34,7 @@ def stress_page(user: User) -> dict:
     currency = {a["id"]: a["currency"] for a in picture["accounts"]}
     return {
         "now": picture["now"],
+        "plans": plan_lines(day),
         "today": test_day(picture, NO_PROBLEM),
         "receipts": [{"reference": f["reference"], "party": f["party"], "amount": float(f["amount"]),
                       "due_at": f["due_at"], "late": f["late"], "currency": currency[f["account_id"]]}

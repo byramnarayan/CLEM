@@ -12,9 +12,9 @@ import time
 from dataclasses import dataclass, field
 
 from app.api.v1.agent.services import template
-from app.api.v1.agent.services.answer_checker import check_claims, unknown_numbers
+from app.api.v1.agent.services.answer_checker import check_claims, unknown_numbers, unknown_references
 from app.api.v1.agent.services.groq_client import GroqClient, ModelUnavailable, get_client
-from app.api.v1.agent.services.masking import NameMask
+from app.api.v1.agent.services.masking import NameMask, full_mask
 from app.api.v1.agent.services.proof_records import proof_records
 from app.api.v1.agent.services.reason_checker import GUESSED, is_a_guess
 from app.api.v1.agent.services.tools.readonly_tools import TOOLS
@@ -118,20 +118,18 @@ def investigate(shot: Snapshot, client: GroqClient | None = None) -> Report:
 def _ask(shot: Snapshot, client: GroqClient, started: float, calls: list[dict], seen: dict[str, dict],
          fallback: Report) -> Report:
     settings = get_settings()
-    mask = NameMask([p.name for p in shot.day.reference.parties.values()]
-                    + [p.clearing_agent for p in shot.day.reference.parties.values()]
-                    + [a.correspondent for a in shot.day.reference.accounts.values()])
+    mask = full_mask(shot.day.reference, shot.references)
     question = f"Case: {shot.case.title}. Type: {shot.case.type.replace('_', ' ')}."
     messages = [{"role": "system", "content": RULES}]
     if shot.good_examples:
         examples = json.dumps(shot.good_examples, ensure_ascii=False)
         messages.append({"role": "system", "content": "People said these past explanations were useful. Copy their "
-                         f"style, not their facts: {mask.hide(examples)}"})
+                         f"style, not their facts: {examples}"})
     # Every case needs these, so they are read at once. That saves several calls to the model.
     for name in FIRST_TOOLS:
         seen |= _read(name, shot, calls, "clem")
-    messages.append({"role": "user", "content": mask.hide(
-        f"{question}\nRecords already read: {_short_json(list(seen.values()))}")})
+    messages.append({"role": "user", "content":
+                     f"{question}\nRecords already read: {_short_json(mask.hide_all(list(seen.values())))}"})
 
     while True:
         left = settings.agent_max_seconds - (time.monotonic() - started)
@@ -141,7 +139,7 @@ def _ask(shot: Snapshot, client: GroqClient, started: float, calls: list[dict], 
         options = {"tools": [SUBMIT] if finished_reading else [*READ_TOOLS, SUBMIT],
                    "tool_choice": {"type": "function", "function": {"name": "submit_report"}}
                    if finished_reading else "required"}
-        answer, model = _next_step(client, messages, left, options)
+        answer, model = _next_step(client, _hidden(messages, mask), left, options)
         requests = answer.get("tool_calls") or []
         if not requests:
             raise ValueError("no tool call")
@@ -161,7 +159,12 @@ def _ask(shot: Snapshot, client: GroqClient, started: float, calls: list[dict], 
                 seen |= found
                 records = list(found.values()) or {"result": "no records"}
             messages.append({"role": "tool", "tool_call_id": request["id"],
-                             "content": mask.hide(_short_json(records))})
+                             "content": _short_json(mask.hide_all(records))})
+
+
+def _hidden(messages: list[dict], mask: NameMask) -> list[dict]:
+    """The last thing before text leaves CLEM. Everything except CLEM's own fixed rules goes through the mask again."""
+    return [messages[0], *({**m, "content": mask.hide(m["content"])} for m in messages[1:])]
 
 
 def _read(name: str, shot: Snapshot, calls: list[dict], chosen_by: str) -> dict[str, dict]:
@@ -190,22 +193,30 @@ def _next_step(client: GroqClient, messages: list[dict], left: float, options: d
 
 def _checked(answer: dict, shot: Snapshot, mask: NameMask, seen: dict[str, dict], model: str,
              fallback: Report) -> Report:
-    claims = [{**c, "text": mask.show(str(c.get("text", "")))} for c in answer["claims"]]
-    good, bad = check_claims(claims, seen)
-    cause, note = mask.show(str(answer["cause"]).strip())[:600], []
+    """The answer is checked with the names and references hidden. They come back only at the end, inside CLEM."""
+    hidden = {i: mask.hide_all(r) for i, r in seen.items()}
+    good, bad = check_claims([{**c, "text": mask.hide(str(c.get("text", "")))} for c in answer["claims"]], hidden)
+    cause, note = mask.hide(str(answer["cause"]).strip()), []
+    good, bad = ([{**c, "text": mask.show(c["text"])} for c in claims] for claims in (good, bad))
     if not good:
         fallback.rejected = bad
         fallback.note = "None of the model's claims could be proved, so this is the fixed template."
         return fallback
-    problem = GUESSED if is_a_guess(cause, shot) else (
-        "It has a number that is not in any record." if unknown_numbers(cause, list(seen.values())) else None)
+    problem = GUESSED if is_a_guess(cause, shot) else _unproved(cause, list(hidden.values()))
+    cause = mask.show(cause)[:600]
     if problem:
         bad.append({"text": cause, "records": [], "problem": problem})
         cause = fallback.cause
         note.append("The cause came from the fixed template.")
-    draft = mask.show(str(answer["message"]).strip())[:2000]
-    allowed = [flow_record(shot, shot.flow)] if shot.flow else []
-    if unknown_numbers(draft, allowed):
+    draft = mask.hide(str(answer["message"]).strip())
+    allowed = [mask.hide_all(flow_record(shot, shot.flow))] if shot.flow else []
+    if _unproved(draft, allowed):
         draft = fallback.draft
         note.append("The message came from the fixed template, because the model's message had extra numbers.")
-    return Report("agent", model, cause, good, draft, bad, note=" ".join(note))
+    return Report("agent", model, cause, good, mask.show(draft)[:2000], bad, note=" ".join(note))
+
+
+def _unproved(text: str, records: list[dict]) -> str | None:
+    if unknown_numbers(text, records):
+        return "It has a number that is not in any record."
+    return "It names a reference that is not in any record." if unknown_references(text, records) else None

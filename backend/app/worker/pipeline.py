@@ -17,6 +17,7 @@ from app.api.v1.cases.services.severity import is_critical
 from app.api.v1.decision.services.advice_rules import decide
 from app.api.v1.decision.services.cards import update_card
 from app.api.v1.decision.services.inputs import amount_inputs, funding_inputs, is_late
+from app.api.v1.decision.services.planner.saved_plans import case_inputs, save_plans
 from app.api.v1.estimates.learning.services.features import case_features
 from app.api.v1.estimates.learning.services.small_model import mark, probability
 from app.api.v1.estimates.services.forecaster import (
@@ -52,6 +53,7 @@ class Pipeline:
         self.day = Day(session, now)
         self.model = model_params
         self.history_changed = False
+        self.plans: dict[int, dict] = {}  # by account, while one plan for each account decides
 
     def step(self, now: datetime) -> None:
         self.day.now = now
@@ -366,6 +368,8 @@ class Pipeline:
         return any(p.payment_id == payment_id and p.case_id in working for p in self.day.case_payments)
 
     def _decide(self, now: datetime) -> None:
+        if self.day.planner_on:
+            self.plans = save_plans(self.day, now)
         for case in self.day.open_cases():
             if case.step == "accepting":
                 continue
@@ -405,7 +409,8 @@ class Pipeline:
         if case.key.startswith(EXTRA_FUNDING):
             return None  # it has no gap of its own. A person reviews it
         if case.type in ("late_receipt", "unusual_cash") and case.account_id:
-            inputs = funding_inputs(self.day, case.account_id, now)
+            planned = self.plans.get(case.account_id)
+            inputs = planned and case_inputs(planned) or funding_inputs(self.day, case.account_id, now)
             return inputs if inputs["payment"] or case.type == "late_receipt" else None
         return None
 

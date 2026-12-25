@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.agent.services.investigator import Report, investigate
+from app.api.v1.agent.services.masking import full_mask, known_references
 from app.api.v1.agent.services.replies import CATEGORIES, read_reply
 from app.api.v1.agent.services.tools.snapshot import Snapshot, take_snapshot
 from app.api.v1.cases.services.history import record
@@ -114,9 +115,9 @@ def _save_report(shot: Snapshot, report: Report) -> bool:
 def read_new_replies() -> None:
     with session_scope() as session:
         rows = list(session.scalars(select(BankMessage).where(BankMessage.category.is_(None))))
-        names = [p.name for p in reference_cache.get(session).parties.values()]
+        mask = full_mask(reference_cache.get(session), known_references(session))
     for row in rows:
-        category, by = read_reply(row.text, names)
+        category, by = read_reply(row.text, mask)
         with changing() as session:
             message = session.get(BankMessage, row.id)
             if message is None or message.event_id != row.event_id or message.category is not None:

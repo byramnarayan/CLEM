@@ -40,6 +40,29 @@ class Case(Base):
     confirming_event_id: Mapped[int | None] = mapped_column(ForeignKey(Event.id))
 
 
+class Plan(Base):
+    """A numbered version of the plan for one account. Never changed. It has no approvals of its own: people decide with
+    a proposal on the card of a case, as always."""
+
+    __tablename__ = "plan"
+    __table_args__ = (UniqueConstraint("account_id", "version"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey(Account.id))
+    version: Mapped[int]
+    made_at: Mapped[datetime] = mapped_column(Moment)
+    headline: Mapped[str] = mapped_column(String(200))
+    facts: Mapped[dict] = mapped_column(JSONB)  # everything needed to build it again
+    result: Mapped[dict] = mapped_column(JSONB)
+
+
+class PlanCase(Base):
+    """The cases that one plan covers. Two late receipts can be one problem."""
+
+    __tablename__ = "plan_case"
+    plan_id: Mapped[int] = mapped_column(ForeignKey(Plan.id), primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey(Case.id), primary_key=True)
+
+
 class DecisionCard(Base):
     """A numbered version of the advice. Never changed."""
 
@@ -77,6 +100,7 @@ class Proposal(Base):
     case_id: Mapped[int] = mapped_column(ForeignKey(Case.id), index=True)
     card_version: Mapped[int]
     payment_id: Mapped[int | None] = mapped_column(ForeignKey(ExpectedFlow.id))  # the payment that people decided on
+    plan_id: Mapped[int | None] = mapped_column(ForeignKey(Plan.id))  # when a plan for the account decided
     # The row in the release queue, for "hold" and "release". That payment may not be in the schedule.
     instruction_id: Mapped[int | None] = mapped_column(ForeignKey(PaymentInstruction.id))
     funding_reference: Mapped[str | None] = mapped_column(String(80))  # of a single loan or transfer. See also parts

@@ -28,7 +28,7 @@ from app.core.clock import at_local, local_today, real_now
 from app.core.config import get_settings
 from app.core.database import SCHEMA
 from app.core.security import hash_password
-from app.core.settings_store import CATALOGUE
+from app.core.settings_store import CATALOGUE, PLANNER, current_settings
 from app.models import (
     Account,
     AppState,
@@ -43,7 +43,7 @@ from app.reference_cache import reference_cache
 
 # Cleared by a reset. Users, settings, feedback and trained models are kept.
 DAY_TABLES = ("investigation", "outcome", "case_event", "case_payment",
-              "proposal_result", "proposal", "decision_card", "case", "match",
+              "proposal_result", "proposal", "plan_case", "plan", "decision_card", "case", "match",
               "bank_message", "payment_instruction", "movement_change", "movement", "expected_flow", "event",
               "statement", "source_file",
               "forecast", "sim_event", "app_state")
@@ -89,8 +89,8 @@ def add_new_settings(session: Session) -> None:
                             valid_from=real_now()) for s in CATALOGUE.values() if s.key not in known)
 
 
-def start_day(session: Session) -> None:
-    """Clear the last demo day and plan a new one. The caller then moves the clock."""
+def start_day(session: Session, name: str = "usual") -> None:
+    """Clear the last demo day and plan a new one, one of day_plan.DEMO_DAYS. The caller then moves the clock."""
     tables = ", ".join(f'{SCHEMA}."{name}"' for name in DAY_TABLES)
     session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY"))
     session.expire_all()
@@ -112,9 +112,11 @@ def start_day(session: Session) -> None:
         feed.last_heartbeat, feed.state = opening, "healthy"
     session.add_all(save_events(session, reference, load_ids(session), set(), [
         NormalEvent("treasury plan", f"PLAN-{row['reference']}", "expected_flow", opening, row)
-        for row in expected_events(day)], opening))
-    session.add_all(planned_events(day, today_unscheduled(np.random.default_rng(5))))
+        for row in expected_events(day, name)], opening))
+    session.add_all(planned_events(day, today_unscheduled(np.random.default_rng(5)), name))
     session.add(AppState(key="clock", value={"now": opening.isoformat(), "running": False, "speed": 1,
                                              "started": real_now().isoformat()}))
+    decides = current_settings(session).get("account_plan")
+    session.add(AppState(key=PLANNER, value={"on": bool(decides and decides.value) or name == "two_late"}))
     session.add(AppState(key="broken_feeds", value={"codes": []}))
     session.flush()

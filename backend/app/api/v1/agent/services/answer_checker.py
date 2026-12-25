@@ -7,6 +7,8 @@ Moved:   from app/agent/checks/claims.py. Only the imports changed.
 import json
 import re
 
+from app.api.v1.agent.services.masking import references_in
+
 NUMBER = re.compile(r"\d{1,2}:\d{2}|\d[\d,]*(?:\.\d+)?\s?(?:million|[MmKk]\b)?")
 FIELD_NAME = re.compile(r"\b[a-z]+(?:_[a-z]+)+\b")
 SCALE = {"m": 1_000_000, "million": 1_000_000, "k": 1_000}
@@ -32,6 +34,11 @@ def unknown_numbers(text: str, records: list[dict]) -> set[str]:
     return numbers_in(text) - known
 
 
+def unknown_references(text: str, records: list[dict]) -> set[str]:
+    """Codes such as REF-B that are in the text and not in the hidden records."""
+    return references_in(text) - references_in(json.dumps(records, ensure_ascii=False))
+
+
 def check_claims(claims: list[dict], seen: dict[str, dict]) -> tuple[list[dict], list[dict]]:
     """Splits claims into the ones we can show and the ones we must drop, with the reason."""
     good, bad = [], []
@@ -47,6 +54,8 @@ def check_claims(claims: list[dict], seen: dict[str, dict]) -> tuple[list[dict],
             problem = "It points to a record the agent did not read."
         elif unknown_numbers(text, [seen[i] for i in ids]):
             problem = "It has a number that is not in the record."
+        elif unknown_references(text, [seen[i] for i in ids]):
+            problem = "It names a reference that is not in the record."
         if problem:
             bad.append({"text": text, "records": ids, "problem": problem})
         else:

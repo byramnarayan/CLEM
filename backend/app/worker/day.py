@@ -23,7 +23,7 @@ from app.api.v1.facts.services.readers.event_ids import load_ids
 from app.api.v1.facts.services.readers.event_store import counted_status, read_known, save_events
 from app.core.clock import at_local, zone
 from app.core.database import read_together
-from app.core.settings_store import current_settings, setting_values, value_or_default
+from app.core.settings_store import PLANNER, current_settings, setting_values, value_or_default
 from app.models import (
     AppState,
     Case,
@@ -37,6 +37,8 @@ from app.models import (
     Movement,
     Outcome,
     PaymentInstruction,
+    Plan,
+    PlanCase,
     Proposal,
     ProposalResult,
     Statement,
@@ -76,7 +78,7 @@ class Day:
         (self.reference, settings, feeds, flows, movements, instructions, cases, cards, proposals,
          forecasts, matches, self.failures, self.ids, self.known_messages, self.with_outcome,
          lender_limit, self.held, self.case_payments, results, self.entries,
-         self.statements) = read_together(
+         self.statements, planner, plans, plan_cases) = read_together(
             reference_cache.get,
             current_settings,
             _all(select(Feed).order_by(Feed.id)),
@@ -100,6 +102,9 @@ class Day:
             _all(select(ProposalResult).order_by(ProposalResult.id)),
             read_known,
             _all(select(Statement).order_by(Statement.id)),
+            lambda s: s.scalar(select(AppState.value["on"].as_boolean()).where(AppState.key == PLANNER)),
+            _all(select(Plan).ext(distinct_on(Plan.account_id)).order_by(Plan.account_id, Plan.version.desc())),
+            lambda s: list(s.execute(select(PlanCase.plan_id, PlanCase.case_id))),
         )
         movements.sort(key=_in_order)
         if session is not None:
@@ -115,6 +120,11 @@ class Day:
         self.settings = setting_values(settings)
         if lender_limit is not None:  # the bank that lends to us offers less than our own limit today
             self.settings["borrow_limit"] = min(self.setting("borrow_limit"), Decimal(lender_limit))
+        self.planner_on = bool(planner)  # fixed at the start of the day, so the rules never change in the middle of it
+        self.plans: dict[int, Plan] = {p.account_id: p for p in plans}
+        self.plan_cases: dict[int, set[int]] = {}
+        for plan_id, case_id in plan_cases:
+            self.plan_cases.setdefault(plan_id, set()).add(case_id)
         self.feeds: dict[int, Feed] = {f.id: f for f in feeds}
         self.flows: dict[int, ExpectedFlow] = {f.id: f for f in flows}
         self.movements: list[Movement] = movements
@@ -327,6 +337,18 @@ class Day:
 
     def approved_proposal(self, case: Case, payment_id: int | None = None) -> Proposal | None:
         return next(reversed(self.live_decisions(case, payment_id)), None)
+
+    def approved_today(self, user_id: int | None = None) -> list[Proposal]:
+        """What people approved today and what still stands. A loan that failed does not count any more."""
+        return [p for p in self.proposals if self.status_of(p) == "approved" and p.decided_at
+                and p.decided_at >= self.start and user_id in (None, p.decided_by_id)]
+
+    def borrowed_today(self) -> Decimal:
+        """Loans that were approved today, alone or as a part of a plan."""
+        loans = [Decimal(str(part["amount"])) for p in self.approved_today() for part in p.parts or []
+                 if part["kind"] == "borrow"]
+        return sum(loans, Decimal(0)) + sum((p.amount for p in self.approved_today() if p.option == "borrow"),
+                                            Decimal(0))
 
     def current_decision(self, case: Case) -> Proposal | None:
         """The decision that the case now follows. None when its card shows a gap that nobody decided on."""

@@ -43,20 +43,30 @@ CATALOGUE: dict[str, SettingInfo] = {
               "If this is No, CLEM stops advising anyone to wait."),
         _info("approval_minutes", "Time to approve", "minutes", "10", "0", "240",
               "Taken away from the cut-off to get the decide-by time."),
-        _info("funding_minutes", "Time to fund", "minutes", "10", "0", "240",
+        _info("funding_minutes", "Time to borrow", "minutes", "10", "0", "240",
               "Taken away from the cut-off to get the decide-by time."),
+        _info("move_minutes", "Time to move our own cash", "minutes", "10", "0", "240",
+              "Used by the account plan for money from another of our accounts."),
         _info("confirm_minutes", "Time to confirm", "minutes", "10", "0", "240",
               "Taken away from the cut-off to get the decide-by time."),
         _info("reminder_minutes", "Reminder before the clock ends", "minutes", "10", "1", "120",
               "When CLEM reminds the case owner."),
-        _info("approval_limit", "Largest amount a checker can approve", "money", "10000000", "0",
-              "10000000000", "Above this, the on-call senior must approve."),
+        _info("approval_limit", "Largest total a checker can approve in one day", "money", "10000000", "0",
+              "10000000000", "Everything that one checker approved today is added up. Above this, the on-call "
+              "senior must approve."),
         _info("cash_buffer", "Cash we keep on every account", "money", "500000", "0", "1000000000",
               "Never offered as spare cash."),
         _info("realistic_loss_share", "Largest realistic cash loss in a stress test", "% of the balance", "50", "0",
               "100", "Used on the Stress page. A payment that needs a bigger loss than this to fail is called safe."),
         _info("fee_limit", "Largest bank fee on a receipt", "money", "50", "0", "1000",
               "A receipt that is short by no more than this is paid in full, and the rest is a bank charge."),
+        _info("borrow_cutoff", "Last time to borrow", "time", "18", "0", "23.59",
+              "Written as 17.30 for half past five. After it, the account plan does not offer borrowing."),
+        _info("move_cutoff", "Last time to move our own cash", "time", "18", "0", "23.59",
+              "Written as 17.30 for half past five."),
+        _info("account_plan", "One plan for each account decides", "yes or no", "0", "0", "1",
+              "No: each case has its own card. Yes: late receipts are judged together. A change works from the next "
+              "start of the day."),
         _info("clearing_failure_limit", "Largest chance of failure for a fixed deadline", "%", "0", "0", "100",
               "0 means off. When it is on, the account plan advises action above this chance, whatever it costs."),
     )
@@ -76,6 +86,9 @@ def current_settings(session: Session) -> dict[str, Setting]:
 
 def setting_values(rows: dict[str, Setting]) -> dict[str, Decimal | None]:
     return {key: rows[key].value if key in rows else None for key in CATALOGUE}
+
+
+PLANNER = "planner"  # the row in app_state that says if the plan decides today
 
 
 def value_or_default(values: dict[str, Decimal | None], key: str) -> Decimal:

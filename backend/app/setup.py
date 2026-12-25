@@ -27,9 +27,9 @@ def upgrade_tables() -> None:
     command.upgrade(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")), "head")
 
 
-def new_demo_day() -> None:
+def new_demo_day(name: str = "usual") -> None:
     """Clears the day and plans a new one. If anything fails, the old day stays."""
-    change_and_update(start_day, until=lambda session: at_local(
+    change_and_update(lambda session: start_day(session, name), until=lambda session: at_local(
         read_clock(session)["now"].astimezone(zone()).date(), START_CLOCK))
 
 

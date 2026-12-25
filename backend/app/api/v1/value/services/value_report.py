@@ -40,7 +40,8 @@ def value_today() -> dict:
         "now": day.now,
         "totals": figures,
         "explain": value_explained(figures, day.settings),
-        "cases": [_row(v) for v in values],
+        "cases": [{**_row(v), **_people(day, cases[v.facts.case_id], v.facts.payment_id,
+                                             versions[v.facts.case_id, v.facts.payment_id])} for v in values],
         "holds": [_hold(day, c) for c in cases.values() if c.type == "wrong_amount" and c.id in day.cards],
     }
 
@@ -76,6 +77,17 @@ def _row(value) -> dict:
             "shortfall": float(f.shortfall), "cost_if_missed": float(f.cost_if_missed),
             "cost_of_fix": float(f.cost_of_fix), "funded": f.funded, "cost_avoided": float(value.cost_avoided),
             "minutes_to_decide": value.minutes_to_decide, "counted_with": value.counted_with}
+
+
+def _people(day: Day, case: Case, payment_id: int | None, cards: list[tuple[int, dict]]) -> dict:
+    """The payment, and who decided what. The same words as on the case."""
+    payment, users = day.flows.get(payment_id), day.reference.users
+    decided = next(reversed(day.live_decisions(case, payment_id)), None)
+    card = next((r for version, r in cards if decided and version == decided.card_version), None)
+    label = next((o["label"] for o in card["options"] if o["id"] == decided.option), decided.option) if card else None
+    return {"payment": payment.reference if payment else "", "decision": label,
+            "proposed_by": users[decided.proposed_by_id].name if decided else None,
+            "approved_by": users[decided.decided_by_id].name if decided and decided.decided_by_id else None}
 
 
 def _hold(day: Day, case: Case) -> dict:

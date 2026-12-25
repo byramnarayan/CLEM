@@ -40,6 +40,7 @@ class Account(Base):
     opening_balance: Mapped[Decimal] = mapped_column(Money)
     opening_balance_date: Mapped[date | None]  # the day this balance belongs to. Empty means the CLEM day
     has_unscheduled: Mapped[bool] = mapped_column(default=False)
+    may_move: Mapped[bool] = mapped_column(default=True, server_default="true")  # our own cash, and we may use it
     feed_id: Mapped[int] = mapped_column(ForeignKey(Feed.id))
 
 

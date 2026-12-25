@@ -36,6 +36,15 @@ def _decision(case: dict) -> list:
              ["Opened", _time(case["opened_at"])], ["Closed", _time(case["closed_at"]) or "Still open"],
              ["Report made at (demo clock)", _time(case["now"])], ["Data", "Made-up demo data"]]
     blocks = [("Case", [], facts)]
+    if case["figures"]:
+        f = case["figures"]
+        blocks.append(("Cash on the account now", [], [
+            ["Bank balance", f["bank_balance"]], ["Usable cash", f["usable"]], ["Under review", f["under_review"]],
+            ["Held debits", f["held_debits"]], ["Committed funding", f["committed"]]]))
+    if case["plan_version"]:
+        linked = ", ".join(f"{c['id']}: {c['title']}" for c in case["linked_cases"]) or "None"
+        blocks.append(("Plan for the account", [], [["Plan version", case["plan_version"]],
+                                                    ["Other cases that this plan covers", linked]]))
     if decided:
         blocks += _card("The card that people decided on", decided)
     if newest and (decided is None or newest["version"] != decided["version"]):
@@ -55,6 +64,7 @@ def _card(name: str, card: dict) -> list:
         ["Payment at risk", f"{payment['reference']} to {payment['party']}" if payment else "None"],
         ["Payment amount", float(payment["amount"]) if payment else "None"],
         ["Chance of a shortfall", _percent(card["chance"], 0)],
+        *([["Careful limit, used for the advice", _percent(card["chance_used"], 1)]] if "chance_used" in card else []),
         ["Acting is worth it above", _percent(card["break_even"], 1)],
         ["Decide by", _time(card["decide_by"]) or "No time limit"], *[["Note", n] for n in card["notes"]]]))
     blocks.append(("Choices", ["Choice", "Can it be used?", "Cost if needed", "Cost if not needed"], [

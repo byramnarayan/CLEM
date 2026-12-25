@@ -7,13 +7,16 @@ Moved:   from app/cases/actions/decide.py. Only the imports changed.
 from datetime import timedelta
 from decimal import Decimal
 
+from app.api.v1.cases.services.approved_total import MOVES_CASH, approved_so_far
 from app.api.v1.cases.services.common import find_open_case, need_reason
 from app.api.v1.cases.services.funding import start_funding
 from app.api.v1.cases.services.history import record
 from app.api.v1.cases.services.roles import need
-from app.api.v1.decision.services.advice_rules import CHECK_FUNDING
+from app.api.v1.decision.services.advice_rules import CHECK_FUNDING, WAIT
 from app.api.v1.decision.services.cost_calculator import FUNDING
+from app.api.v1.decision.services.planner.saved_plans import funding_cases
 from app.api.v1.simulator.services.approved import bank_answers_hold
+from app.core.clock import show_time
 from app.core.errors import ClemError, Conflict, NotAllowed
 from app.core.money import money, show_money
 from app.models import Case, DecisionCard, Proposal, User
@@ -40,6 +43,9 @@ def propose(day: Day, user: User, case_id: int, card_version: int, option_id: st
         raise ClemError("This card does not have that option.", "bad_option")
     if not option["available"]:
         raise ClemError(f"This option is not available. {option['why_not']}.", "not_available")
+    planned = day.planner_on and "joint" in card.inputs
+    if planned and card.advice == WAIT and option_id in FUNDING:
+        raise Conflict(f"This is not due yet. Decide by {show_time(card.decide_by)}.", "not_due")
     if option_id != card.option:
         reason = need_reason(reason)
 
@@ -47,7 +53,8 @@ def propose(day: Day, user: User, case_id: int, card_version: int, option_id: st
     # The approval limit looks at everything that moves, not at one part.
     amount = sum((money(p["amount"]) for p in parts), Decimal(0)) if parts else card.amount
     proposal = Proposal(case_id=case.id, card_version=card.version, payment_id=payment_id,
-                        instruction_id=instruction_id, option=option_id, amount=amount, parts=parts,
+                        instruction_id=instruction_id, option=option_id,
+                        plan_id=day.plans[case.account_id].id if planned else None, amount=amount, parts=parts,
                         reason=reason.strip()[:400], status="pending", proposed_by_id=user.id,
                         proposed_at=day.now)
     day.session.add(proposal)
@@ -98,6 +105,11 @@ def answer(day: Day, user: User, case_id: int, proposal_id: int, approve: bool, 
     label = next(o["label"] for o in card.result["options"] if o["id"] == proposal.option)
     record(day.session, case, "approved", user.name, day.now, f"Approved: {label}.",
            [f"CARD-{case.id}.{proposal.card_version}"])
+    if proposal.plan_id:
+        for other in funding_cases(day, case.account_id):
+            if other is not case:
+                record(day.session, other, "approved", user.name, day.now,
+                       f"Decided together with case {case.id}: {label}.", [f"CARD-{case.id}.{proposal.card_version}"])
     if proposal.option in FUNDING:
         start_funding(day, case, proposal)
     elif proposal.option in ("hold", "release"):
@@ -115,10 +127,11 @@ def _decided(proposal: Proposal, user: User, day: Day, reason: str, status: str)
 
 
 def _check_limit(day: Day, user: User, proposal: Proposal) -> None:
-    limit = day.setting("approval_limit")
-    moves_cash = proposal.option in (*FUNDING, "release")
-    if user.role == "checker" and moves_cash and proposal.amount > limit:
-        raise NotAllowed(f"This is above {show_money(limit)}. The on-call senior must approve it.")
+    """The limit is for everything that one checker approves in a day, so two halves cannot go around it."""
+    limit, before = day.setting("approval_limit"), approved_so_far(day, user)
+    if user.role == "checker" and proposal.option in MOVES_CASH and before + proposal.amount > limit:
+        already = f" You approved {show_money(before)} today." if before else ""
+        raise NotAllowed(f"This is above {show_money(limit)}.{already} The on-call senior must approve it.")
 
 
 def _answer_queue(day: Day, case: Case, proposal: Proposal) -> None:

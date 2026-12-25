@@ -11,6 +11,8 @@ from zlib import crc32
 
 from app.api.v1.decision.services.cost_calculator import failing_cost, funding_options
 from app.api.v1.decision.services.funding_plan import combine, plan_label
+from app.api.v1.decision.services.planner.joint_risk import joint_view
+from app.api.v1.decision.services.planner.sources import plan_options, usual_decide_by
 from app.api.v1.estimates.services.balance_projector import Receipt, project
 from app.core.clock import show_time
 from app.core.money import show_money
@@ -39,7 +41,14 @@ def decide_funding(inputs: dict) -> dict:
     if strict:  # assume that missing money will not arrive
         receipts = [Receipt(r.id, r.label, r.amount, r.late, 0, 0, 0) if r.late else r
                     for r in receipts]
-    view = project(inputs["certain"], receipts, inputs["unscheduled"], crc32(payment["reference"].encode()))
+    joint = "joint" in inputs  # an account plan: late receipts are judged together
+    if joint:
+        view = joint_view(inputs["certain"], receipts, sum(s["middle"] for s in inputs["unscheduled"]))
+    else:
+        view = project(inputs["certain"], receipts, inputs["unscheduled"], crc32(payment["reference"].encode()))
+    # With little history an average is too hopeful, so advice uses the careful end of the range (one-sided 95%).
+    careful = "careful" in inputs
+    chance = view.high if careful else view.chance
     amount = round(view.shortfall, 2)
     due = datetime.fromisoformat(payment["due_at"])
     figures = {
@@ -50,6 +59,8 @@ def decide_funding(inputs: dict) -> dict:
         "chance_high": round(view.high, 4),
         "notes": _notes(inputs),
         **funding,
+        **({"chance_used": round(chance, 4)} if careful else {}),
+        **({"groups": view.groups} if joint else {}),
     }
     if amount <= 0 and (unseen or inputs.get("too_late")):
         return _check_funding(inputs, unseen, **figures)
@@ -63,9 +74,9 @@ def decide_funding(inputs: dict) -> dict:
                                 "A person must decide.", **figures)
 
     fail = failing_cost(amount, payment, settings)
-    options = funding_options(amount, inputs["spare_cash"], settings, currency)
-    plan = None
-    if not options[0]["available"] and "sources" in inputs:  # one source is not enough, so join several
+    options, plan = plan_options(amount, inputs) if joint else (
+        funding_options(amount, inputs["spare_cash"], settings, currency), None)
+    if not joint and not options[0]["available"] and "sources" in inputs:  # one source is not enough, so join several
         plan = combine(amount, inputs)
         if plan["parts"] and not plan["missing"]:
             options.insert(0, {
@@ -74,6 +85,8 @@ def decide_funding(inputs: dict) -> dict:
     best = options[0] if options[0]["available"] else None
     needed_minutes = sum(settings[k] for k in ("approval_minutes", "funding_minutes", "confirm_minutes"))
     decide_by = due - timedelta(minutes=needed_minutes)
+    if joint:
+        decide_by = datetime.fromisoformat(best["decide_by"]) if best else usual_decide_by(inputs)
     if not inputs["feed_ok"]:
         # We would not see the money land, so waiting has had no value since the feed stopped.
         decide_by = min(decide_by, datetime.fromisoformat(inputs["feed_silent_at"]))
@@ -99,6 +112,10 @@ def decide_funding(inputs: dict) -> dict:
         "decide_by": decide_by.isoformat(),
         "confidence": _confidence(view.low, view.high, break_even),
     }
+    if joint:
+        loss = chance * fail
+        figures |= {"expected_loss": round(loss, 2),
+                    "avoidable_loss": round(max(0.0, loss - best["cost_if_needed"]), 2) if best else 0.0}
     if best is None:
         figures["notes"].insert(0, "No option can cover this shortfall. Ask the on-call senior.")
         if plan:
@@ -108,7 +125,9 @@ def decide_funding(inputs: dict) -> dict:
                                 "No funding option is available.", **figures)
 
     # The balance may be too high with an unchecked debit or a wrong statement, so accepting the risk is not offered.
-    worth_acting = check_first or bad_statement or view.chance > break_even
+    most = settings.get("clearing_failure_limit") or 0  # zero means that this limit is off
+    too_likely = joint and most > 0 and payment["hard_deadline"] and chance * 100 > most
+    worth_acting = check_first or bad_statement or too_likely or chance > break_even
     can_wait = inputs["feed_ok"] and settings["funding_confirmed"] >= 1 and now < decide_by
     if not worth_acting:
         return _card(ACCEPT, "Wait and accept the risk", option="wait", amount=amount, **figures)

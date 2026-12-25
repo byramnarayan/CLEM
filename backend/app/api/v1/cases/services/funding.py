@@ -36,7 +36,7 @@ def _expect_cash(day: Day, case: Case, amount: Decimal, source_id: int | None) -
     prefix = funding_reference(case.id, "")
     earlier = sum(f.reference.startswith(prefix) and f.direction == "in" for f in day.flows.values())
     reference = funding_reference(case.id, earlier + 1)
-    due = day.now + minutes(day.setting("funding_minutes"))
+    due = day.now + minutes(day.setting("move_minutes" if source_id and day.planner_on else "funding_minutes"))
     account = day.reference.accounts[case.account_id]
     source = day.reference.accounts[source_id] if source_id else None
     party = day.reference.party_by_name["Our bank"]

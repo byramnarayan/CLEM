@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.proof.services.proof_run import latest, proof_jobs, shipped, unfinished
+from app.api.v1.proof.services.ranking_test import ranking_test
 from app.core.database import read_together
 from app.models import ModelTest, ModelVersion
 
@@ -15,7 +16,8 @@ from app.models import ModelTest, ModelVersion
 def proof_view() -> dict:
     forecast, agent, model = read_together(
         lambda s: latest(s, "forecast"), lambda s: latest(s, "agent"), _newest_model)
-    return {"running": proof_jobs.busy, "forecast": _test("forecast", forecast), "agent": _test("agent", agent),
+    return {"running": proof_jobs.busy, "ranking": ranking_test(),
+            "forecast": _test("forecast", forecast), "agent": _test("agent", agent),
             "learning": model and {"version": model.version, "status": model.status, "metrics": model.metrics,
                                    "trained_at": model.trained_at}}
 
