@@ -81,15 +81,15 @@ def record_answer(day: Day, user: User, case_id: int, funding_id: int, paid: boo
     reason, contact = need_reason(reason), contact.strip()[:80]
     if len(contact) < 2:
         raise ClemError("Please write the name of the person you spoke to.", "contact_needed")
-    proposal, evidence = day.proposal_of(flow), [f"FL-{flow.id}"]
+    proposal, evidence, said = day.proposal_of(flow), [f"FL-{flow.id}"], reason.rstrip(".")
     if paid:
         day.add_result(proposal, "lender_says_paid", user.name, reason, flow, contact)
         record(day.session, case, "lender_answer", user.name, day.now,
-               f"{contact} at the lender says that {flow.reference} was paid. {reason} It stays not confirmed until a "
-               "bank record arrives.", evidence)
+               f"{contact} at the lender says that {flow.reference} was paid. Reason: {said}. "
+               "It stays not confirmed until a bank record arrives.", evidence)
         return
     flow.status = "failed"
     day.add_result(proposal, "failed", user.name, reason, flow, contact)
     _send_back(day, case, day.now, user.name,
-               f"{contact} at the lender says that {flow.reference} was not paid. {reason} "
+               f"{contact} at the lender says that {flow.reference} was not paid. Reason: {said}. "
                f"{_amount(day, flow)} is missing again.", evidence)

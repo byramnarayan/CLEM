@@ -1,6 +1,7 @@
 import { useCase } from "@/api/cases/hooks";
+import { useDemo } from "@/api/demo/hooks";
 import { Button } from "@/components/ui/Button";
-import { Problem } from "@/components/ui/Status";
+import { Notice, Problem } from "@/components/ui/Status";
 import { STEPS } from "./steps";
 import { useGuide } from "./useGuide";
 import "./guide.css";
@@ -11,6 +12,8 @@ const EXPLAIN_STEP = 4;
 export function GuidePanel({ onClose }: { onClose: () => void }) {
   const guide = useGuide();
   const { done, busy, next } = guide;
+  const demo = useDemo();
+  const off = demo.data?.can_reset === false; // the guide starts the day again, and that needs demo mode
   return (
     <aside className="drawer" aria-label="Guided demo">
       <div className="stack">
@@ -27,9 +30,10 @@ export function GuidePanel({ onClose }: { onClose: () => void }) {
         </ol>
         <Problem error={guide.error} />
         <p className="small soft" role="status">{busy ? "CLEM is working. This can take a few seconds." : " "}</p>
+        {off && <Notice tone="amber">The guide works only in demo mode.</Notice>}
         <div className="row">
-          {next && <Button kind="main" disabled={busy} onClick={guide.runNext}>{guide.error ? "Try again" : next.button}</Button>}
-          {(done.length > 0 || guide.error) && <Button disabled={busy} onClick={guide.startAgain}>Start again</Button>}
+          {next && <Button kind="main" disabled={busy || off} onClick={guide.runNext}>{guide.error ? "Try again" : next.button}</Button>}
+          {(done.length > 0 || guide.error) && <Button disabled={busy || off} onClick={guide.startAgain}>Start again</Button>}
         </div>
         {!next && <p className="small">That is the whole story: test the day, find the problem, explain it, decide together, and check the result.</p>}
       </div>

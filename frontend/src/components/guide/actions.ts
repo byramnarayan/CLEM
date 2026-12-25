@@ -53,7 +53,7 @@ export async function decideWithTwoPeople(tools: Tools): Promise<CaseDetail> {
   }
   await tools.switchTo("checker");
   found = await findCase(tools);
-  if (!found.can.answer) throw new Error("There is no proposal to approve. Please try again.");
-  await tools.api.answerProposal(found.id, found.can.answer, true);
+  if (!found.can.answer || !found.card) throw new Error("There is no proposal to approve. Please try again.");
+  await tools.api.answerProposal(found.id, found.can.answer, { card_version: found.card.version, approve: true });
   return findCase(tools);
 }

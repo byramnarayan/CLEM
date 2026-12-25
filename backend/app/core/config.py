@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     display_currency: str = "USD"
     cookie_secure: bool = False
     log_level: str = "INFO"
+    demo_mode: bool = False  # allows "Start the day again", which clears the day, and "The lender does not pay"
 
     # Language model (optional). Any of the three keys may be empty.
     groq_api_key_1: str = ""

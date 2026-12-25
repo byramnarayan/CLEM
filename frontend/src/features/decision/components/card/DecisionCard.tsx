@@ -46,6 +46,10 @@ export function DecisionCard({ data, card }: { data: CaseDetail; card: Card }) {
           <PastCases card={card} />
         </div>
       )}
+      {!!card.committed_funding && (
+        <p>Approved funding on its way: <strong>{money_(card.committed_funding)}</strong>. Cash that the bank
+          confirmed: <strong>{money_(card.balance ?? 0)}</strong>.</p>
+      )}
       {card.notes.map((note) => <Notice key={note} tone="amber">{note}</Notice>)}
       {card.options.length > 0 && <OptionsTable card={card} currency={data.currency} />}
       <div className="row">
@@ -73,6 +77,7 @@ function why(card: Card, show: (v: number) => string): string {
   if (!card.payment) return "No payment is waiting on this account.";
   const { reference, amount, due_at, hard_deadline } = card.payment;
   const payment = `the ${show(amount)} payment ${reference} at ${time(due_at)}`;
+  if (card.advice === "check_funding") return `There is enough cash for ${payment} only if the approved funding arrives in time.`;
   if (card.shortfall <= 0) return `There is enough cash for ${payment}.`;
   const cause = card.causes.length ? `If ${card.causes.join(" and ")} does not arrive, ` : "If nothing changes, ";
   return `${cause}${payment} will be ${show(card.shortfall)} short. ${hard_deadline ? "This deadline is fixed." : "This payment can be late for a charge."}`;

@@ -65,8 +65,12 @@ export function DemoDrawer({ onClose }: { onClose: () => void }) {
                 })}
               </ul>
             </div>
-            <Button kind="danger" disabled={send.isPending} onClick={() => go(demoApi.reset)}>Start the day again</Button>
-            <p className="small soft">This clears today's cases. Reviews and trained models are kept.</p>
+            {d.can_reset ? (
+              <>
+                <Button kind="danger" disabled={send.isPending} onClick={() => go(demoApi.reset)}>Start the day again</Button>
+                <p className="small soft">This clears today's cases. Reviews and trained models are kept.</p>
+              </>
+            ) : <p className="small soft">"Start the day again" works only in demo mode.</p>}
           </div>
         )}
       </Loaded>

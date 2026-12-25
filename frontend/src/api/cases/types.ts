@@ -3,7 +3,7 @@ import type { Person } from "@/api/auth/types";
 import type { Note } from "@/api/core/types";
 import type { HeldEntry } from "@/api/feeds/types";
 
-export type Advice = "wait" | "act" | "accept_risk" | "hold" | "no_action" | "no_advice";
+export type Advice = "wait" | "act" | "accept_risk" | "hold" | "no_action" | "no_advice" | "check_funding";
 
 /** One step of a combined funding plan. The state is there only after somebody proposed it. */
 export interface PlanPart {
@@ -41,6 +41,8 @@ export interface Card {
   receipts: { id: number; label: string; amount: number; late: boolean; chance: number }[];
   arrival_facts: ArrivalFact[]; feed_ok: boolean; many_late: boolean; scheduled?: number | null; actual?: number;
   missing?: number; explain: Note[];
+  /** Approved funding that is not in the balance yet. Older cards do not have these. */
+  committed_funding?: number; not_confirmed?: number;
 }
 
 export interface Proposal {
@@ -48,6 +50,13 @@ export interface Proposal {
   reason: string; status: string;
   proposed_by: Person; proposed_at: string; decided_by: Person | null; decided_at: string | null;
   decision_reason: string | null;
+}
+
+/** One payment that was short of cash in this case. */
+export interface CasePayment {
+  id: number; reference: string; due_at: string | null; amount: number; gap: number; decision: string | null;
+  status: string | null; proposed_by: string | null; approved_by: string | null;
+  funding: "not_confirmed" | "waiting" | "arrived" | null; result: "waiting" | "settled" | "failed" | "safe";
 }
 
 export interface Claim { text: string; records: string[]; problem?: string }
@@ -67,7 +76,8 @@ export interface CaseDetail extends CaseRow {
     id: number; reference: string; party: string; clearing_agent: string; amount: number; settled: number;
     due_at: string; tolerance: number; status: string;
   } | null;
-  past_delays: number[]; proposals: Proposal[];
+  past_delays: number[]; proposals: Proposal[]; payments: CasePayment[];
+  funding_to_confirm: { id: number; reference: string; amount: number; due_at: string }[];
   timeline: { id: number; move: string; by: string; at: string; text: string; evidence: string[] }[];
   investigation: Investigation | null; investigating: boolean;
   messages: { id: number; text: string; received_at: string; read_by: string | null; category: string }[];
@@ -80,7 +90,7 @@ export interface CaseDetail extends CaseRow {
   opening_question: { question: string; account: string; opening_balance: number; entry: HeldEntry } | null;
   can: {
     propose: boolean; answer: number | null; review: boolean; dismiss: boolean; finish: boolean; accept: boolean;
-    match: boolean; answer_opening: boolean;
+    match: boolean; answer_opening: boolean; confirm_funding: boolean;
   };
   reasons: { mark: Record<string, string>; dismiss: Record<string, string> };
 }

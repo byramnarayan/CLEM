@@ -1,13 +1,16 @@
 """Spec tests 64 to 71: funding that no bank record confirms, holds without a payment, and slow AI answers."""
+import io
 import threading
 from datetime import timedelta
 
 import pytest
+from openpyxl import load_workbook
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.api.v1.agent.services import agent_jobs
 from app.api.v1.simulator.services.day_plan import instruction
+from app.core.config import get_settings
 from app.core.database import session_scope
 from app.models import AppState, Case, CaseEvent, ExpectedFlow, Investigation, Movement, Proposal, SimEvent
 from app.worker.engine import change_bank_plan, changing
@@ -251,3 +254,32 @@ def test_only_simulated_funding_can_be_lost(demo):
     demo.go("13:55")
     with session_scope() as session:
         assert session.scalar(select(ExpectedFlow.status).where(ExpectedFlow.kind == "funding")) == "failed"
+
+
+@pytest.mark.parametrize(("mode", "status"), [("false", 403), ("true", 200)])
+def test_the_lender_button_is_there_only_in_demo_mode(demo, monkeypatch, mode, status):
+    start_clean_day(demo, TWO_PAYMENTS)
+    demo.go("13:30")
+    desk = Desk(demo)
+    [case_id] = desk.ids()
+    desk.decide(case_id)
+    plan = len(demo.rows(SimEvent, SimEvent.done.is_(False)))
+    monkeypatch.setenv("DEMO_MODE", mode)
+    get_settings.cache_clear()
+    try:
+        web = desk.people["treasurer"]
+        view = web.get("/api/demo").json()
+        assert view["can_reset"] is (mode == "true")
+        assert ("lender_does_not_pay" in {b["name"] for b in view["buttons"]}) is (mode == "true")
+        assert web.post("/api/demo/play/lender_does_not_pay").status_code == status
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+    assert len(demo.rows(SimEvent, SimEvent.done.is_(False))) == plan - (mode == "true")
+
+
+def test_the_report_of_a_case_that_waits_for_the_lender(demo):
+    desk, case_id = silent_after_approval(demo)
+    file = desk.people["treasurer"].get(f"/api/cases/{case_id}/report")
+    words = " ".join(str(c.value) for sheet in load_workbook(io.BytesIO(file.content)) for row in sheet for c in row)
+    assert file.status_code == 200 and "the funding is not confirmed" in words

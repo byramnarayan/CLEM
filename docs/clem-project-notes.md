@@ -9,6 +9,20 @@ Things that are easy to forget when you run or change CLEM.
 - **Clock limit:** each backend moves the demo clock while it is running. With two backends, the clock runs at double
   speed. Paused, it stays correct.
 
+## Demo mode
+
+- `DEMO_MODE=true` in `.env` allows "Start the day again", the guided demo and "The lender does not pay". Start the
+  backend again after a change. Without this line, demo mode is off and the server refuses them.
+- "The lender does not pay" removes only a simulated loan that is still on its way.
+
+## Decisions and funding
+
+- A decision belongs to a case, a payment and a card version. The database refuses a second open proposal for the same
+  case or payment, a second live approval on the same card, and any change of an approved proposal.
+- What happened after an approval is a new row in `proposal_result`. Nothing is written over the approval.
+- Funding that nobody can see is "not confirmed". It fills the gap, but it is not cash. Only the senior records what the
+  lender said, and only a bank record makes it cash.
+
 ## One change at a time
 
 - Every change starts with `changing()` in `backend/app/worker/engine.py`. It opens one transaction and takes

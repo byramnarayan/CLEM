@@ -118,6 +118,19 @@ def bank_reply(session: Session, now: datetime) -> None:
                          payload={"counterparty": "Kestrel Bank", "text": text}))
 
 
+def lender_does_not_pay(session: Session, now: datetime) -> None:
+    """The newest approved loan never arrives. Only money that the simulated lender was going to send can be lost."""
+    loans = select(ExpectedFlow.reference).where(
+        ExpectedFlow.kind == "funding", ExpectedFlow.direction == "in", ExpectedFlow.status == "open")
+    sent = select(SimEvent.label).where(SimEvent.kind == "cash")  # our own transfers also have an "-OUT" side
+    waiting = session.scalars(select(SimEvent).where(
+        SimEvent.kind == "cash", SimEvent.done.is_(False), SimEvent.label.in_(loans),
+        (SimEvent.label + "-OUT").not_in(sent)).order_by(SimEvent.id.desc()).limit(1)).first()
+    if waiting is None:
+        raise ClemError("No approved loan is on its way. Approve a loan first.", "too_late")
+    session.delete(waiting)
+
+
 def low_borrowing(session: Session, now: datetime) -> None:
     """The bank that lends to us offers only $2M today, so borrowing alone cannot cover the gap."""
     session.merge(AppState(key=BORROW_TODAY, value={"limit": "2000000"}))
@@ -149,6 +162,8 @@ SCENARIOS: dict[str, tuple[str, str, Scenario]] = {
                       low_borrowing),
     "flexible_payment": ("Add a flexible payment at 14:15", "$400,000 that can leave later for a $50 charge.",
                          flexible_payment),
+    "lender_does_not_pay": ("The lender does not pay", "The newest approved loan never arrives.",
+                            lender_does_not_pay),
     "break_feed": ("Break the Meridian feed", "After 15 minutes of silence, CLEM stops saying wait.",
                    break_feed),
     "restore_feed": ("Restore the feed", "Missed messages are read in order.", restore_feed),
@@ -161,6 +176,9 @@ SCENARIOS: dict[str, tuple[str, str, Scenario]] = {
     "bank_reply": ("Kestrel Bank sends a reply", "The small model reads why the money is late.",
                    bank_reply),
 }
+
+
+DEMO_ONLY = {"lender_does_not_pay"}  # these buttons need DEMO_MODE=true
 
 
 def play(session: Session, name: str, now: datetime) -> None:

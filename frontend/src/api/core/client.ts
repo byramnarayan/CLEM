@@ -10,7 +10,7 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
   }
   const data = await answer.json().catch(() => null);
   if (!answer.ok) {
-    throw new ApiError(data?.message ?? "Something went wrong. Please try again.", answer.status, data?.code ?? "");
+    throw new ApiError(data?.message ?? "Something went wrong. Please try again.", answer.status, data?.code ?? "", data?.remaining_gap);
   }
   return data as T;
 }

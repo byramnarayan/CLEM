@@ -125,7 +125,8 @@ and moves the clock, and one plain sentence says what happened. It also works wi
 
 **By hand:**
 
-1. Sign in as **Tara**. Click **Demo controls**, then **Start the day again**.
+1. Sign in as **Tara**. Click **Demo controls**, then **Start the day again**. This button and the guided demo need
+   `DEMO_MODE=true` in `.env`. Without that line they are off, because the button clears the day.
 2. Jump to **13:30**. $6M from Kestrel Bank is late. The card says **Wait. Decide by 14:00**.
 3. Jump to **14:00**. The card now says **Borrow $3M**. Borrowing costs $442. Missing the payment costs $25,833.
 4. Open **Try other numbers** and move the chance to 1%. The advice changes.

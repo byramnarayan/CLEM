@@ -2,6 +2,9 @@ import { get, post } from "@/api/core/client";
 import type { CardCheckAnswer, CaseDetail, CasesView, WhatIfAnswer } from "./types";
 
 interface Proposed { card_version: number; option: string; reason: string }
+/** The card version on the screen is always sent, so nobody approves something they did not see. */
+interface Answered { card_version: number; approve: boolean; reason?: string }
+interface LenderAnswer { paid: boolean; reason: string; contact: string }
 interface Mark { critical: boolean; reason_code: string; reason: string }
 interface Opinion { about: "advice" | "explanation"; useful: boolean; reason: string }
 
@@ -14,8 +17,9 @@ export const casesApi = {
 
   // The decision: one person proposes, a different person answers.
   propose: (id: number, proposal: Proposed) => post(`/cases/${id}/propose`, proposal),
-  answerProposal: (id: number, proposal: number, approve: boolean, reason = "") =>
-    post(`/cases/${id}/proposals/${proposal}/answer`, { approve, reason }),
+  answerProposal: (id: number, proposal: number, answer: Answered) => post(`/cases/${id}/proposals/${proposal}/answer`, answer),
+  /** What the lender said about approved funding that no bank record shows. */
+  answerLender: (id: number, funding: number, answer: LenderAnswer) => post(`/cases/${id}/funding/${funding}/answer`, answer),
 
   // The review.
   mark: (id: number, mark: Mark) => post(`/cases/${id}/mark`, mark),

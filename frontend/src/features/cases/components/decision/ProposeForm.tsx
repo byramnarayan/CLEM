@@ -6,15 +6,14 @@
 import { type FormEvent, useState } from "react";
 import { casesApi } from "@/api/cases/requests";
 import type { Card } from "@/api/cases/types";
-import { useSend } from "@/api/core/useSend";
+import type { useSend } from "@/api/core/useSend";
 import { Button } from "@/components/ui/Button";
-import { Problem } from "@/components/ui/Status";
 
-export function ProposeForm({ id, card }: { id: number; card: Card }) {
+/** `send` lives in the panel, so its message stays when a new card replaces this form. */
+export function ProposeForm({ id, card, send }: { id: number; card: Card; send: ReturnType<typeof useSend> }) {
   const choices = card.options.filter((o) => o.available);
   const [option, setOption] = useState(card.option ?? choices[0]?.id ?? "");
   const [reason, setReason] = useState("");
-  const send = useSend();
   const differs = option !== card.option;
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -36,7 +35,6 @@ export function ProposeForm({ id, card }: { id: number; card: Card }) {
         {differs ? "Why do you choose something else? (needed)" : "Note (optional)"}
         <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} required={differs} minLength={differs ? 3 : 0} />
       </label>
-      <Problem error={send.error} />
       <div><Button type="submit" kind="main" disabled={send.isPending}>{send.isPending ? "Saving…" : "Send for approval"}</Button></div>
     </form>
   );

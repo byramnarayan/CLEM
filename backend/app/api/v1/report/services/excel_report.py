@@ -10,7 +10,9 @@ from app.api.v1.report.services.workbook import Report
 from app.core.clock import zone
 
 STATUS = {"pending": "Waiting for approval", "approved": "Approved", "rejected": "Rejected", "stale": "Out of date",
-          "failed": "Funding did not arrive"}
+          "failed": "Funding did not arrive", "not_confirmed": "Approved, but the funding is not confirmed",
+          "replaced": "Replaced by a newer decision"}
+RESULT = {"settled": "Paid", "failed": "Missed its deadline", "safe": "No longer at risk", "waiting": "Not known yet"}
 
 
 def case_report(case: dict) -> bytes:
@@ -18,7 +20,7 @@ def case_report(case: dict) -> bytes:
     report = Report()
     report.sheet("Decision", [44, 40, 24, 24], _decision(case))
     report.sheet("Evidence", [34, 60, 24, 24], _evidence(case))
-    report.sheet("Approvals", [40, 18, 24, 22, 24, 22, 46], _approvals(case))
+    report.sheet("Approvals", [40, 18, 40, 22, 24, 22, 46], _approvals(case))
     report.sheet("History", [22, 20, 18, 80, 40], [(
         "Everything that happened", ["Time", "Step", "By", "What", "Records"],
         [[_time(e["at"]), e["move"].replace("_", " "), e["by"], e["text"], ", ".join(e["evidence"])]
@@ -97,7 +99,17 @@ def _approvals(case: dict) -> list:
                      by["name"] if by else "", _time(p["decided_at"]), said])
         rows += [[f"   Part: {part['label']}", float(part["amount"]), "", "", "", "", part["state"].capitalize()]
                  for part in p["parts"] or []]
-    return [("Who proposed and who approved", columns, rows)]
+    payments = [[p["reference"], float(p["amount"]), _decision_words(p), p["proposed_by"] or "",
+                 p["approved_by"] or "", RESULT[p["result"]]] for p in case["payments"]]
+    names = ["Payment", "Amount", "Decision", "Proposed by", "Approved by", "Result"]
+    return [("Payments in this case", names, payments),
+            ("Who proposed and who approved", columns, rows)]
+
+
+def _decision_words(payment: dict) -> str:
+    if not payment["decision"]:
+        return "No decision yet"
+    return f"{payment['decision']}. {STATUS[payment['status']]}."
 
 
 def _percent(share: float | None, digits: int) -> str:

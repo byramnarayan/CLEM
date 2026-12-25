@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { casesApi } from "@/api/cases/requests";
 import type { CaseDetail } from "@/api/cases/types";
+import { ApiError } from "@/api/core/errors";
 import { useSend } from "@/api/core/useSend";
 import { Badge, type Tone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -13,23 +14,37 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Panel } from "@/components/ui/Panel";
 import { ReasonForm } from "@/components/ui/ReasonForm";
 import { Notice, Problem } from "@/components/ui/Status";
-import { time } from "@/lib/format";
+import { money, time } from "@/lib/format";
 import { PartList } from "../../../decision/components/plan/PartList";
 import { ProposeForm } from "./ProposeForm";
 
 const STATUS: Record<string, [string, Tone]> = {
   pending: ["Waiting for approval", "amber"], approved: ["Approved", "green"], rejected: ["Rejected", "red"],
   stale: ["Out of date", "grey"], failed: ["Funding did not arrive", "red"],
+  not_confirmed: ["Approved, funding not confirmed", "red"], replaced: ["Replaced by a newer decision", "grey"],
 };
+
+/** When the card has changed, the new one is already on the screen. So say what is still missing now. */
+function Refused({ error, currency }: { error: Error | null; currency: string }) {
+  const gap = error instanceof ApiError ? error.remainingGap : undefined;
+  return (
+    <>
+      <Problem error={error} />
+      {gap !== undefined && <p className="small">Nothing was saved. The card now shows a gap of {money(gap, currency)}.</p>}
+    </>
+  );
+}
 
 /** Two people: one proposes, a different one approves. */
 export function DecisionPanel({ data: c }: { data: CaseDetail }) {
   const [rejecting, setRejecting] = useState(false);
   const answer = useSend(() => setRejecting(false));
   const accept = useSend();
+  const propose = useSend();
   const send = (approve: boolean, reason = "") => {
     const proposal = c.can.answer;
-    if (proposal) answer.mutate(() => casesApi.answerProposal(c.id, proposal, approve, reason));
+    const card_version = c.card?.version;
+    if (proposal && card_version) answer.mutate(() => casesApi.answerProposal(c.id, proposal, { card_version, approve, reason }));
   };
   const nothingYet = c.proposals.length === 0 && !c.can.propose && !c.can.accept;
   if (nothingYet && (c.step === "closed" || !c.card?.options.length)) return null;
@@ -57,8 +72,8 @@ export function DecisionPanel({ data: c }: { data: CaseDetail }) {
             <Button disabled={answer.isPending} onClick={() => setRejecting(true)}>Reject</Button>
           </div>
         )}
-        <Problem error={rejecting ? null : answer.error} />
-        {c.can.propose && c.card && <ProposeForm key={c.card.version} id={c.id} card={c.card} />}
+        <Refused error={rejecting ? null : answer.error ?? propose.error} currency={c.currency} />
+        {c.can.propose && c.card && <ProposeForm key={c.card.version} id={c.id} card={c.card} send={propose} />}
         {nothingYet && <p className="soft">A treasurer proposes first. Then a different person approves.</p>}
         {c.can.accept && (
           <div className="stack">

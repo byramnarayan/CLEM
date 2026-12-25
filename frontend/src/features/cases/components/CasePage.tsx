@@ -17,6 +17,8 @@ import { time, timeLeft } from "@/lib/format";
 import { AgentPanel } from "../../agent/components/AgentPanel";
 import { DecisionCard } from "../../decision/components/card/DecisionCard";
 import { DecisionPanel } from "./decision/DecisionPanel";
+import { FundingCheck } from "./decision/FundingCheck";
+import { PaymentList } from "./decision/PaymentList";
 import { Evidence } from "./evidence/Evidence";
 import { Timeline } from "./evidence/Timeline";
 import { MarkPanel } from "./review/MarkPanel";
@@ -43,6 +45,7 @@ function CaseView({ data: c }: { data: CaseDetail }) {
       {c.outcome && c.step !== "resolving" && (
         <Notice tone="green"><strong>What really happened.</strong> {c.outcome.note}</Notice>
       )}
+      <PaymentList data={c} />
       <div className="split">
         <div>
           {c.card ? <DecisionCard data={c} card={c.card} /> : (
@@ -53,6 +56,7 @@ function CaseView({ data: c }: { data: CaseDetail }) {
         </div>
         <div className="stack">
           {c.opening_question && <OpeningQuestion data={c} ask={c.opening_question} />}
+          <FundingCheck data={c} />
           <DecisionPanel data={c} />
           <MarkPanel data={c} />
           <ReviewPanel data={c} />

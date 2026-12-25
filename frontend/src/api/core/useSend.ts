@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "./errors";
 
 /** Sends a change, then refreshes every screen. Use: send.mutate(() => casesApi.accept(id)) */
 export function useSend<T = unknown>(onDone?: (answer: T) => void) {
@@ -9,5 +10,7 @@ export function useSend<T = unknown>(onDone?: (answer: T) => void) {
       onDone?.(answer);
       await queries.invalidateQueries();
     },
+    // A refused decision means that this screen is old, so it reads the current card.
+    onError: (error) => (error instanceof ApiError && error.status === 409 ? queries.invalidateQueries() : undefined),
   });
 }

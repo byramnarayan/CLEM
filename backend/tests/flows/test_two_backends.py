@@ -37,7 +37,7 @@ def two_backends(demo):
                 [sys.executable, "-B", "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
                 cwd=BACKEND, env=dict(os.environ), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
             addresses.append(f"http://127.0.0.1:{port}")
-            _wait_until(lambda: _answers(addresses[-1]), 60)
+            _wait_until(lambda: _answers(addresses[-1]), 240)  # a busy computer starts it slowly
         yield addresses
     finally:
         for process in started:

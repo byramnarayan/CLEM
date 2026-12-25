@@ -4,6 +4,7 @@ Feature: Demo bank (12)
 Purpose: The front door of this feature. Other parts of CLEM import from here, and the work is done in services/.
 """
 from app.api.v1.simulator.services.demo_buttons import (
+    DEMO_ONLY,
     SCENARIOS,
     Scenario,
     bank_reply,
@@ -38,6 +39,7 @@ __all__ = [
     "flexible_payment",
     "play",
     "SCENARIOS",
+    "DEMO_ONLY",
     "Scenario",
     "add_practice_feedback",
     "HOW_MANY",

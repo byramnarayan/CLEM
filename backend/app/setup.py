@@ -14,6 +14,8 @@ from sqlalchemy import select
 from app.api.v1.simulator.services.day_plan import START_CLOCK
 from app.api.v1.simulator.services.seed import add_new_settings, seed_reference, start_day
 from app.core.clock import at_local, zone
+from app.core.config import get_settings
+from app.core.errors import NotAllowed
 from app.core.logging import setup_logging
 from app.models import AppState
 from app.worker.engine import change_and_update, changing, read_clock
@@ -31,7 +33,14 @@ def new_demo_day() -> None:
         read_clock(session)["now"].astimezone(zone()).date(), START_CLOCK))
 
 
+def need_demo_mode() -> None:
+    if not get_settings().demo_mode:
+        raise NotAllowed("This works only in demo mode. Set DEMO_MODE=true in .env, then start CLEM again.")
+
+
 def prepare(reset: bool = False) -> None:
+    if reset:
+        need_demo_mode()
     upgrade_tables()
     with changing() as session:
         if seed_reference(session):
