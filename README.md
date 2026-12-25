@@ -117,6 +117,21 @@ The name list at the top right lets you switch between people during a demo.
 | Sunita Rao | On-call senior | Takes over when time runs out |
 | Dev Kulkarni | Data owner | Looks after bank feeds |
 | Meera Joshi | Model owner | Approves what CLEM learns |
+| Arun Nair | Admin | Adds and blocks people, and nothing else |
+
+A new person is asked for by the Admin or a senior (**Settings, People**), and approved by another one. The person gets a link by email, and the
+code from the person who approved. Both are needed to choose a password.
+
+### A live system instead of the demo
+
+The demo has made-up money and its own clock. A live system starts empty and follows the real clock. It needs **its own new database**, because the kind
+of a database never changes.
+
+1. Set `CLEM_KIND=live`, `DEMO_MODE=false`, `COOKIE_SECURE=true`, `APP_URL`, the `MAIL_...` lines and a `SESSION_SECRET` of 32 characters or more.
+2. Make the first two people. In `backend`: `uv run python -m app.setup --first-people "Name" admin@bank.example "Name" senior@bank.example`.
+   Give each of them only their own link and code. Add the others on the screen.
+3. Load the holidays (senior), then banks, accounts with the opening balance of today, and the plan. Another person approves them.
+4. Load the bank's statement each day. It confirms the balance that CLEM worked out.
 
 ## 3. The five-minute demo
 
@@ -309,7 +324,10 @@ If the requests run out, it stops, and you can go on later.
   When the limit is reached, CLEM shows the fixed template and everything else still works.
 - Run only **one** copy of CLEM on a database. It makes one change at a time inside the program.
 - The demo bank and the results on the Proof screen are made up. Accuracy on a real bank's data is not known.
-- The business days know weekends and hours, but no bank holidays. Accounts can only be in US dollars.
+- Business days know a holiday only when a senior loaded it. Accounts can only be in US dollars.
+- A live system reads bank files that people load. It does not fetch them from the bank yet.
+- A live system reads all closed cases every minute. After many months, old cases must be moved away to keep it fast.
+- Before anybody relies on a live system, run it for five business days beside the present process and compare the balances.
 - The stress test uses planned cash only. It is a test, not a prediction.
 - CLEM drafts messages and records decisions. It does not send messages or payments.
 - Before real use, replace the demo sign-in with the bank's own sign-in, and take out the `simulator` folder and the demo routes.

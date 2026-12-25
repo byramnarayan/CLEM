@@ -1,7 +1,6 @@
 """Phase 8, part D: what the forecast may know about a day, and the rules of its test. No database, no real model."""
 from datetime import date, datetime, timedelta
 
-import numpy as np
 import pytest
 
 from app.api.v1.estimates.services import forecaster
@@ -116,7 +115,14 @@ def test_chronos_gets_one_value_for_every_half_hour():
     pytest.importorskip("torch")
     marks = [{"weekday": "0", "payday": 0.0}, {"weekday": "1", "payday": 1.0}]
     given = _input([[5.0] * 20], [7.0] * 6, marks, 14)
-    assert len(given["target"]) == 26 and len(given["past_covariates"]["payday"]) == 26
+    assert len(given["target"]) == 26
+    assert {name: len(found) for name, found in given["past_covariates"].items()} == {"weekday": 26, "special": 26}
     assert list(given["past_covariates"]["weekday"][[0, 25]]) == ["0", "1"]
-    assert np.array_equal(given["future_covariates"]["payday"], np.ones(14, dtype=np.float32))
+    assert list(given["past_covariates"]["special"][[0, 19, 20, 25]]) == ["no", "no", "payday", "payday"]
+    assert list(given["future_covariates"]["special"]) == ["payday"] * 14
+    both = _input([[5.0] * 20], [], [marks[0], marks[1] | {"before_holiday": 1.0}], 20)["future_covariates"]
+    assert set(both["special"][0].split("+")) == {"payday", "before_holiday"}  # nothing that is known gets lost
+    long = _input([[float(n)] * 20 for n in range(200)], [], [marks[0]] * 200 + [marks[1]], 20)
+    assert len(long["target"]) == 2400 and long["target"][-1] == 199
+    assert long["future_covariates"]["special"][0] == "payday"
     assert not isinstance(_input([[5.0] * 20], [], None, 20), dict)  # as it always was

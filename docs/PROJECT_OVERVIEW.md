@@ -4,7 +4,7 @@
 
 Written on 2026-12-25 after Phase 1 (dates of bank entries), Phase 2 (a decision for each payment), Phase 3 (reliable
 cash), Phase 4 (matching rules and held excess), Phase 5 (one plan for each account), Phase 6 (your own accounts, banks
-and history) and Phase 7 (safety and demo). When this page and the code differ, the code is right.
+and history), Phase 7 (safety and demo) and Phase 8 (people, real days, holidays and payouts). When this page and the code differ, the code is right.
 
 Contents: [1 CLEM in five sentences](#1-clem-in-five-sentences) · [2 Technology](#2-technology) ·
 [3 How the parts connect](#3-how-the-parts-connect) · [4 One late receipt](#4-one-late-receipt-from-start-to-end) ·
@@ -367,14 +367,17 @@ Paths here start at `backend/app/api/v1/`.
 |---|---|---|---|---|
 | `settings/routes.py`, `settings/schemas.py` | Shows costs and limits, asks for and answers a change. The work is in `cases/services/settings_actions.py` | `v1/router.py` | Reads `setting`, `setting_change` | Prices and limits |
 | `settings/services/reference_changes.py` | Asks for and answers a new account, bank or other name | Routes, file upload | Writes `reference_change`, `account`, `counterparty`, `counterparty_alias` | Two people for reference data |
+| `settings/services/plan_changes.py` | What an approved holiday, payout or one-day change does | `reference_changes.py` | Writes `calendar_holiday`, `repeating_payment`, `expected_flow` | Holidays and payouts |
+| `settings/services/clean_history.py` | Leaves a payout that is planned now out of the forecast | Routes | Writes `repeating_payment.cleaned` | Never plan and forecast the same money |
 | `auth/routes.py`, `auth/schemas.py` | People, sign in, sign out, who am I | `v1/router.py` | Reads the cached users | **Login** |
+| `auth/services/people.py`, `auth/services/links.py` | Asks for, approves and blocks people. The one-time link and its code | Routes, `setup.py` | Writes `user`, `user_change`, `sign_in_link`, `sign_in_event` | Two people for each new person |
 | `system/routes.py`, `system/schemas.py` | Live updates and the health check | `v1/router.py` | Asks the database for one number | Screens and monitoring |
 
 ### 5.16 Other backend files
 
 | File | What it does |
 |---|---|
-| `backend/migrations/versions/` | The six migrations, see section 7 |
+| `backend/migrations/versions/` | The migrations, see section 7 |
 | `backend/migrations/env.py`, `backend/alembic.ini` | Setup of Alembic |
 | `backend/tests/` | See section 13 |
 | `scripts/compare_forecasts.py` | Compares the two forecasts in the terminal |
@@ -457,6 +460,17 @@ Paths here start at `backend/app/api/v1/`.
 | GET | `/api/settings` | Costs, limits and requested changes | Signed in | Settings |
 | POST | `/api/settings/changes` | Ask for a change | Treasurer, checker, senior | Settings |
 | POST | `/api/settings/changes/{change_id}/answer` | Approve or reject it | Treasurer, checker, senior. Never the person who asked | Settings |
+| POST | `/api/settings/payouts/{payout_id}/clean` | Leave this payout out of the past of the forecast | Data owner, analyst, senior | Settings |
+| GET, POST | `/api/people` | See people and changes, ask for a new person | Admin, senior | Settings, People |
+| POST | `/api/people/changes/{id}/answer` | Approve or reject. The answer shows the code once | Admin, senior. Never the person who asked | Settings, People |
+| POST | `/api/auth/first-password` | Choose a password with the link and the code | Everyone with both | Welcome |
+| GET | `/api/days` | Live or demo, today, the first day, and when CLEM was off | Signed in | Clock and day picker |
+| GET | `/api/position/{day}` | An earlier day. `/api/cases` and `/api/value` take `?day=` | Signed in, only live | Cash position |
+| POST | `/api/cases/{case_id}/opening-difference` | The bank or CLEM is right about the opening balance | Senior | Case |
+| POST | `/api/cases/{case_id}/same-payout` | One payment, or two? | Analyst, treasurer, senior | Case |
+| GET | `/api/proof/covariates` | Does the forecast get better when it knows more about the day? | Signed in | Proof |
+| POST | `/api/proof/covariates/{account_id}/test`, `.../ask`, `.../answer` | Test it, ask for it, approve it | Model owner, model owner, senior | Proof |
+| POST | `/api/proof/pay-days` | The days on which salaries are paid | Senior | Proof |
 | GET | `/api/demo` | Clock, buttons, and if a reset is allowed | Signed in | Demo controls |
 | POST | `/api/demo/jump` | Move the clock forward | Signed in, and only in demo mode | Demo controls, guided demo |
 | POST | `/api/demo/play/{name}` | Press a demo button | Signed in, and only in demo mode | Demo controls |
@@ -474,7 +488,11 @@ checked at the end of the transaction. The classes are in `backend/app/models/`.
 
 | Table | Purpose | Main columns | Links | Protection |
 |---|---|---|---|---|
-| `user` | People | username, name, role, password_hash | | Unique username |
+| `user` | People | username, email, name, role, status, session_number, password_hash | | Unique username and email. Never deleted |
+| `user_change` | A new person, role or block that was asked for | kind, status, asked and answered by | `user` | CHECK: two different people |
+| `sign_in_link`, `sign_in_event` | One-time links (only a fingerprint is saved), and who signed in | | `user` | Events are add-only |
+| `calendar_holiday` | A closed day, or an early close | day, name, closes_early, counts, known_on | `calendar` | One row for each day |
+| `repeating_payment` | A known payout that comes again | key, amount, repeats, on_day, if_closed, starts, ends, cleaned | `account`, `counterparty` | Unique key |
 | `feed` | Bank feeds | code, name, limit_minutes, last_heartbeat, state, by_file | | Unique code |
 | `account` | Our accounts | code, currency, opening_balance, opening_balance_date, minimum_balance, has_unscheduled, may_move, source | `feed`, `calendar` | Unique code |
 | `counterparty` | Other banks | name, group_name, clearing_agent, tolerance_minutes, bic, lei, source | | Unique name |
@@ -542,6 +560,10 @@ Rules on `proposal`:
 | `feedback_result` | Was the person right? | supported, note | `feedback` | Unique feedback |
 | `model_version` | A trained small model | version, params, metrics, status | | Unique version |
 | `limit_suggestion` | A longer wait for a bank | old_minutes, new_minutes, evidence, status | `counterparty` | CHECK `limit_range` |
+| `system_kind` | Demo or live | kind | | Never changes |
+| `account_day` | One business day of an account in a live system | opening, closing, state, bank_figure, correction | `account`, `statement` | One open day for each account. A closed day never changes |
+| `covariate_test` | Does more knowledge help this account? | result, passed, decision | `account`, `user` | CHECK: passed, and two people |
+| `pay_days` | Days on which salaries are paid | days, known_on | `user` | A change adds a row |
 | `model_test` | A saved model test | kind, status, result | | A reset keeps it |
 | `stress_scenario` | One version of a scenario | number, version, name, reason, review_on, problems | | Unique number and version |
 | `stress_run` | One run, with the data it used | problems, picture, result | `stress_scenario` | A reset keeps it |
@@ -567,6 +589,10 @@ CLEM applies new migrations by itself when the backend starts (`prepare()` in `b
 | `0008_matching.py` | Phase 4. Excess on `movement`, charge and tracking number on `expected_flow`, rule code, reason and answer on `match` | Stops while there is an excess, a bank charge or an overpayment case |
 | `0009_account_plans.py` | Phase 5. Tables `plan` and `plan_case`, `proposal.plan_id`, `account.may_move` | Stops when a proposal was made on a plan |
 | `0010_realistic_input.py` | Phase 6. Tables `calendar`, `counterparty_alias`, `reference_change` and `quarantine_row`, and where accounts, banks and history come from | Stops while there are accounts, banks, names or files of your own, waiting rows, or entries of an unknown bank |
+| `0011_people.py` | Phase 8 A. Email, status and session number of a person, changes, links and sign-in events | Stops while there is a person with an email |
+| `0012_real_days.py` | Phase 8 B. `system_kind`, `account_day`, `expected_flow.carried_from`, `account.file_due_by` | Stops for a live system |
+| `0013_holidays_and_payouts.py` | Phase 8 C. `calendar_holiday` and `repeating_payment` | Stops while there are approved holidays or payouts |
+| `0014_covariates.py` | Phase 8 D. `covariate_test`, `pay_days`, `forecast.covariates` | Stops while it is on for an account |
 
 ## 8. Frontend
 
@@ -576,7 +602,7 @@ All paths start at `frontend/src/`. A page file in `app/(screens)/` is small. It
 
 | Address | File | What the user sees | What the user can do | Endpoints used |
 |---|---|---|---|---|
-| any, when not signed in | `features/auth/components/LoginPage.tsx` | The six people and a password box | Choose a person, sign in | `/api/auth/me`, `/api/auth/people`, `/api/auth/login` |
+| any, when not signed in | `features/auth/components/LoginPage.tsx` | The demo people and a password box, or an email box | Choose a person, sign in | `/api/auth/me`, `/api/auth/people`, `/api/auth/login` |
 | `/` | `app/(screens)/page.tsx`, `features/cases/components/ExceptionsPage.tsx` | How many cases are critical, open and closed. "What matters first" by risk or largest first. A table with owner, step and clock | Open a case or a plan | `/api/cases`, `/api/plans` |
 | `/cases/[id]` | `app/(screens)/cases/[id]/page.tsx`, `features/cases/components/CasePage.tsx` | Title, steps, clock, result. Payments in this case. The decision card with costs, notes and parts of a plan. The proposals. Funding that is not confirmed. The critical mark. Tabs: why it happened, the missing money, history | Propose, approve, reject, close. Record the lender's answer. Answer the opening balance question. Accept a weak match. Dismiss, finish, agree or disagree. Try other numbers. Check the card. Start the agent. Download the report | All `/api/cases/{case_id}...` endpoints |
 | `/plans/[accountId]` | `app/(screens)/plans/[accountId]/page.tsx`, `features/decision/components/planner/PlanPage.tsx` | One account: late money, each payment in time order with its gap and choices, the balance through the day, and the difference to the cards | Try "it arrives" or "it does not come". Open a case to decide | `/api/plans/...` |
@@ -669,6 +695,19 @@ check, results, open again, cards, clocks.
   the first real case replaces all made-up cases of that bank. Every chance says "real history, N cases" or "made-up history".
 - Past unplanned cash gives a forecast for your own account. It plans only with money that leaves, because an unplanned credit must be checked there.
 - The minimum balance of an account stays there when cash moves to another account.
+
+### Demo and live
+
+- The kind is chosen at the first start (`CLEM_KIND`), saved in `system_kind`, and never changes. A live database refuses every reset.
+- A live system looks once a minute (`_live_loop` in `worker/scheduler.py`). Only one CLEM does this for a database. After a stop it goes through the missed
+  time step by step, and says "Found late" where a clock ran out.
+- Each account changes its day by its own calendar (`worker/new_day.py`). The closing balance becomes the next opening balance, and open items go on.
+- The bank's statement confirms an opening balance, or a case asks the senior (`facts/services/openings.py`). CLEM never corrects it by itself.
+- Holidays: only a senior loads them, another senior approves, and only days that did not begin yet can move (`facts/services/open_days.py`).
+- Repeating payouts are added at each new day with the reference `REP-<number>-<date>` (`facts/services/repeating.py`). When the plan holds the same
+  payment, a person is asked. Until then money that leaves counts twice, and money that comes counts once (`facts/services/same_payout.py`).
+- The forecast may know the weekday, month ends, holidays, closed partner countries and paydays (`estimates/services/covariates.py`). It is off until the test
+  on real days passes (`proof/services/covariate_score.py`), the model owner asks, and a senior agrees.
 
 ### One entry in several messages
 
@@ -852,6 +891,10 @@ The AI is off when no Groq key is set, or with `AGENT_ENABLED=false`.
 | A new account, bank or other name needs two people | `settings/services/reference_changes.py`, CHECK `reference_two_people`, trigger `keep_answered()` |
 | A row with a mistake never counts, and is never lost silently | `facts/services/quarantine.py`, "Data incomplete" on the account |
 | Real and made-up history are never mixed for one bank | `reference_cache.py` |
+| A new person, a new role and an unblock need two people | `auth/services/people.py`, CHECK on `user_change` |
+| An Admin has no power over money | `MAY` in `cases/services/roles.py` |
+| A demo never becomes live, and live data is never emptied | `system_kind`, trigger `refuse_emptying` |
+| A closed day never changes | Trigger on `account_day` |
 | Changing a cost or limit needs two people | `cases/services/settings_actions.py`, CHECK `setting_two_people` |
 | The same gap is never funded twice | `cases/services/approval.py`, the four unique indexes on `proposal`, the lock |
 | The same bank message counts once | `save_events()`, UNIQUE (source, message_id) on `event` |
@@ -919,6 +962,9 @@ With Docker: `docker compose up --build`. The first start creates the tables and
 | `FORECASTER`, `CHRONOS_MODEL` | No | `auto` or `simple`, and the forecast model |
 | `LEARNING_MIN_EXAMPLES` | No | Reviews needed for training |
 | `COOKIE_SECURE` | No | Use `true` behind https |
+| `CLEM_KIND` | No | `demo` or `live`. Chosen once for each database |
+| `APP_URL` | No | Where people open CLEM, for the links in emails |
+| `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_USE_TLS`, `MAIL_DAILY_LIMIT` | No | Sends the sign-in link. Without it the Admin copies the link |
 | `LOG_LEVEL` | No | How much the terminal shows |
 | `BACKEND_URL` | No | Frontend only: where FastAPI runs |
 | `TEST_DATABASE_URL` | No | Tests only: the database that the tests may empty |
@@ -992,6 +1038,8 @@ The backend tests take many minutes in one run. Parts can run at the same time w
 | `test_agent_parts.py` | Key rotation, hidden names, claims without proof, reading replies |
 | `test_decide_by_offsets.py` | The same moment with two time offsets is the same advice |
 | `test_estimates.py` | Arrival chance, shortfall chance, many late receipts, simple forecast |
+| `test_open_days.py` | Phase 8: holidays, and the day of a payout |
+| `test_covariates.py` | Phase 8: tests 131 to 134, with a stand-in for Chronos |
 | `test_learning.py` | Training, the fixed rule as a floor, a weak model is rejected |
 | `test_plan.py` | The combined plan is really the cheapest |
 | `test_planner.py` | The sums of the account plan, worked out by hand. Tests 35 and 89 |
@@ -1018,6 +1066,10 @@ The backend tests take many minutes in one run. Parts can run at the same time w
 | `test_explain_and_report.py` | The notes and the Excel report |
 | `test_feedback.py` | Corrections, training, approval, longer waits |
 | `test_matching.py` | Phase 4: tests 26 to 31 and 83 to 85, and the undo of migration 0008 |
+| `test_people.py` | Phase 8 A: tests 109 to 115 |
+| `test_live_system.py` | Phase 8 B: tests 116 to 124, with a clock that the test moves |
+| `test_holidays_and_payouts.py` | Phase 8 C: tests 125 to 130 |
+| `test_covariate_switch.py` | Phase 8 D: a passed test and two people turn it on |
 | `test_planner.py` | Phase 5: tests 32 to 37 and 86 to 88, and the undo of migration 0009 |
 | `test_safety.py` | Phase 7: tests 41 and 90 to 92 |
 | `test_late_receipt.py` | The late receipt story, step by step |

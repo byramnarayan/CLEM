@@ -8,9 +8,11 @@ import importlib.util
 import logging
 import threading
 
+from app.api.v1.estimates.services.covariates import WEEKDAY
 from app.core.config import get_settings
 
 log = logging.getLogger(__name__)
+LONGEST_WITH_MARKS = 120  # past days, when Chronos also knows more about each day
 Job = tuple[list[list[float]], list[float], list[dict] | None]
 
 
@@ -86,19 +88,24 @@ def _input(days: list[list[float]], today: list[float], marks: list[dict] | None
     import numpy as np
     import torch
 
+    if marks is not None:  # each series more makes Chronos slower, and people wait for the forecast
+        days, marks = days[-LONGEST_WITH_MARKS:], marks[-LONGEST_WITH_MARKS - 1:]
     values = [value for day in days for value in day] + list(today)
     target = torch.tensor(values, dtype=torch.float32)
     if marks is None:
         return target
-    each = [len(day) for day in days]
-
-    def series(name: str, rows: list[dict], lengths: list[int]) -> np.ndarray:
-        text = isinstance(rows[0][name], str)  # the weekday is a word for the model, and not an amount
-        found = [row[name] for row, n in zip(rows, lengths, strict=True) for _ in range(n)]
-        return np.array(found, dtype=str if text else np.float32)
+    lengths = [*(len(day) for day in days), len(today)]
+    words = [_words(row) for row in marks]
     return {"target": target,
-            "past_covariates": {name: series(name, marks, [*each, len(today)]) for name in marks[0]},
-            "future_covariates": {name: series(name, marks[-1:], [length]) for name in marks[0]}}
+            "past_covariates": {name: np.array([row[name] for row, n in zip(words, lengths, strict=True)
+                                                for _ in range(n)], dtype=str) for name in words[0]},
+            "future_covariates": {name: np.array([words[-1][name]] * length, dtype=str) for name in words[0]}}
+
+
+def _words(marks: dict) -> dict[str, str]:
+    """Two words for a day: the weekday, and everything that is special about it."""
+    special = [name for name, value in marks.items() if name != WEEKDAY and value]
+    return {WEEKDAY: marks[WEEKDAY], "special": "+".join(special) or "no"}
 
 
 chronos = ChronosForecaster()

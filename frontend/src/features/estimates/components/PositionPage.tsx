@@ -76,7 +76,7 @@ function Account({ account: a, now }: { account: AccountView; now: string }) {
           </table>
         </div>
       </div>
-      {a.forecast && <p className="small soft">The plan includes normal unscheduled cash, forecast with {a.forecast.model}{a.forecast.knows.length > 0 && ` (it also knows the ${a.forecast.knows.join(", ").replaceAll("_", " ")})`} at {time(a.forecast.made_at)}, from {historyWords(a.forecast.history, a.forecast.history_days, "day")}.{a.forecast.only_out && " Only money that leaves is planned, because money that nobody expected must be checked on this account."}</p>}
+      {a.forecast && a.forecast.slots.length > 0 && <p className="small soft">The plan includes normal unscheduled cash, forecast with {a.forecast.model}{a.forecast.knows.length > 0 && ` (it also knows the ${a.forecast.knows.join(", ").replaceAll("_", " ")})`} at {time(a.forecast.made_at)}, from {historyWords(a.forecast.history, a.forecast.history_days, "day")}.{a.forecast.only_out && " Only money that leaves is planned, because money that nobody expected must be checked on this account."}</p>}
     </Panel>
   );
 }

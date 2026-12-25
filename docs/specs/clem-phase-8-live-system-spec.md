@@ -1,6 +1,19 @@
 # CLEM spec: Phase 8, From demo to a live system
 
-Status: draft for your approval, written on 2026-12-25. Nothing here is built. It assumes that Phase 6 is live (it is).
+Status: built on 2026-12-25, all four parts. The owner answered questions 1 and 2:
+
+1. **Yes**, every new person needs a second approval.
+2. The one-time link goes to the new person **by email** (at most 50 a day). The person who approves sees the 6-digit code and gives it to them another
+   way. Without a mail server, the Admin copies the link.
+
+What was built in another way than written below:
+
+- **B: an entry that comes a day late counts by itself** when CLEM worked out the opening balance, because then CLEM knows that the entry is not in it.
+  When a bank or a person gave the balance, a person is still asked.
+- **C9: changing or cancelling one payment for one day** works for every open payment of the plan, and also needs a senior.
+- **D2 is strict.** A holiday or payday that was loaded today is not used in the test of an earlier day. So load holidays early.
+- **D6: a failed monthly test** shows a red note on the Proof screen for the model owner. It opens no case.
+- **D: migration 0014 is there from the start**, because the test results must be saved. Everything stays off until a test passes and two people agree.
 
 You decided: a separate Admin role, and this order of work:
 

@@ -283,7 +283,7 @@ def test_the_opening_balance_of_an_account_is_not_typed_again(live):
     live.account()
     live.at("2027-03-02 09:00")
     live.load("accounts", {"code": ACCOUNT, "name": "Ops-1", "bank": "Kestrel Bank", "currency": "USD",
-                           "opening_balance": 5, "opening_balance_date": live.day})
+                           "opening_balance": 5, "opening_balance_date": live.day, "calendar": "IN"})
     waiting = [c["id"] for c in live.get("/settings/reference", "sven")["changes"] if c["status"] == "pending"]
     said = live.post("/settings/reference/answer", {"ids": waiting, "approve": True, "reason": ""}, "sven")
     assert said.json()["code"] == "live_balance", said.text

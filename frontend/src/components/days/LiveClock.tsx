@@ -10,7 +10,7 @@ export function LiveClock() {
 
 export function OffNotice() {
   const off = useDays(true).data?.off;
-  return off ? <p className="notice notice-amber" role="status">{offWords(off)}</p> : null;
+  return off ? <p className="notice notice-amber off-notice" role="status">{offWords(off)}</p> : null;
 }
 
 export const offWords = (off: { from: string; to: string }) =>
