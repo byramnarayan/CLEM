@@ -1,5 +1,7 @@
 # Part A: CLEM integration spec
 
+Updated on 2026-12-25 with changes A to R and tests 1 to 20 and 42 to 47, after Phase 0 was approved.
+
 ## 1. Goal
 
 Protect every time-critical payment on an account, using only cash the bank record proves, while there is still time to act.
@@ -63,6 +65,11 @@ Reference data (parties, accounts, calendars) ------------>  |
 ### 5.1 Entry check (`facts`)
 - **Input:** entries from any parser. **Output:** counted or held, with a reason.
 - **Date results:** `COUNTS_TODAY`, `HELD_PRIOR_DAY`, `HELD_FUTURE`, `HELD_VALUE_DATE`, `HELD_UNCLEAR`.
+- **Value date missing:** use the booking date and record "value date not given".
+- **Booking date missing:** `HELD_UNCLEAR`, after the MT statement-date fallback.
+- **Time without an offset:** read it as UTC, unless a bank setting says otherwise. Record that UTC was assumed.
+- **Date without a time:** store no time. Never turn it into 00:00 UTC or 05:30.
+- **Delay history:** save a delay only for a counted entry with a real booking time.
 - **Status:** a pending entry that becomes booked updates the same record.
 - **Identity:** account plus servicer reference. Without that reference, a similar entry goes to review and doesn't count.
 - **Business date:** get it from one function, `business_date(account, time)`. It uses the current time zone now and account calendars in Phase 6.
@@ -92,8 +99,9 @@ Rules 1 and 2 share the same amount limits. When the total exceeds the expected 
 - An unlinked reversal that removes cash counts immediately. One that adds cash waits for review.
 
 ### 5.5 Arrival limit (`estimates`)
-- Use the one-sided 95% upper limit (Clopper-Pearson) for the chance of no arrival.
-- With no misses, 10 cases give 25.9% and 60 cases give 4.9%.
+- Reuse the existing 95% upper limit in `arrival_chance.py` for the chance of no arrival.
+- With no misses, its formula is 1 - 0.05^(1/(n+1)). This was confirmed in the code on 2026-12-25.
+- With no misses, 10 cases give 23.8% and 60 cases give 4.8%.
 - With no history, assume the money won't come.
 
 ### 5.6 Planner (`decision/planner`)
@@ -104,6 +112,8 @@ Rules 1 and 2 share the same amount limits. When the total exceeds the expected 
 5. Remove actions that are past cut-off, or whose cash isn't owned or allowed.
 6. Choose the cheapest set that covers every payment at risk.
 7. Give each action its own "decide by" time. **Only actions due now can be proposed.** Later ones stay planned.
+
+Money in the planner uses exact decimals. The old card code is converted only when Phase 5 replaces it.
 
 Step 7 joins the two options: the plan covers the whole account, while approval still happens for each action.
 
@@ -119,7 +129,22 @@ Step 7 joins the two options: the plan covers the whole account, while approval 
 - **Accounts:** owner, permitted use, minimum balance and calendar.
 - **Bank profiles:** time zone, fee limit, sequence reliability and format differences.
 
+### 5.9 Demo reset (`simulator`)
+- "Start the day again" is a demo reset. Allow it only in demo mode.
+
+### 5.10 Phase 2 additions
+- Allow one open proposal per payment across all cases, as well as one per case.
+- Protect approved proposals from change or deletion in the database, except in the demo reset.
+- Add a transaction-level PostgreSQL advisory lock around every change.
+- An approved "Wait and accept the risk" must not block a new proposal when the card changes.
+- HTTP 409 returns the current card.
+- Explain when a second payment stays in the same case and when it gets its own. The Bug 1 trial and the test
+  `test_a_second_payment_hit_by_the_same_receipt_gets_its_own_case` seem to differ.
+
 ## 6. Data model
+
+Keep the current `event` and `movement` tables. Together they cover `bank_entry` below.
+The `event` row never changes. `movement.status` may change, with history kept.
 
 ```
 bank_entry     id, account_id, servicer_ref, uetr, end_to_end_id, amount,
@@ -147,23 +172,63 @@ action_source  id, account_id, type, limit, committed, lead_minutes, cutoff,
 
 | Decision | Starting value |
 |---|---|
-| Fee limit | $50 per receipt, adjustable by bank |
+| Fee limit | $50 per receipt, adjustable by bank. Approved |
 | Prior-day credit | Hold for a person |
-| Minimum balance | $0, as today |
-| Checker limit | $10M in total per checker per day |
-| Maximum failure chance for clearing-house payments | Off until you set it |
+| Minimum balance | The paying account may go to $0. A lending account keeps its current `cash_buffer` of $500,000 |
+| Checker limit | $10M in total per checker per day, from Phase 5. Approved |
+| Maximum failure chance for clearing-house payments | Off. Approved |
 
-A 1% maximum would need 299 clean past cases before CLEM could advise accepting the risk. In practice, it would almost always act.
+A 1% maximum would need 298 clean past cases before CLEM could advise accepting the risk. In practice, it would almost always act.
 
-## 8. New acceptance tests
+## 8. Acceptance tests
 
-Tests 1–20 are in the second option. Unless stated, these use `plan.csv` and the $12M opening balance.
+All tests use account CUSTODY-USD-1, an opening balance of 12,000,000 USD and current costs, on a day without other demo
+payments on the account.
+
+### Tests 1 to 10 (Phase 2)
+
+| Reference | Direction | Amount | Time | Counterparty | Fixed deadline |
+|---|---|---|---|---|---|
+| EXT-1001 | in | 5,000,000 | 12:45 | Marlow Savings | no |
+| EXT-2001 | out | 14,000,000 | 14:00 | Oakhurst Bank | yes |
+| EXT-2002 | out | 3,000,000 | 15:00 | Oakhurst Bank | yes |
+
+1. EXT-1001 is late. At 13:30 the advice for EXT-2001 is Borrow 2,000,000.
+2. Tara proposes and Chirag approves.
+3. The gap for EXT-2002 is then 3,000,000, not 5,000,000. Decide by 14:30. Borrowing costs about 441.67. Missing it costs
+   about 25,833.33.
+4. A proposal for EXT-2002 succeeds, and another person can approve it.
+5. Both payments settle. The case cannot close before the second result.
+6. Approving one proposal twice creates one decision and one funding action.
+7. Approving an outdated card returns 409 and changes nothing.
+8. If EXT-1001 arrives after the first approval, EXT-2002 needs no funding.
+9. If the first funding fails, its amount returns to the gap.
+10. The proposer cannot approve their own proposal.
+
+### Tests 11 to 20 (Phase 1)
+
+These use `plan.csv`, where EXT-1001 is due today.
+
+11. camt.054 credit dated yesterday: 0 counted, 1 held. EXT-1001 stays open and the balance stays 12,000,000.
+12. The same result for camt.052, camt.053, MT940 and MT950.
+13. The same credit dated today: matched, balance 17,000,000.
+14. One current and one old entry: 1 counted, 1 held.
+15. Booked today, value date tomorrow: held and not matched.
+16. Booked today, value date yesterday: counted.
+17. An offset that moves the entry to another local date uses the converted date.
+18. MT value date 31 December 2026 and entry date 0101: booking date is 1 January 2027.
+19. A held entry sent again with the correct date is counted once.
+20. Loading a counted entry again changes nothing.
+
+### Tests 21 to 47
+
+Unless stated, these use `plan.csv`.
 
 | No. | Phase | Test | Right answer |
 |---|---|---|---|
-| 21 | 3 | $5M pending, then booked | $12M, then $17M; counted once |
-| 22 | 3 | $5M credit, then reversed | $12M; receipt and case reopened |
-| 23 | 3 | Same entry in camt.054 and camt.053 | $17M |
+| 21 | 3 | $5M pending, then booked | $12M, then $17M; counted once; no duplicate case |
+| 22 | 3 | $5M credit, then reversed | $12M; receipt and case reopened; no unusual cash case |
+| 23 | 3 | Same entry in camt.054 and camt.053 | $17M; no duplicate case |
 | 24 | 3 | The copy has no servicer reference | $17M; copy held |
 | 25 | 3 | Opening balance differs from last closing | Unproven; accepting the risk is blocked |
 | 26 | 4 | Two $2.5M credits | $17M; no duplicate |
@@ -175,10 +240,16 @@ Tests 1–20 are in the second option. Unless stated, these use `plan.csv` and t
 | 32 | 5 | $3M and $4M both late, $14M due out | One plan, $2M shortfall, two linked cases |
 | 33 | 5 | Same plan, only the $3M is late | No funding needed |
 | 34 | 5 | Bug 1 plan again | $2M first, then $3M |
-| 35 | 5 | No misses in 10 and in 60 cases | 25.9% and 4.9% |
+| 35 | 5 | No misses in 10 and in 60 cases | 23.8% and 4.8% |
 | 36 | 5 | Borrowing cut-off has passed | Borrowing not offered |
 | 37 | 5 | Chirag approves $6M twice | Second goes to Sunita |
 | 38 | 6 | One bad CSV row | Good rows load; one quarantined; data marked incomplete |
 | 39 | 6 | A known alias is used | Resolves to the right bank |
 | 40 | 6 | US calendar, winter: 08:00 Friday and 05:00 Saturday, India time | Both are Friday's business day |
 | 41 | 7 | AI request is inspected | No real reference or bank name |
+| 42 | 1 | A held entry | Saves no delay history |
+| 43 | 1 | A current entry with a date but no time | Counts, but saves no delay |
+| 44 | 1 | A current entry without a value date | Counts, and is marked "value date not given" |
+| 45 | 2 | "Wait and accept the risk" is approved, then the card changes for the same payment | The changed card can be proposed |
+| 46 | 2 | Two cases show the same $2M gap, and one is approved | The other case cannot approve a second $2M |
+| 47 | 2 | Two backend processes approve the same proposal at once | One decision and one funding action |
