@@ -7,7 +7,9 @@ Moved:   from app/facts/upload/check.py. Only the imports changed.
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from app.api.v1.facts.services.entry_check import WHY, EntryDates, business_date, check_entry
 from app.api.v1.facts.services.readers.base import NormalEvent
+from app.api.v1.facts.services.readers.event_store import same_values
 from app.api.v1.facts.services.readers.upload.fields import RowReader
 from app.api.v1.facts.services.readers.upload.problems import RowProblem
 from app.api.v1.facts.services.readers.upload.read_file import Row
@@ -36,7 +38,7 @@ def check_rows(kind: str, rows: list[Row], number_format: str, day: Day, loaded:
             reader.wrong(key_column, f"Row {first_row[event.message_id]} already has this. Remove one of them.")
         first_row.setdefault(event.message_id, row.number)
         before = loaded.get(event.message_id)
-        if before is not None and before != event.payload and not reader.problems:
+        if before is not None and not same_values(before, event.payload) and not reader.problems:
             reader.wrong(key_column, "This was loaded before with other values. CLEM does not change loaded data. "
                                      "Use a new reference.")
         if before is None and kind == "expected_flows" and event.payload["reference"] in in_plan:
@@ -73,14 +75,17 @@ def _movement(r: RowReader) -> tuple[str, NormalEvent]:
     number, reference = r.text("bank_reference", 60), r.text("reference", 80)
     account, party = r.account(), r.party(required=False)
     direction = r.one_of("direction", ("in", "out"))
-    amount, currency, booked = r.amount(), r.currency(account), r.moment()
-    if booked is not None and booked > r.now:
-        r.wrong("time", "This is in the future. A bank movement has already happened.")
+    amount, currency, booked = r.amount(), r.currency(account), r.any_moment()
+    dates = EntryDates(booked_at=booked)
+    if booked is not None:  # the same check as every other bank file. Here a held row stops the whole file
+        result, today = check_entry(account, dates, r.now), business_date(account, r.now)
+        if result.held:
+            r.wrong("time" if result.booking_date == today else "date", f"{WHY[result.state]}. Today is {today}.")
     code = account.code if account else ""
     return "bank_reference", NormalEvent(SOURCE, f"move:{code}:{number}", "cash_movement", booked or r.now, {
         "bank_reference": number, "reference": reference, "account": code, "currency": currency,
         "counterparty": party, "direction": direction, "amount": _plain(amount),
-        "booked_at": booked and booked.isoformat()})
+        "booked_at": booked and booked.isoformat()}, dates=dates)
 
 
 def _plain(amount) -> str | None:

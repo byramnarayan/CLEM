@@ -11,7 +11,7 @@ from fastapi.responses import Response
 from app.api.deps import CurrentUser
 from app.api.v1.cases.services.roles import need
 from app.api.v1.facts.schemas import BankFile
-from app.api.v1.facts.services.readers.base import BadMessage
+from app.api.v1.facts.services.readers.base import BadMessage, NormalEvent
 from app.api.v1.facts.services.readers.file_upload import check_file, load_file
 from app.api.v1.facts.services.readers.message_reader import read_message
 from app.api.v1.facts.services.readers.upload.columns import KINDS
@@ -72,6 +72,10 @@ def _today() -> Day:
     return Day(None, read_together(read_clock)[0]["now"])
 
 
+def _held(day: Day) -> list[dict]:
+    return [h.shown(day.reference.accounts[h.movement.account_id]) for h in day.held.values()]
+
+
 @feeds_router.get("/feeds")
 def feeds(user: CurrentUser) -> dict:
     day = _today()
@@ -79,17 +83,24 @@ def feeds(user: CurrentUser) -> dict:
         "id": f.id, "code": f.code, "name": f.name, "state": f.state, "last_signal": f.last_heartbeat,
         "limit_minutes": f.limit_minutes,
         "accounts": [a.name for a in day.reference.accounts.values() if a.feed_id == f.id],
-    } for f in day.feeds.values()]}
+    } for f in day.feeds.values()], "held": _held(day)}
 
 
 @feeds_router.post("/bank-files")
 def bank_file(body: BankFile, user: CurrentUser) -> dict:
-    """Read a real bank file: camt.052, camt.053, camt.054, MT940 or MT950. Reading it twice is safe."""
+    """Read a real bank file: camt.052, camt.053, camt.054, MT940 or MT950. Reading it twice is safe.
+    Entries that do not count today are saved and listed in `held`, with the reason."""
     need(user, "load_files")
     try:
         events = read_message(body.format, body.text, body.source)
-
-        new = change_now(lambda pipeline: pipeline.day.save_events(events))
+        new, held = change_now(lambda pipeline: _save(pipeline.day, events))
     except BadMessage as error:
         raise ClemError(str(error), "bad_message") from error
-    return {"entries": len(events), "new": new, "already_known": len(events) - new}
+    return {"entries": len(events), "new": new, "already_known": len(events) - new,
+            **({"held": held} if held else {})}
+
+
+def _save(day: Day, events: list[NormalEvent]) -> tuple[int, list[dict]]:
+    before = {h.movement.id for h in day.held.values()}
+    new = day.save_events(events)
+    return new, [h for h in _held(day) if h["id"] not in before]

@@ -39,7 +39,7 @@ class Snapshot:
     def party_id(self) -> int | None:
         if self.flow:
             return self.flow.counterparty_id
-        movement = next((m for m in self.day.movements if m.id == self.case.movement_id), None)
+        movement = self.day.movement(self.case.movement_id)
         return movement.counterparty_id if movement else None
 
     def party(self, party_id: int | None) -> str:

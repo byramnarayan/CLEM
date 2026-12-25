@@ -46,7 +46,7 @@ class PictureDay(Day):
         self.flows = {f.id: f for f in flows}
         self.instructions = instructions
         self.movements, self.matches, self.failures, self.proposals = [], [], [], []
-        self.cases, self.cards, self.forecasts = {}, {}, {}
+        self.cases, self.cards, self.forecasts, self.held = {}, {}, {}, {}
 
 
 def _reference() -> tuple[Reference, dict[str, int]]:

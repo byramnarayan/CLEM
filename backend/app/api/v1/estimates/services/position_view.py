@@ -20,9 +20,12 @@ def _account(day: Day, account_id: int) -> dict:
     account = day.reference.accounts[account_id]
     flows = [f for f in day.flows.values() if f.account_id == account_id]
     flows = [f for f in flows if f.due_at.astimezone(zone()).date() == day.now.astimezone(zone()).date()]
+    held = day.held_debits(account_id)
     return {
         "id": account.id, "name": account.name, "code": account.code, "bank": account.correspondent,
         "currency": account.currency, "balance": float(day.balance(account_id)),
+        # The balance may be too high by the first amount. The second is from earlier days, so it needs only a note.
+        "held_debits": float(held["too_high"]), "earlier_debits": float(held["earlier_day"]),
         "feed_ok": day.feed_ok(account_id), "past": _past(day, account_id), "planned": _planned(day, account_id),
         "forecast": _forecast(day, account_id),
         "flows": [{
@@ -49,7 +52,7 @@ def _past(day: Day, account_id: int) -> list[dict]:
             balance += float(m.amount)
         else:
             continue
-        points.append({"at": m.booked_at, "balance": round(balance, 2)})
+        points.append({"at": m.seen_at, "balance": round(balance, 2)})
     points.append({"at": day.now, "balance": round(balance, 2)})
     return points
 

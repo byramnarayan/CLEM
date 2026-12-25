@@ -8,9 +8,11 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.api.v1.cases.services.lifecycle import OPEN_STEPS
+from app.api.v1.facts.services.entry_check import COUNTS_TODAY, business_date
+from app.api.v1.facts.services.held_entries import HeldEntry, change_status, held_debits, read_held
 from app.api.v1.facts.services.readers.base import NormalEvent
 from app.api.v1.facts.services.readers.event_ids import load_ids
-from app.api.v1.facts.services.readers.event_store import save_events
+from app.api.v1.facts.services.readers.event_store import counted_status, save_events
 from app.core.clock import at_local, zone
 from app.core.database import read_together
 from app.core.settings_store import current_settings, setting_values, value_or_default
@@ -35,6 +37,10 @@ USABLE_IN = ("matched", "unscheduled", "accepted")
 BORROW_TODAY = "borrow_today"  # what the lender offers today, when that is less than our limit
 
 
+def _in_order(m: Movement) -> tuple:
+    return m.seen_at, m.id
+
+
 def _all(statement: Select) -> Callable[[Session], list]:
     return lambda session: list(session.scalars(statement))
 
@@ -55,12 +61,12 @@ class Day:
             DecisionCard.case_id, DecisionCard.version.desc())
         (self.reference, settings, feeds, flows, movements, instructions, cases, cards, proposals,
          forecasts, self.matches, self.failures, self.ids, self.known_messages, self.with_outcome,
-         lender_limit) = read_together(
+         lender_limit, self.held) = read_together(
             reference_cache.get,
             current_settings,
             _all(select(Feed).order_by(Feed.id)),
             _all(select(ExpectedFlow).where(ExpectedFlow.due_at >= self.start).order_by(ExpectedFlow.due_at)),
-            _all(select(Movement).where(Movement.booked_at >= self.start).order_by(Movement.booked_at, Movement.id)),
+            _all(select(Movement).where(Movement.counted_on >= self.start.astimezone(zone()).date())),
             _all(select(PaymentInstruction).where(PaymentInstruction.release_at >= self.start)
                  .order_by(PaymentInstruction.id)),
             _all(select(Case).order_by(Case.id)),
@@ -73,9 +79,12 @@ class Day:
             lambda s: {(source, message) for source, message in s.execute(select(Event.source, Event.message_id))},
             lambda s: set(s.scalars(select(Outcome.case_id))),
             lambda s: s.scalar(select(AppState.value["limit"].astext).where(AppState.key == BORROW_TODAY)),
+            read_held,  # entries that do not count. Only the list of held entries may show them
         )
+        movements.sort(key=_in_order)
         if session is not None:
-            for rows in (feeds, flows, movements, instructions, cases, cards, proposals):
+            for rows in (feeds, flows, movements, [h.movement for h in self.held.values()], instructions, cases, cards,
+                         proposals):
                 session.add_all(rows)
         self.settings = setting_values(settings)
         if lender_limit is not None:  # the bank that lends to us offers less than our own limit today
@@ -105,13 +114,37 @@ class Day:
             elif isinstance(row, Event):
                 self.failures.append(row)
         self.flows = dict(sorted(self.flows.items(), key=lambda item: (item[1].due_at, item[0])))
-        self.movements.sort(key=lambda m: (m.booked_at, m.id))
+        self.movements.sort(key=_in_order)
 
     def save_events(self, events: list[NormalEvent]) -> int:
-        """Keep new bank events. Returns how many were new."""
-        facts = save_events(self.session, self.reference, self.ids, self.known_messages, events, self.now)
-        self.add(facts)
+        """Keep new bank events. Returns how many were new. Entries that are held do not join today's movements."""
+        facts = save_events(self.session, self.reference, self.ids, self.known_messages, events, self.now, self.held)
+        waiting = {h.movement.id for h in self.held.values()}
+        self.session.add_all(f for f in facts if isinstance(f, Movement) and f.id in waiting)
+        self.add(f for f in facts if not (isinstance(f, Movement) and f.id in waiting))
         return len(facts)
+
+    def count_held(self, entry: HeldEntry, by: str, reason: str, status: str | None = None) -> None:
+        """A held entry counts from now on."""
+        movement = entry.movement
+        self.stop_holding(entry, status or counted_status(entry.payload), by, reason)
+        movement.date_state, movement.counted_on = COUNTS_TODAY, business_date(None, self.now)
+        self.add([movement])
+
+    def stop_holding(self, entry: HeldEntry, status: str, by: str, reason: str) -> None:
+        change_status(self.session, entry.movement, status, by, self.now, reason)
+        self.held = {key: h for key, h in self.held.items() if h is not entry}
+
+    def held_entry(self, movement_id: int | None) -> HeldEntry | None:
+        return next((h for h in self.held.values() if h.movement.id == movement_id), None)
+
+    def movement(self, movement_id: int | None) -> Movement | None:
+        """A movement of today, or a held one."""
+        entry = self.held_entry(movement_id)
+        return entry.movement if entry else next((m for m in self.movements if m.id == movement_id), None)
+
+    def held_debits(self, account_id: int) -> dict[str, Decimal]:
+        return held_debits([h for h in self.held.values() if h.movement.account_id == account_id])
 
     # --- simple questions about today ---
 

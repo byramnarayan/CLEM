@@ -8,6 +8,7 @@ export interface Point { at: string; balance: number }
 
 export interface AccountView {
   id: number; name: string; code: string; bank: string; currency: string; balance: number; feed_ok: boolean;
+  held_debits: number; earlier_debits: number;
   past: Point[]; planned: Point[]; flows: Flow[];
   forecast: { model: string; made_at: string; slots: { start: string; low: number; middle: number; high: number }[] } | null;
 }

@@ -98,7 +98,7 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
         if late:
             facts.append({"party": party.name, "flow_id": flow.id, "waited": round(waited),
                           "left": round(left), **chance.as_dict()})
-    sources = spare_accounts(day, account_id)
+    sources, held = spare_accounts(day, account_id), day.held_debits(account_id)
     unscheduled, model = _unscheduled(day, account_id, now, until) if payment else ([], "none")
     return {
         "kind": "funding",
@@ -129,6 +129,8 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
         "delays": flexible_payments(day, payment, now) if payment else [],
         "later": cash_after(day, payment, now) if payment else [],
         "settings": _settings(day),
+        # Only when there are some, so older cards can still be rebuilt.
+        **({"held_debits": {key: float(value) for key, value in held.items()}} if any(held.values()) else {}),
     }
 
 

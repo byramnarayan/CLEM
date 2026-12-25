@@ -69,13 +69,15 @@ def decide_funding(inputs: dict) -> dict:
         decide_by = min(decide_by, datetime.fromisoformat(inputs["feed_silent_at"]))
 
     break_even = best["cost_if_needed"] / fail if best and fail > 0 else None
+    check_first = inputs.get("held_debits", {}).get("check_first", 0)
     options.append({
         "id": "wait",
         "label": "Wait and accept the risk",
         "cost_if_needed": fail,
         "cost_if_not_needed": 0.0,
-        "available": True,
-        "why_not": None,
+        "available": not check_first,
+        "why_not": (f"A held debit of {show_money(check_first, currency)} must be checked first"
+                    if check_first else None),
     })
     figures |= {
         "options": [{**o, "cost_if_needed": round(o["cost_if_needed"], 2),
@@ -93,7 +95,8 @@ def decide_funding(inputs: dict) -> dict:
         return _card(NO_ADVICE, f"{show_money(amount, currency)} short at {show_time(due)}. "
                                 "No funding option is available.", **figures)
 
-    worth_acting = view.chance > break_even
+    # With an unchecked debit, the balance may be too high, so accepting the risk is not offered.
+    worth_acting = check_first or view.chance > break_even
     can_wait = inputs["feed_ok"] and settings["funding_confirmed"] >= 1 and now < decide_by
     if not worth_acting:
         return _card(ACCEPT, "Wait and accept the risk", option="wait", amount=amount, **figures)
@@ -165,6 +168,13 @@ def _notes(inputs: dict) -> list[str]:
     elif inputs["many_late"]:
         notes.append("Many receipts are late today, so history is not a safe guide. CLEM assumes "
                      "the missing money will not come.")
+    held, currency = inputs.get("held_debits", {}), inputs["currency"]
+    if held.get("too_high"):
+        notes.append(f"Cash may be too high by {show_money(held['too_high'], currency)}. "
+                     "Held debits are not in the balance.")
+    if held.get("earlier_day"):
+        notes.append(f"Debits of {show_money(held['earlier_day'], currency)} from an earlier day are held. "
+                     "They may already be in the opening balance.")
     for item in inputs["arrival_facts"]:
         if item["based_on"] == "no history":
             notes.append(f"No past cases for {item['party']}. CLEM assumes the money will not come.")

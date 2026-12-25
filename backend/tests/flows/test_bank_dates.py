@@ -7,12 +7,16 @@ What the fix must give to these tests:
 """
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from app.api.v1.facts.services.readers.file_upload import load_file
 from app.api.v1.facts.services.readers.message_reader import read_message
 from app.api.v1.simulator.services.messages import camt054
 from app.core.clock import at_local
-from app.models import CaseEvent, Event, Match, Movement, ReceiptHistory
+from app.core.database import session_scope
+from app.core.errors import ClemError
+from app.models import CaseEvent, Event, Match, Movement, MovementChange, Proposal, ReceiptHistory
 from app.worker.engine import move_clock
 from tests.flows.clean_day import ACCOUNT, dates, start_clean_day
 from tests.flows.test_api import client, sign_in  # noqa: F401
@@ -142,7 +146,7 @@ def test_19_a_held_entry_sent_again_with_the_right_date_counts_once(bank):
     assert (bank.receipt(), bank.balance(), counted(again)) == ("settled", ALL_IN, 1)
     bank.send(bank.camt(bank.today))
     assert bank.balance() == ALL_IN and bank.demo.cases("duplicate") == []
-    versions = bank.demo.rows(Event, Event.source == "Northgate Custody")
+    versions = bank.demo.rows(Event, Event.type == "cash_movement", Event.payload["reference"].astext == "EXT-1001")
     assert len(versions) == 2 and versions[1].corrects_id == versions[0].id  # both versions are kept
 
 
@@ -253,8 +257,8 @@ def test_51_old_entries_do_not_refresh_the_last_heard_time(bank):
 
 def test_52_an_unclear_debit_warns_and_blocks_accepting_the_risk(bank):
     """At 13:30 the $14M payment is $2M short, so a card with options is open."""
-    text = mt(bank.today, statement="MT2").replace(f"{bank.today:%m%d}C5000000", "D3000000").split(":62F:")[0]
-    answer = bank.send(text.replace("EXT-1001", "FEE-1"), "mt940")
+    file = mt(bank.today, statement="MT2").replace(f"{bank.today:%m%d}C5000000", "D3000000").split(":62F:")[0]
+    answer = bank.send(file.replace("EXT-1001", "FEE-1"), "mt940")
     assert (bank.balance(), reasons(answer)) == (OPENING, ["HELD_UNCLEAR"])
     bank.demo.go("13:30")
     accounts = bank.web.get("/api/position").json()["accounts"]
@@ -272,3 +276,68 @@ def test_53_one_old_row_stops_the_whole_csv_file(bank):
     answer = load_file("bank_movements", "a.csv", data.encode(), "1,234.56")
     assert not answer["saved"] and [(p["row"], p["column"]) for p in answer["problems"]] == [(3, "date")]
     assert (bank.receipt(), bank.balance(), len(bank.demo.rows(Movement))) == ("open", OPENING, movements)
+
+
+# --- the fix itself ---
+
+
+@pytest.mark.parametrize("counts", [True, False])
+def test_a_person_decides_about_money_with_a_later_value_date(bank, counts):
+    bank.send(bank.camt(bank.today, value=bank.tomorrow))
+    move_clock(at_local(bank.tomorrow, "00:15"))
+    before, case = bank.balance(), bank.demo.case("unusual_cash")
+    bank.demo.dismiss("senior", case, "real_money" if counts else "known")
+    assert bank.balance() - before == (5_000_000 if counts else 0)
+    assert bank.web.get("/api/feeds").json()["held"] == []
+    changes = [c.new_status for c in bank.demo.rows(MovementChange, MovementChange.movement_id == case.movement_id)]
+    assert changes == ["accepted" if counts else "not_counted"]
+
+
+def test_an_old_debit_gets_only_a_note(bank):
+    bank.send(bank.camt(bank.yesterday, reference="FEE-1").replace("CRDT", "DBIT"))
+    bank.demo.go("13:30")
+    account = next(a for a in bank.web.get("/api/position").json()["accounts"] if a["code"] == ACCOUNT)
+    assert (account["balance"], account["held_debits"], account["earlier_debits"]) == (OPENING, 0, 5_000_000)
+    card = bank.demo.card(next(c for c in bank.demo.cases("late_receipt") if "Marlow" in c.title)).result
+    assert next(o for o in card["options"] if o["id"] == "wait")["available"]
+    assert any("from an earlier day are held" in note for note in card["notes"])
+
+
+def test_an_unclear_debit_ends_an_accepted_risk(bank):
+    bank.demo.go("13:30")
+    case = next(c for c in bank.demo.cases("late_receipt") if "Marlow" in c.title)
+    bank.demo.propose("treasurer", case, "wait", reason="We know the sender")
+    file = mt(bank.today, statement="MT2").replace(f"{bank.today:%m%d}C5000000", "D3000000").split(":62F:")[0]
+    bank.send(file.replace("EXT-1001", "FEE-1"), "mt940")
+    assert bank.demo.rows(Proposal, Proposal.case_id == case.id)[-1].status == "stale"
+    with pytest.raises(ClemError, match="checked first"):
+        bank.demo.propose("treasurer", case, "wait", reason="We know the sender")
+
+
+def test_every_file_type_uses_the_one_check(bank, monkeypatch):
+    from app.api.v1.facts.services.readers import event_store
+    from app.api.v1.facts.services.readers.upload import check
+    from app.api.v1.facts.services.readers.upload.samples import sample
+    calls, real = [], event_store.check_entry
+    for place in (event_store, check):
+        monkeypatch.setattr(place, "check_entry", lambda *a: calls.append(1) or real(*a))
+    now = bank.demo.at("13:00")
+    for number, kind in enumerate(CAMT):
+        bank.send(bank.camt(bank.today, message=f"T{number}", kind=kind, reference=f"R-{number}"), kind)
+    for kind in ("mt940", "mt950"):
+        bank.send(mt(bank.today, statement=kind).replace("EXT-1001", kind), kind)
+    assert len(calls) == 5
+    for ending in ("csv", "xlsx"):
+        calls.clear()
+        file = sample("bank_movements", ending, now)
+        assert not load_file("bank_movements", f"a.{ending}", file, "1,234.56")["problems"] and calls
+
+
+def test_every_status_change_is_kept_and_cannot_be_edited(bank):
+    bank.send(bank.camt(bank.today))
+    movement = bank.demo.rows(Movement, Movement.reference == "EXT-1001")[0]
+    change = bank.demo.rows(MovementChange, MovementChange.movement_id == movement.id)[0]
+    assert (change.old_status, change.new_status, change.reason) == ("new", "matched", "exact reference")
+    for words in ("UPDATE clem.movement_change SET id = id", "DELETE FROM clem.movement_change"):
+        with pytest.raises(DBAPIError, match="only be added"), session_scope() as session:
+            session.execute(text(words))

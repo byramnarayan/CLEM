@@ -26,6 +26,14 @@ from app.api.v1.estimates.services.forecaster import (
     sums_by_slot,
     usual_range,
 )
+from app.api.v1.facts.services.entry_check import (
+    HELD_FUTURE,
+    HELD_VALUE_DATE,
+    WHY,
+    business_date,
+    is_reached,
+)
+from app.api.v1.facts.services.held_entries import HELD, change_status
 from app.api.v1.facts.services.matching.feed_monitor import check_feeds
 from app.api.v1.facts.services.matching.matcher import match_movements
 from app.core.clock import show_time
@@ -44,6 +52,7 @@ class Pipeline:
     def step(self, now: datetime) -> None:
         self.day.now = now
         self._feeds(now)
+        self._held(now)
         self._match(now)
         self._late_receipts(now)
         self._outgoing_amounts(now)
@@ -70,6 +79,25 @@ class Pipeline:
                               f"{feed.name} is sending signals again. Missed messages were read in order.",
                               [f"FD-{feed.id}"])
 
+    def _held(self, now: datetime) -> None:
+        """Entries that were too early are checked again when the clock moves."""
+        for entry in list(self.day.held.values()):
+            m = entry.movement
+            account = self.day.reference.accounts[m.account_id]
+            today = business_date(account, now)
+            if m.date_state == HELD_FUTURE and is_reached(m.booked_at, m.booking_date, account, now):
+                if m.value_date and m.value_date > today:
+                    m.date_state = HELD_VALUE_DATE
+                    change_status(self.session, m, HELD, SYSTEM, now, WHY[HELD_VALUE_DATE])
+                else:
+                    self.day.count_held(entry, SYSTEM, "The clock reached the booking date and time.")
+            elif m.date_state == HELD_VALUE_DATE and m.value_date <= today:
+                self.open_case(
+                    f"held:{m.id}", "unusual_cash", f"{self._money(m)} was held until today and needs a check", now,
+                    f"{m.reference} was booked on {m.booking_date} for use from {m.value_date}. It "
+                    "may already be in the opening balance, so CLEM did not add it. A person must decide.",
+                    [f"MV-{m.id}", f"EV-{m.event_id}"], account_id=m.account_id, movement_id=m.id)
+
     def _match(self, now: datetime) -> None:
         day = self.day
         new = [m for m in day.movements if m.status == "new"]
@@ -79,7 +107,8 @@ class Pipeline:
         flows = [f for f in day.flows.values() if f.status in ("open", "settled")]
         for link in match_movements(new, flows, earlier):
             movement, flow = link.movement, link.expected
-            movement.status = {"confirmed": "matched"}.get(link.status, link.status)
+            change_status(self.session, movement, {"confirmed": "matched"}.get(link.status, link.status), SYSTEM, now,
+                          link.rule)
             if flow is not None and link.status in ("confirmed", "suggested"):
                 row = Match(expected_id=flow.id, movement_id=movement.id, rule=link.rule,
                             amount=link.amount, status=link.status)
@@ -112,8 +141,9 @@ class Pipeline:
     def receive(self, flow: ExpectedFlow, movement: Movement, amount: Decimal, now: datetime) -> None:
         flow.settled_amount += amount
         if flow.remaining == 0:
-            flow.status, flow.settled_at = "settled", movement.booked_at
-            if flow.direction == "in" and flow.kind != "funding":
+            flow.status, flow.settled_at = "settled", movement.seen_at
+            # A delay is only real when the bank gave a booking time.
+            if flow.direction == "in" and flow.kind != "funding" and movement.booked_at:
                 delay = round((movement.booked_at - flow.due_at).total_seconds() / 60)
                 self.history_changed = True
                 self.session.add(ReceiptHistory(
@@ -205,7 +235,7 @@ class Pipeline:
             last = day.forecasts.get(account.id)
             if last and slots_done(last.made_at) >= done:
                 continue
-            signed = [(m.booked_at, float(m.amount) * (1 if m.direction == "in" else -1))
+            signed = [(m.seen_at, float(m.amount) * (1 if m.direction == "in" else -1))
                       for m in day.movements
                       if m.account_id == account.id and m.status == "unscheduled"]
             today = sums_by_slot(now, signed, done)
@@ -234,7 +264,7 @@ class Pipeline:
             f"{show_money(low, account.currency)} to {show_money(high, account.currency)}.",
             [f"MV-{m.id}" for m in self.day.movements
              if m.account_id == account.id and m.status == "unscheduled"
-             and start <= m.booked_at < start + SLOT][:10],
+             and start <= m.seen_at < start + SLOT][:10],
             account_id=account.id)
 
     def open_case(self, key: str, kind: str, title: str, now: datetime, text: str,
@@ -322,7 +352,7 @@ class Pipeline:
         """Set the critical mark. A person's own mark always stays."""
         payment = (inputs or {}).get("payment") or {}
         flow = self.day.flows.get(case.expected_id) if case.expected_id else None
-        movement = next((m for m in self.day.movements if m.id == case.movement_id), None)
+        movement = self.day.movement(case.movement_id)
         amount = float(flow.remaining if flow else movement.amount if movement
                        else (result or {}).get("shortfall", 0))
         ends = payment.get("due_at") or (inputs or {}).get("release_at")

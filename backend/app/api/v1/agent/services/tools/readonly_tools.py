@@ -71,7 +71,8 @@ def account_movements(shot: Snapshot) -> list[dict]:
     return [{
         "id": f"MV-{m.id}", "direction": "in" if m.direction == "in" else "out",
         "amount": shot.money(m.amount, m.account_id), "reference": m.reference,
-        "bank": shot.party(m.counterparty_id), "time": show_time(m.booked_at), "status": m.status,
+        "bank": shot.party(m.counterparty_id), "status": m.status,
+        "time": show_time(m.booked_at) if m.booked_at else "not given",
     } for m in rows][-MOST_RECORDS:]
 
 

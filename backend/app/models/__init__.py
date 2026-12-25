@@ -8,6 +8,7 @@ from app.models.facts import (
     ExpectedFlow,
     Match,
     Movement,
+    MovementChange,
     PaymentInstruction,
 )
 from app.models.learning import Feedback, FeedbackResult, LimitSuggestion, ModelVersion
@@ -19,9 +20,9 @@ from app.models.system import AppState, SimEvent
 __all__ = [
     "Account", "AppState", "BankMessage", "Case", "CaseEvent", "Counterparty", "DecisionCard",
     "Event", "ExpectedFlow", "Feed", "Feedback", "FeedbackResult", "Forecast", "Investigation",
-    "LimitSuggestion", "Match", "ModelTest", "ModelVersion", "Movement", "Outcome", "PaymentInstruction",
-    "Proposal", "ReceiptHistory", "Setting", "SettingChange", "SimEvent", "StressRun", "StressScenario",
-    "UnscheduledDay", "User",
+    "LimitSuggestion", "Match", "ModelTest", "ModelVersion", "Movement", "MovementChange", "Outcome",
+    "PaymentInstruction", "Proposal", "ReceiptHistory", "Setting", "SettingChange", "SimEvent", "StressRun",
+    "StressScenario", "UnscheduledDay", "User",
 ]
 
 # Links between tables are checked once, when a change is saved. So rows can be written in any order.

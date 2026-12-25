@@ -87,6 +87,9 @@ def _moments(bank: SimulatedBank, pipeline: Pipeline, now: datetime) -> Iterator
     planned = bank.next_time(now)
     if planned:
         yield planned
+    for entry in day.held.values():
+        if entry.movement.booked_at:
+            yield entry.movement.booked_at
     for flow in day.flows.values():
         if flow.status != "open":
             continue

@@ -17,6 +17,7 @@ export function BankFileForm() {
   const [source, setSource] = useState("Meridian Bank");
   const [text, setText] = useState("");
   const send = useSend<BankFileAnswer>();
+  const held = send.data?.held?.length ?? 0;
   function submit(event: FormEvent) {
     event.preventDefault();
     send.mutate(() => feedsApi.sendBankFile({ format, source, text }));
@@ -37,6 +38,7 @@ export function BankFileForm() {
         <label>Or paste the text<textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} required /></label>
         <Problem error={send.error} />
         {send.data && <Notice tone="green">Read {send.data.entries} entries: {send.data.new} new, {send.data.already_known} already known.</Notice>}
+        {held > 0 && <Notice tone="amber">{held} {held === 1 ? "entry is" : "entries are"} held and not counted. See the list of held entries above.</Notice>}
         <div><Button type="submit" kind="main" disabled={send.isPending}>{send.isPending ? "Reading…" : "Read the file"}</Button></div>
       </form>
     </Panel>

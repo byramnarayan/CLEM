@@ -87,14 +87,20 @@ class RowReader:
 
     def moment(self) -> datetime | None:
         """The date and time together. Only the demo day is accepted."""
-        day, clock = self._day(), self._clock()
-        if day is None or clock is None:
+        found = self.any_moment()
+        if found is None:
             return None
+        day = found.astimezone(zone()).date()
         today = self.now.astimezone(zone()).date()
         if day != today:
             self.wrong("date", f"CLEM works on one day at a time. Today is {today.isoformat()}.")
             return None
-        return at_local(day, clock)
+        return found
+
+    def any_moment(self) -> datetime | None:
+        """The date and time together. The shared date check decides about the day."""
+        day, clock = self._day(), self._clock()
+        return None if day is None or clock is None else at_local(day, clock)
 
     def _day(self) -> date | None:
         value = self.raw("date")

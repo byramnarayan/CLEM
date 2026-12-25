@@ -32,7 +32,13 @@ def _same(field: str, first: dict, second: dict) -> bool:
 
 def same_advice(first: dict, second: dict) -> bool:
     """A plan can keep its total while its parts change. The checker must then see the new plan."""
-    return all(_same(field, first, second) for field in KEY_FIELDS) and plan_parts(first) == plan_parts(second)
+    return (all(_same(field, first, second) for field in KEY_FIELDS) and plan_parts(first) == plan_parts(second)
+            and _may_wait(first) == _may_wait(second))
+
+
+def _may_wait(result: dict) -> bool:
+    """Can people still accept the risk? An unchecked debit takes that option away."""
+    return next((o["available"] for o in result["options"] if o["id"] == "wait"), True)
 
 
 def _stop_old_decisions(day: Day, case: Case, card: DecisionCard, now: datetime) -> None:
@@ -45,7 +51,7 @@ def _stop_old_decisions(day: Day, case: Case, card: DecisionCard, now: datetime)
                "approved. Please look at the new card.", [f"CARD-{case.id}.{card.version}"])
     accepted = day.approved_proposal(case)
     if accepted and accepted.option == "wait" and (
-            card.advice == "act" or card.amount > accepted.amount):
+            card.advice == "act" or card.amount > accepted.amount or not _may_wait(card.result)):
         accepted.status = "stale"
         record(day.session, case, "stale", SYSTEM, now,
                "The risk that was accepted has changed. Please decide again.",

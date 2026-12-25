@@ -12,6 +12,7 @@ import { Panel } from "@/components/ui/Panel";
 import { Loaded } from "@/components/ui/Status";
 import { minutesBetween, time } from "@/lib/format";
 import { BankFileForm } from "./BankFileForm";
+import { HeldEntries } from "./HeldEntries";
 import { UploadPanel } from "./upload/UploadPanel";
 
 export function FeedsPage() {
@@ -19,7 +20,7 @@ export function FeedsPage() {
   const me = useMe();
   return (
     <Loaded query={query}>
-      {({ feeds, now }) => (
+      {({ feeds, held, now }) => (
         <div className="stack">
           <h1>{feeds.every((f) => f.state === "healthy") ? "Every bank feed is working" : "A bank feed is silent"}</h1>
           <Panel>
@@ -41,6 +42,7 @@ export function FeedsPage() {
               </table>
             </div>
           </Panel>
+          {held.length > 0 && <HeldEntries entries={held} />}
           {me.may.includes("load_files") && <><UploadPanel /><BankFileForm /></>}
         </div>
       )}

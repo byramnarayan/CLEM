@@ -10,6 +10,7 @@ from datetime import timedelta
 from decimal import Decimal
 from itertools import combinations
 
+from app.api.v1.facts.services.entry_check import business_date
 from app.models import ExpectedFlow, Movement
 
 CLOSE_IN_TIME = timedelta(hours=4)
@@ -31,7 +32,7 @@ def match_movements(new: Iterable[Movement], open_flows: list[ExpectedFlow],
     links: list[Link] = []
     seen = list(earlier)
     left = {flow.id: flow.remaining for flow in open_flows}
-    waiting = sorted(new, key=lambda m: (m.booked_at, m.id))
+    waiting = sorted(new, key=lambda m: (m.seen_at, m.id))
     unmatched: list[Movement] = []
 
     for movement in waiting:
@@ -79,6 +80,13 @@ def _is_repeat(movement: Movement, seen: list[Movement]) -> bool:
     )
 
 
+def _close_in_time(movement: Movement, flow: ExpectedFlow) -> bool:
+    """Without a booking time, only the dates are compared."""
+    if movement.booked_at is None:
+        return movement.booking_date == business_date(None, flow.due_at)
+    return abs(movement.booked_at - flow.due_at) <= CLOSE_IN_TIME
+
+
 def _groups(unmatched: list[Movement], flows: list[ExpectedFlow], left: dict[int, Decimal]):
     """Weak matches: one movement, then up to three that add up to the expected amount."""
     used: set[int] = set()
@@ -89,7 +97,7 @@ def _groups(unmatched: list[Movement], flows: list[ExpectedFlow], left: dict[int
             m for m in unmatched
             if m.id not in used and m.account_id == flow.account_id
             and m.direction == flow.direction and m.counterparty_id == flow.counterparty_id
-            and abs(m.booked_at - flow.due_at) <= CLOSE_IN_TIME
+            and _close_in_time(m, flow)
         ][:8]
         for size in (1, 2, 3):
             group = next((g for g in combinations(near, size)

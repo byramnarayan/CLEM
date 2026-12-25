@@ -1,5 +1,5 @@
 """What the bank told us, and what we expected."""
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint
@@ -62,9 +62,33 @@ class Movement(Base):
     direction: Mapped[str] = mapped_column(String(3))
     amount: Mapped[Decimal] = mapped_column(Money)
     reference: Mapped[str] = mapped_column(String(80))
-    booked_at: Mapped[datetime] = mapped_column(Moment)
-    # new, matched, suggested, duplicate, unexpected, unscheduled, accepted
+    booked_at: Mapped[datetime | None] = mapped_column(Moment)  # empty when the bank gave no time
+    booking_date: Mapped[date | None]
+    value_date: Mapped[date | None]
+    received_at: Mapped[datetime] = mapped_column(Moment)  # when CLEM read it
+    date_state: Mapped[str | None] = mapped_column(String(20))  # see facts/services/entry_check.py. None for old rows
+    date_notes: Mapped[list] = mapped_column(JSONB, default=list)
+    counted_on: Mapped[date | None]  # the CLEM day on which it counts. Empty while it is held
+    # new, matched, suggested, duplicate, unexpected, unscheduled, accepted, held, replaced, not_counted
     status: Mapped[str] = mapped_column(String(20), default="new")
+
+    @property
+    def seen_at(self) -> datetime:
+        """The bank's time, or the time CLEM read it when the bank gave none."""
+        return self.booked_at or self.received_at
+
+
+class MovementChange(Base):
+    """One status change of a movement. Never changed."""
+
+    __tablename__ = "movement_change"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    movement_id: Mapped[int] = mapped_column(ForeignKey(Movement.id), index=True)
+    old_status: Mapped[str] = mapped_column(String(20))
+    new_status: Mapped[str] = mapped_column(String(20))
+    by: Mapped[str] = mapped_column(String(80))
+    at: Mapped[datetime] = mapped_column(Moment)
+    reason: Mapped[str] = mapped_column(Text)
 
 
 class Match(Base):
