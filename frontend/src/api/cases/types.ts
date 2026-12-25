@@ -100,9 +100,11 @@ export interface CaseDetail extends CaseRow {
   /** Why the newest decision can no longer be used. */
   out_of_date: string | null;
   opening_question: { question: string; account: string; opening_balance: number; entry: HeldEntry } | null;
+  /** Only in a live system: the bank opens with another balance than CLEM. */
+  opening_difference: { day: string; clem: number; bank: number; difference: number } | null;
   can: {
     propose: boolean; answer: number | null; review: boolean; dismiss: boolean; finish: boolean; accept: boolean;
-    match: boolean; answer_opening: boolean; confirm_funding: boolean;
+    match: boolean; answer_opening: boolean; confirm_funding: boolean; answer_difference: boolean; answer_twice: boolean;
   };
   reasons: { mark: Record<string, string>; dismiss: Record<string, string> };
 }

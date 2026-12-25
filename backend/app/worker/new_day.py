@@ -3,9 +3,10 @@ from datetime import datetime
 
 from app.api.v1.facts.services.entry_check import business_date
 from app.api.v1.facts.services.past_flows import save_unplanned
+from app.api.v1.facts.services.repeating import payments_for
 from app.core.clock import zone
 from app.core.settings_store import PLANNER
-from app.models import AccountDay, AppState
+from app.models import AccountDay, AppState, ExpectedFlow
 from app.reference_cache import reference_cache
 from app.worker.day import Day
 
@@ -36,8 +37,11 @@ def turn(day: Day, now: datetime) -> None:
         day.session.add(new)
         for flow in day.flows.values():
             due = business_date(account, flow.due_at)
-            if flow.account_id == account.id and flow.status == "open" and flow.carried_from is None and due < today:
+            if flow.account_id == account.id and flow.status in ("open", "doubt") and flow.carried_from is None \
+                    and due < today:
                 flow.carried_from = due
+        day.session.flush()
+        day.session.add_all(payments_for(day.session, account, today, lambda: day.ids.next(ExpectedFlow)))
         if save_unplanned(day, account.id, row.day):
             reference_cache.changed(day.session)
     if _date(now) != _date(day.now):  # the rules never change in the middle of a day

@@ -29,7 +29,7 @@ def flows_of(start: datetime, cases: set[int]) -> Select:
                                     + "-FUND-%")).correlate(ExpectedFlow).exists()
     return select(ExpectedFlow).where(or_(
         and_(ExpectedFlow.due_at >= start, ExpectedFlow.due_at < start + TWO_DAYS),
-        and_(ExpectedFlow.status == "open", ExpectedFlow.due_at < start + TWO_DAYS),
+        and_(ExpectedFlow.status.in_(("open", "doubt")), ExpectedFlow.due_at < start + TWO_DAYS),
         ExpectedFlow.settled_at >= start,
         ExpectedFlow.id.in_(select(watched.c.expected_id).where(watched.c.expected_id.is_not(None))),
         ExpectedFlow.id.in_(select(CasePayment.payment_id).where(CasePayment.case_id.in_(select(watched.c.id)))),

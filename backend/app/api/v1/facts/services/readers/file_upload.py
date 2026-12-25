@@ -10,10 +10,16 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.v1.cases.services.roles import need
 from app.api.v1.facts.services import quarantine
 from app.api.v1.facts.services.readers.history_store import loaded_history, same_history, save_history
 from app.api.v1.facts.services.readers.upload.check import SOURCE, Checked, check_rows
-from app.api.v1.facts.services.readers.upload.columns import HISTORY_KINDS, KINDS, REFERENCE_KINDS
+from app.api.v1.facts.services.readers.upload.columns import (
+    HISTORY_KINDS,
+    KINDS,
+    PAYMENT_CHANGE,
+    REFERENCE_KINDS,
+)
 from app.api.v1.facts.services.readers.upload.numbers import FORMATS
 from app.api.v1.facts.services.readers.upload.problems import RowProblem
 from app.api.v1.facts.services.readers.upload.read_file import Row, read_rows
@@ -141,10 +147,12 @@ def dismiss(ids: list[int], reason: str, by: str) -> int:
 
 def load_reference(kind: str, rows: list[Row], number_format: str, user: User, upload: Upload | None = None) -> dict:
     """Without a file, the row comes from the screen."""
+    if kind == "holidays":
+        need(user, "load_holidays")
     with changing() as session:
         now: datetime = read_clock(session)["now"]
         known = read_known(session)
-        found = check_reference(kind, rows, number_format, known, now)
+        found = check_reference(kind, rows, number_format, known, now, whole=upload is not None)
         if found.problems:
             return _reference_answer(found)
         file = None
@@ -161,8 +169,9 @@ def load_reference(kind: str, rows: list[Row], number_format: str, user: User, u
 
 def screen_row(kind: str, values: dict[str, str]) -> list[Row]:
     if kind not in REFERENCE_KINDS:
-        raise ClemError("Choose an account, a bank or an alias.", "bad_choice")
-    return [Row(1, {c.name: str(values.get(c.name, "")).strip() for c in KINDS[kind]})]
+        raise ClemError("Choose what you want to add or change.", "bad_choice")
+    columns = PAYMENT_CHANGE if kind == "payments" else KINDS[kind]
+    return [Row(1, {c.name: str(values.get(c.name, "")).strip() for c in columns})]
 
 
 def _open(kind: str, name: str, data: bytes, number_format: str) -> Upload:

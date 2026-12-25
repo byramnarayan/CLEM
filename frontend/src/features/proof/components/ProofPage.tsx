@@ -9,6 +9,7 @@ import { useProof } from "@/api/proof/hooks";
 import { Badge } from "@/components/ui/Badge";
 import { Loaded } from "@/components/ui/Status";
 import { AgentProof } from "./agent/AgentProof";
+import { CovariateProof } from "./CovariateProof";
 import { ForecastProof } from "./ForecastProof";
 import { LearningProof } from "./LearningProof";
 import { RankingProof } from "./RankingProof";
@@ -27,6 +28,7 @@ export function ProofPage() {
           </div>
           <RankingProof test={data.ranking} />
           <ForecastProof test={data.forecast} running={data.running} />
+          <CovariateProof />
           <AgentProof test={data.agent} running={data.running} />
           <LearningProof model={data.learning} />
         </div>

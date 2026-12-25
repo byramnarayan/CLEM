@@ -23,10 +23,16 @@ DATE = Column("date", "The day, written as 2026-12-31")
 TIME = Column("time", "The local time, written as 14:30")
 
 # Accounts, banks and other names. One mistake stops the whole file, and a second person must agree.
-REFERENCE_KINDS = ("banks", "aliases", "accounts")  # in the order in which they need each other
+REFERENCE_KINDS = ("banks", "aliases", "accounts", "holidays", "payouts", "payments")  # in the order in which they
+# need each other
 HISTORY_KINDS = ("past_delays", "past_unplanned")
 GROUPS = ("large banks", "regional banks", "clearing houses", "agents", "own accounts")
 USES = ("any use", "payments only")
+
+# One change to one payment of the plan. It comes from the screen only, so it has no file.
+PAYMENT_CHANGE = (
+    Column("reference", "The payment in the plan"), Column("action", "change or cancel"),
+    Column("amount", "The new amount", required=False), Column("why", "The reason"))
 
 KINDS: dict[str, tuple[Column, ...]] = {
     "expected_flows": (
@@ -65,6 +71,22 @@ KINDS: dict[str, tuple[Column, ...]] = {
                required=False),
         Column("file_due_by", "When the bank's file of the day must be here, for example 09:00. Empty means no fixed "
                               "time", required=False)),
+    "holidays": (
+        Column("calendar", "The code of the calendar, for example US or IN"),
+        Column("date", "The closed day, written as 2027-01-26. Load all days of the year together"),
+        Column("name", "The name of the holiday"),
+        Column("closes_early", "Only when the day is open and ends early, for example 13:00. Empty means closed",
+               required=False)),
+    "payouts": (
+        Column("name", "What it is, for example Salaries. It never changes"),
+        ACCOUNT, Column("bank", "The other bank, by a name or alias that CLEM knows"), DIRECTION, AMOUNT, TIME,
+        Column("repeats", "weekly, monthly or last business day"),
+        Column("on", "A weekday such as friday for weekly, or a day from 1 to 31 for monthly", required=False),
+        Column("if_closed", "day before, day after or skip, when that day is closed"),
+        Column("fixed_deadline", "yes when the payment cannot be made later. Empty means no", required=False),
+        Column("late_charge", "What the other bank charges when we pay late", required=False),
+        Column("starts", "The first possible day, written as 2027-01-01"),
+        Column("ends", "The last possible day. Empty means no end", required=False)),
     "past_delays": (
         Column("bank", "The bank that paid: its name, or another name that CLEM knows"),
         Column("expected_time", "When the money was due, in local time, written as 2026-12-01 13:00"),

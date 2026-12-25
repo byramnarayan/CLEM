@@ -9,7 +9,7 @@ interface Mark { critical: boolean; reason_code: string; reason: string }
 interface Opinion { about: "advice" | "explanation"; useful: boolean; reason: string }
 
 export const casesApi = {
-  list: () => get<CasesView>("/cases"),
+  list: (day = "") => get<CasesView>(`/cases${day && `?day=${day}`}`),
   one: (id: number) => get<CaseDetail>(`/cases/${id}`),
   checkCard: (id: number, version: number) => get<CardCheckAnswer>(`/cases/${id}/cards/${version}/check`),
   whatIf: (id: number, version: number, numbers: { chance_not_arriving: number; cost_of_failing: number }) =>
@@ -27,6 +27,8 @@ export const casesApi = {
   confirm: (id: number) => post(`/cases/${id}/confirm`, { note: "" }),
   dismiss: (id: number, reason: string, reason_code: string) => post(`/cases/${id}/dismiss`, { reason, reason_code }),
   answerOpening: (id: number, answer: "yes" | "no" | "not_sure") => post(`/cases/${id}/opening-balance`, { answer }),
+  answerDifference: (id: number, answer: "bank" | "clem", reason: string) => post(`/cases/${id}/opening-difference`, { answer, reason }),
+  answerTwice: (id: number, same: boolean, reason: string) => post(`/cases/${id}/same-payout`, { same, reason }),
   /** The reason is needed for a no. */
   answerMatch: (match: number, approve: boolean, reason = "") => post(`/matches/${match}/answer`, { approve, reason }),
   investigate: (id: number) => post<{ started: boolean }>(`/cases/${id}/investigate`),

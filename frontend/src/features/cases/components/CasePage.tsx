@@ -23,6 +23,7 @@ import { Evidence } from "./evidence/Evidence";
 import { Timeline } from "./evidence/Timeline";
 import { MarkPanel } from "./review/MarkPanel";
 import { OpeningQuestion } from "./review/OpeningQuestion";
+import { OwnQuestions } from "./review/OwnQuestions";
 import { ReviewPanel } from "./review/ReviewPanel";
 import "./case.css";
 
@@ -56,6 +57,7 @@ function CaseView({ data: c }: { data: CaseDetail }) {
         </div>
         <div className="stack">
           {c.opening_question && <OpeningQuestion data={c} ask={c.opening_question} />}
+          <OwnQuestions data={c} />
           <FundingCheck data={c} />
           <DecisionPanel data={c} />
           <MarkPanel data={c} />

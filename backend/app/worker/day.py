@@ -67,7 +67,7 @@ USABLE_IN = ("matched", "unscheduled", "accepted")
 BOOKED_BUT_HELD = (HELD_VALUE_DATE, HELD_REVERSAL, HELD_UNKNOWN_BANK)
 # The results that end a decision, the strongest first, and the word that people see.
 ENDED = {"failed": "failed", "out_of_date": "stale", "replaced": "replaced"}
-LONGEST_CLOSED = timedelta(days=4)  # a weekend. A live system knows the day of each account, see live_day.py
+LONGEST_CLOSED = timedelta(days=4)  # a business day is never before its date, so this is more than enough
 BORROW_TODAY = "borrow_today"  # what the lender offers today, when that is less than our limit
 
 
@@ -179,8 +179,11 @@ class Day:
 
     def _later(self, flow: ExpectedFlow) -> bool:
         """The plan of a live system can hold later days. They join when their day begins."""
-        return self.live and business_date(self.reference.accounts[flow.account_id], flow.due_at) \
-            > self.today(flow.account_id)
+        return self.live and self.day_of(flow) > self.today(flow.account_id)
+
+    def day_of(self, flow: ExpectedFlow) -> date:
+        """The business day on which this payment is due."""
+        return business_date(self.reference.accounts[flow.account_id], flow.due_at)
 
     def planned_before(self) -> set[str]:
         """The references of other days. A reference names one payment, for ever."""

@@ -53,6 +53,34 @@ class Calendar(Base):
     opens: Mapped[str] = mapped_column(String(40))  # in words, for the screen
     closes: Mapped[str | None] = mapped_column(String(5))  # from here on it is the next day. Empty means midnight
     open_days: Mapped[list] = mapped_column(JSONB)  # 0 is Monday
+    holidays: Mapped[list["CalendarHoliday"]] = relationship(lazy="selectin", order_by="CalendarHoliday.day",
+                                                             cascade="save-update, merge, expunge")
+
+    def _holiday(self, day: date) -> "CalendarHoliday | None":
+        return next((h for h in self.holidays if h.day == day and h.counts), None)
+
+    def closed_on(self, day: date) -> bool:
+        found = self._holiday(day)
+        return found is not None and found.closes_early is None
+
+    def closes_on(self, day: date) -> str | None:
+        """Some days before a holiday end earlier."""
+        found = self._holiday(day)
+        return found.closes_early if found and found.closes_early else self.closes
+
+
+class CalendarHoliday(Base):
+    """A day on which this calendar is closed, or closes early. Two seniors agreed on it."""
+
+    __tablename__ = "calendar_holiday"
+    __table_args__ = (UniqueConstraint("calendar_id", "day"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    calendar_id: Mapped[int] = mapped_column(ForeignKey(Calendar.id))
+    day: Mapped[date]
+    name: Mapped[str] = mapped_column(String(80))
+    closes_early: Mapped[str | None] = mapped_column(String(5))  # empty means closed the whole day
+    counts: Mapped[bool]  # False when it was loaded too late. Then it changes no day, and only the forecast learns it
+    known_on: Mapped[date]
 
 
 class Account(Base):
@@ -96,6 +124,30 @@ class CounterpartyAlias(Base):
     clean: Mapped[str] = mapped_column(String(80), unique=True)  # see core/names.py
 
 
+class RepeatingPayment(Base):
+    """A known payout that comes again and again. The day of a week or a month decides when."""
+
+    __tablename__ = "repeating_payment"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(80), unique=True)  # the clean name. It never changes
+    name: Mapped[str] = mapped_column(String(80))
+    account_id: Mapped[int] = mapped_column(ForeignKey(Account.id))
+    counterparty_id: Mapped[int] = mapped_column(ForeignKey(Counterparty.id))
+    direction: Mapped[str] = mapped_column(String(3))
+    amount: Mapped[Decimal] = mapped_column(Money)
+    at_time: Mapped[str] = mapped_column(String(5))
+    hard_deadline: Mapped[bool]
+    late_charge: Mapped[Decimal | None] = mapped_column(Money)
+    repeats: Mapped[str] = mapped_column(String(20))  # weekly, monthly, last business day
+    on_day: Mapped[int | None]  # 0 is Monday, or the day of the month
+    if_closed: Mapped[str] = mapped_column(String(20))  # day before, day after, skip
+    starts: Mapped[date]
+    ends: Mapped[date | None]
+    # Parts of the past unplanned cash that were this payout. The forecast leaves them out, because it is planned now.
+    cleaned: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    cleaned_by: Mapped[str | None] = mapped_column(String(80))
+
+
 class ReferenceChange(Base):
     """A new or changed account, bank or alias. Nothing uses it before a second person agrees. An answered row stays."""
 
@@ -106,7 +158,7 @@ class ReferenceChange(Base):
                         name="reference_two_people"),
         Index("uq_reference_waiting", "kind", "key", unique=True, postgresql_where=text("status = 'pending'")))
     id: Mapped[int] = mapped_column(primary_key=True)
-    kind: Mapped[str] = mapped_column(String(20))  # accounts, banks, aliases
+    kind: Mapped[str] = mapped_column(String(20))  # see REFERENCE_KINDS
     key: Mapped[str] = mapped_column(String(80))  # the account code, or the clean name
     version: Mapped[int]
     old: Mapped[dict | None] = mapped_column(JSONB)  # empty for something new

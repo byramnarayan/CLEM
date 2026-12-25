@@ -41,3 +41,4 @@ class Forecast(Base):
     made_at: Mapped[datetime] = mapped_column(Moment)
     model: Mapped[str] = mapped_column(String(60))
     slots: Mapped[list] = mapped_column(JSONB)  # [{start, low, middle, high}]
+    covariates: Mapped[list | None] = mapped_column(JSONB)  # what it knew besides past cash. Usually empty

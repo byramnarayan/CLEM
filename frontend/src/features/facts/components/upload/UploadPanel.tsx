@@ -34,7 +34,7 @@ export function UploadPanel() {
   return (
     <Panel title="Load your own data from CSV or Excel">
       <div className="stack">
-        <p className="small soft">CLEM checks every row first. {needsApproval(kind) ? "If one row has a mistake, nothing is loaded. After loading, a senior must approve in Settings." : "Good rows load. A row with a mistake waits in Quarantine and never counts."} Loading the same file twice is safe.</p>
+        <p className="small soft">CLEM checks every row first. {needsApproval(kind) ? `If one row has a mistake, nothing is loaded. After loading, a senior must approve in Settings.${kind === "holidays" ? " Load every holiday of the year together: a later day that is not in the file is taken away." : ""}` : "Good rows load. A row with a mistake waits in Quarantine and never counts."} Loading the same file twice is safe.</p>
         <div className="row">
           <label>What is in the file?
             <select value={kind} disabled={send.isPending} onChange={(e) => change(() => setKind(e.target.value as typeof kind))}>

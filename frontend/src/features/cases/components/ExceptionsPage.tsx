@@ -9,16 +9,19 @@ import Link from "next/link";
 import { useCases } from "@/api/cases/hooks";
 import type { CaseRow } from "@/api/cases/types";
 import { useMe } from "@/auth/AuthContext";
+import { DayPicker, useDay } from "@/components/days/DayPicker";
 import { Badge } from "@/components/ui/Badge";
 import { Panel } from "@/components/ui/Panel";
 import { Empty, Loaded } from "@/components/ui/Status";
 import { ADVICE_TONE, STEP_NAMES } from "@/components/ui/words";
-import { minutesBetween, time, timeLeft } from "@/lib/format";
+import { date, minutesBetween, time, timeLeft } from "@/lib/format";
 import { Ranking } from "../../decision/components/planner/Ranking";
 import "./exceptions.css";
 
 export function ExceptionsPage() {
-  const query = useCases();
+  const day = useDay();
+  const { live } = useMe();
+  const query = useCases(day);
   return (
     <Loaded query={query}>
       {({ cases, now }) => {
@@ -26,14 +29,15 @@ export function ExceptionsPage() {
         const closed = cases.filter((c) => c.step === "closed");
         return (
           <div className="stack">
-            <Today open={open} closed={closed.length} />
-            <Ranking />
-            <Panel title="Open cases">
+            <Today open={open} closed={closed.length} day={day} />
+            <DayPicker />
+            {!day && <Ranking />}
+            <Panel title={day ? "Open on that day, and still open now" : "Open cases"}>
               {open.length ? <CaseTable cases={open} now={now} /> : (
-                <Empty>Every expected receipt is on time so far. Open "Demo controls" and jump to 13:15 to see the first problem.</Empty>
+                <Empty>{day ? "Every case of that day is closed." : `Every expected receipt is on time so far.${live ? "" : ' Open "Demo controls" and jump to 13:15 to see the first problem.'}`}</Empty>
               )}
             </Panel>
-            {closed.length > 0 && <Panel title="Closed today"><CaseTable cases={closed} now={now} /></Panel>}
+            {closed.length > 0 && <Panel title={day ? "Closed since then" : "Closed today"}><CaseTable cases={closed} now={now} /></Panel>}
           </div>
         );
       }}
@@ -41,15 +45,15 @@ export function ExceptionsPage() {
   );
 }
 
-function Today({ open, closed }: { open: CaseRow[]; closed: number }) {
+function Today({ open, closed, day }: { open: CaseRow[]; closed: number; day: string }) {
   const critical = open.filter((c) => c.critical).length;
   return (
     <header className="today deep corners">
-      <h1>{headline(open)}</h1>
+      <h1>{day ? `The cases of ${date(day)}, as they are now` : headline(open)}</h1>
       <div className="today-count">
         <span className={critical ? "today-critical" : undefined}><strong>{critical}</strong>Critical</span>
         <span><strong>{open.length}</strong>Open</span>
-        <span><strong>{closed}</strong>Closed today</span>
+        <span><strong>{closed}</strong>{day ? "Closed" : "Closed today"}</span>
       </div>
     </header>
   );

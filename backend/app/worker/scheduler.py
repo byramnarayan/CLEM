@@ -4,6 +4,7 @@ import threading
 from uuid import uuid4
 
 from app.api.v1.agent.services.agent_jobs import agent_jobs
+from app.api.v1.proof.service import proof_jobs
 from app.core.database import session_scope
 from app.core.errors import ClemError
 from app.core.kind import is_live
@@ -63,6 +64,7 @@ class Scheduler:
             try:
                 look_now(self._name)
                 agent_jobs.look_for_work()
+                proof_jobs.look_for_work()
             except Exception:  # for example, the database was away for a moment
                 log.exception("One look failed. It will be tried again.")
             self._stop.wait(SECONDS_BETWEEN_LOOKS)

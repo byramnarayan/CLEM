@@ -21,6 +21,11 @@ class OpeningAnswer(BaseModel):
     answer: str = Field(pattern="^(yes|no|not_sure)$")
 
 
+class SamePayout(BaseModel):
+    same: bool
+    reason: str = Text
+
+
 class DifferenceAnswer(BaseModel):
     answer: str = Field(pattern="^(bank|clem)$")
     reason: str = Text

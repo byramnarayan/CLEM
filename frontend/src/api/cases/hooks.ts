@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { casesApi } from "./requests";
 
-export const useCases = () => useQuery({ queryKey: ["cases"], queryFn: casesApi.list });
+/** `day` is an earlier day of a live system. */
+export const useCases = (day = "") => useQuery({ queryKey: day ? ["cases", day] : ["cases"], queryFn: () => casesApi.list(day) });
 export const useCase = (id: number) => useQuery({ queryKey: ["case", id], queryFn: () => casesApi.one(id) });
 export const useCardCheck = (id: number, version: number) =>
   useQuery({ queryKey: ["check", id, version], queryFn: () => casesApi.checkCard(id, version) });

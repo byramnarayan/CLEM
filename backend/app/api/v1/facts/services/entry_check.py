@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from app.api.v1.facts.services.open_days import next_open
 from app.core.clock import zone
 from app.models import Account
 
@@ -68,11 +69,10 @@ def business_date(account: Account | None, moment: datetime) -> date:
         return moment.astimezone(zone()).date()
     local = moment.astimezone(ZoneInfo(calendar.time_zone) if calendar.time_zone else zone())
     day = local.date()
-    if calendar.closes and local.strftime("%H:%M") >= calendar.closes:
+    closes = calendar.closes_on(day)
+    if closes and local.strftime("%H:%M") >= closes:
         day += timedelta(days=1)  # the bank is closed, so this belongs to the next day
-    while day.weekday() not in calendar.open_days:
-        day += timedelta(days=1)
-    return day
+    return next_open(calendar, day)
 
 
 def is_reached(booked_at: datetime | None, booking_date: date, account: Account | None, now: datetime) -> bool:

@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Problem } from "@/components/ui/Status";
 import { dateTime } from "@/lib/format";
-import { differences, ONE, recordName } from "../../services/reference";
+import { changeWord, differences, ONE, recordName } from "../../services/reference";
 
 export function WaitingChanges({ changes, mayApprove }: { changes: ReferenceChange[]; mayApprove: boolean }) {
   const [reason, setReason] = useState("");
@@ -27,8 +27,8 @@ export function WaitingChanges({ changes, mayApprove }: { changes: ReferenceChan
           <tbody>
             {changes.map((c) => (
               <tr key={c.id}>
-                <td><strong>{c.old ? "Change" : "New"} {ONE[c.kind]}: {recordName(c.kind, c.new)}</strong>
-                  {c.kind !== "aliases" && <div className="small">{differences(c).join(". ")}</div>}
+                <td><strong>{changeWord(c)} {ONE[c.kind]}: {recordName(c.kind, c.new)}</strong>
+                  {c.kind !== "aliases" && !c.new.taken_away && <div className="small">{differences(c).join(". ")}</div>}
                   <div className="small soft">Loaded by {c.loaded_by}, {dateTime(c.loaded_at)}{c.file ? `, from ${c.file}` : ", on this screen"}</div></td>
                 <td>{c.may_answer ? (
                   <div className="row">

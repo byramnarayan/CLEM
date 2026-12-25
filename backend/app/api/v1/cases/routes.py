@@ -21,6 +21,7 @@ from app.api.v1.cases.schemas import (
     Opinion,
     ProposalAnswer,
     Propose,
+    SamePayout,
     WhatIf,
 )
 from app.api.v1.cases.services import approval as decide
@@ -30,6 +31,7 @@ from app.api.v1.cases.services.decision_step import decide_on
 from app.api.v1.decision.services.advice_rules import decide as make_card
 from app.api.v1.decision.services.what_if import what_if
 from app.api.v1.facts.services.openings import answer_opening
+from app.api.v1.facts.services.same_payout import answer_twice
 from app.core.database import read_together
 from app.core.errors import ClemError, NotFound
 from app.models import DecisionCard
@@ -77,6 +79,13 @@ def answer_opening_question(case_id: int, body: OpeningAnswer, user: CurrentUser
 def answer_opening_difference(case_id: int, body: DifferenceAnswer, user: CurrentUser) -> dict:
     """The bank has another opening balance than CLEM. The senior takes the figure of the bank, or keeps ours."""
     change_now(lambda p: answer_opening(p, user, case_id, body.answer, body.reason))
+    return {"ok": True}
+
+
+@router.post("/{case_id}/same-payout")
+def answer_same_payout(case_id: int, body: SamePayout, user: CurrentUser) -> dict:
+    """A repeating payout and the plan hold a payment that looks the same. Is it one payment, or are there two?"""
+    change_now(lambda p: answer_twice(p, user, case_id, body.same, body.reason))
     return {"ok": True}
 
 

@@ -16,6 +16,7 @@ from app.api.v1.facts.services.readers.event_store import same_values
 from app.api.v1.facts.services.readers.upload.fields import RowReader
 from app.api.v1.facts.services.readers.upload.problems import RowProblem
 from app.api.v1.facts.services.readers.upload.read_file import Row
+from app.api.v1.facts.services.repeating import MARK
 from app.worker.day import Day
 
 SOURCE = "uploaded file"
@@ -88,6 +89,8 @@ def _expected(r: RowReader) -> tuple[str, NormalEvent]:
     reference = r.text("reference", 60)
     if reference.upper().startswith(OUR_OWN):
         r.wrong("reference", f"References that start with {OUR_OWN} belong to CLEM. Use another one.")
+    if reference.upper().startswith(MARK):
+        r.wrong("reference", f"References that start with {MARK} belong to repeating payouts. Use another one.")
     account, party = r.account(), r.party(required=True)
     direction = r.one_of("direction", ("in", "out"))
     kind = r.text("kind", 40)

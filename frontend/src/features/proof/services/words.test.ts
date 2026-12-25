@@ -3,9 +3,9 @@
  * Feature: proof
  * Moved:   from src/features/proof/words.test.ts. Only the imports changed.
  */
-import { expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import type { AgentCaseResult } from "@/api/proof/types";
-import { caseVerdict, modelName, rangeVerdict } from "./words";
+import { caseVerdict, modelName, rangeVerdict, readDays } from "./words";
 
 const result = (part: Partial<AgentCaseResult>) => part as AgentCaseResult;
 
@@ -23,3 +23,11 @@ test("the AI gets no credit for what CLEM corrected", () => {
 });
 
 test("an unknown model keeps its own name", () => expect(modelName("new-model")).toBe("new-model"));
+
+describe("the paydays that a senior types", () => {
+  it("reads days of the month, and refuses the rest", () => {
+    expect(readDays("15, 31")).toEqual([15, 31]);
+    expect(readDays(" ")).toEqual([]);
+    expect([readDays("32"), readDays("15,"), readDays("first")]).toEqual([null, null, null]);
+  });
+});

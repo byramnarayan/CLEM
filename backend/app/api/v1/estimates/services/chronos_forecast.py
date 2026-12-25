@@ -11,6 +11,7 @@ import threading
 from app.core.config import get_settings
 
 log = logging.getLogger(__name__)
+Job = tuple[list[list[float]], list[float], list[dict] | None]
 
 
 class ChronosForecaster:
@@ -65,6 +66,39 @@ class ChronosForecaster:
         )
         rows = quantiles[0].reshape(length, 3).tolist()
         return [{"low": a, "middle": b, "high": c} for a, b, c in rows]
+
+    def forecast_many(self, jobs: list[Job], slots: int) -> list[list[dict]]:
+        """Many days in one go. A job is the past days, the known part of today, and what is known about each of these
+        days, today as the last one. That last part can be empty, for the forecast as it always was."""
+        answers: list[list[dict]] = [[] for _ in jobs]
+        for length in sorted({slots - len(today) for _, today, _ in jobs}):  # one call has one length
+            places = [n for n, job in enumerate(jobs) if slots - len(job[1]) == length]
+            quantiles, _ = self._pipeline.predict_quantiles(
+                [_input(*jobs[n], length) for n in places], prediction_length=length,
+                quantile_levels=[0.1, 0.5, 0.9])
+            for n, found in zip(places, quantiles, strict=True):
+                rows = found.reshape(length, 3).tolist()
+                answers[n] = [{"low": a, "middle": b, "high": c} for a, b, c in rows]
+        return answers
+
+
+def _input(days: list[list[float]], today: list[float], marks: list[dict] | None, length: int) -> object:
+    import numpy as np
+    import torch
+
+    values = [value for day in days for value in day] + list(today)
+    target = torch.tensor(values, dtype=torch.float32)
+    if marks is None:
+        return target
+    each = [len(day) for day in days]
+
+    def series(name: str, rows: list[dict], lengths: list[int]) -> np.ndarray:
+        text = isinstance(rows[0][name], str)  # the weekday is a word for the model, and not an amount
+        found = [row[name] for row, n in zip(rows, lengths, strict=True) for _ in range(n)]
+        return np.array(found, dtype=str if text else np.float32)
+    return {"target": target,
+            "past_covariates": {name: series(name, marks, [*each, len(today)]) for name in marks[0]},
+            "future_covariates": {name: series(name, marks[-1:], [length]) for name in marks[0]}}
 
 
 chronos = ChronosForecaster()

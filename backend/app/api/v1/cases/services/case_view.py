@@ -16,7 +16,7 @@ from app.api.v1.cases.services.case_rows import case_row, person
 from app.api.v1.cases.services.common import find_case
 from app.api.v1.cases.services.feedback import MARK_REASONS
 from app.api.v1.cases.services.lifecycle import ACCEPTING, OWNER_ROLE
-from app.api.v1.cases.services.opening_question import question_for
+from app.api.v1.cases.services.opening_question import QUESTIONS, question_for
 from app.api.v1.cases.services.review import DISMISS_REASONS, MONEY_CASES
 from app.api.v1.cases.services.roles import may
 from app.api.v1.decision.services.explain import card_explained
@@ -247,7 +247,9 @@ def _what_can_i_do(day: Day, case, card, user: User) -> dict:
     waiting, approved = day.pending_proposal(case), day.approved_proposal(case)
     decided = card is not None and any(p.card_version == card.version for p in day.live_decisions(case))
     has_choice = bool(card and any(o["available"] for o in card.result["options"]))
-    held = day.held_entry(case.movement_id) is not None  # only the opening balance question ends this review
+    # Only the answer to its question ends such a review.
+    held = day.held_entry(case.movement_id) is not None
+    asks = held or case.type in QUESTIONS
     owner = user.id == case.owner_id or user.role in (OWNER_ROLE[case.type], "senior")
     return {
         "propose": is_open and has_choice and not waiting and not decided and may(user, "propose")
@@ -256,8 +258,9 @@ def _what_can_i_do(day: Day, case, card, user: User) -> dict:
         "confirm_funding": is_open and may(user, "confirm_funding")
         and any(day.not_confirmed(f) for f in day.open_funding(case)),
         "review": is_open and may(user, "review"),
+        "answer_twice": is_open and case.type == "payout_twice" and may(user, "match"),
         "answer_difference": may(user, "check_statement") and opening_question(day, case) is not None,
-        "dismiss": is_open and not held and may(user, "review") and not approved
+        "dismiss": is_open and not asks and may(user, "review") and not approved
         and (not case.critical or user.role == "senior"),
         "answer_opening": is_open and held and may(user, "review") and (not case.critical or user.role == "senior"),
         "finish": is_open and owner and not held and case.type in MONEY_CASES

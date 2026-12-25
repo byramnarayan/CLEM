@@ -14,6 +14,7 @@ TYPE_NAMES = {
     "feed_silent": "Silent feed",
     "unusual_cash": "Unusual cash",
     "opening_differs": "Bank has another balance",
+    "payout_twice": "Payment planned twice",
 }
 
 

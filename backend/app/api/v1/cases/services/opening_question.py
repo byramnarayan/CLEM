@@ -54,7 +54,12 @@ def question_for(day: Day, case: Case) -> dict | None:
             "entry": entry.shown(account)}
 
 
+QUESTIONS = ("opening_differs", "payout_twice")  # only their own answer ends these cases
+
+
 def refuse_other_ways(day: Day, case: Case) -> None:
+    if case.type in QUESTIONS:
+        raise Conflict("Answer the question of this case. Then it closes by itself.", "answer_first")
     if day.held_entry(case.movement_id):
         raise Conflict("First answer the question: is this money already in the opening balance?", "answer_first")
 

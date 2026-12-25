@@ -28,6 +28,8 @@ MAY: dict[str, tuple[str, ...]] = {
     "change_setting": ("treasurer", "checker", "senior"),
     "load_files": ("data_owner", "analyst", "senior"),
     "approve_reference": ("senior",),  # a new account, bank or alias, or a new opening balance
+    "load_holidays": ("senior",),  # one wrong date moves the day of every account on that calendar
+    "approve_covariates": ("senior",),  # the model owner asks to give the forecast more knowledge
     "save_scenario": ("treasurer", "senior"),
     "manage_learning": ("model_owner",),
     "change_limit": ("treasurer", "senior"),

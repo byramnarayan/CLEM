@@ -4,7 +4,7 @@ from sqlalchemy import select, text
 from app.api.v1.cases.services import approval as decide
 from app.api.v1.cases.services import review
 from app.api.v1.simulator.services.demo_buttons import play
-from app.api.v1.simulator.services.seed import DAY_TABLES, seed_reference
+from app.api.v1.simulator.services.seed import DAY_TABLES, add_new_people, seed_reference
 from app.core.clock import at_local, zone
 from app.core.database import session_scope
 from app.models import AppState, Case, CaseEvent, DecisionCard, ExpectedFlow, Outcome, Proposal, User
@@ -111,5 +111,7 @@ def demo(database) -> DemoDay:
                              "clem.limit_suggestion, clem.setting_change RESTART IDENTITY CASCADE"))
         session.execute(text("DELETE FROM clem.setting WHERE version > 1"))
         forget_own_data(session)
+        add_new_people(session)  # a test that undid a migration removed the Admin, and the setup brings them back
+        reference_cache.changed(session)
     new_demo_day()
     return DemoDay()

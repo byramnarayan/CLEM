@@ -13,7 +13,7 @@ from app.models import Case, Proposal
 from app.worker.day import Day
 
 DEFAULT_MINUTES = {"duplicate": 60, "unusual_cash": 60, "overpayment": 60, "feed_silent": 30, "late_receipt": 60,
-                   "wrong_amount": 60, "opening_differs": 60}
+                   "wrong_amount": 60, "opening_differs": 60, "payout_twice": 60}
 
 
 def _start(case: Case, ends: datetime, label: str) -> None:

@@ -13,8 +13,17 @@ from sqlalchemy.orm import Session
 from app.api.v1.cases.services.common import need_reason
 from app.api.v1.cases.services.roles import may, need
 from app.api.v1.facts.services.entry_check import business_date
+from app.api.v1.facts.services.open_days import years_missing
 from app.api.v1.facts.services.readers.upload.columns import REFERENCE_KINDS, USES
 from app.api.v1.facts.services.readers.upload.reference_rows import Known, Records, account_record, bank_record
+from app.api.v1.settings.services.clean_history import matching_past
+from app.api.v1.settings.services.plan_changes import (
+    apply_holiday,
+    apply_payment,
+    apply_payout,
+    open_payments,
+    shown_payout,
+)
 from app.core.clock import real_now
 from app.core.errors import ClemError, Conflict, NotAllowed
 from app.core.kind import is_live
@@ -27,6 +36,7 @@ from app.models import (
     CounterpartyAlias,
     Feed,
     ReferenceChange,
+    RepeatingPayment,
     SourceFile,
     User,
 )
@@ -40,7 +50,9 @@ WORDS = {"banks": "bank", "aliases": "alias", "accounts": "account"}
 def read_known(session: Session) -> Known:
     waiting = session.scalars(select(ReferenceChange).where(ReferenceChange.status == "pending"))
     return Known(reference_cache.get(session), {c.code: c for c in session.scalars(select(Calendar))},
-                 {(c.kind, c.key): c.new for c in waiting})
+                 {(c.kind, c.key): c.new for c in waiting},
+                 {p.key: shown_payout(session, p) for p in session.scalars(select(RepeatingPayment))},
+                 open_payments(session))
 
 
 def propose(session: Session, kind: str, found: Records, known: Known, user: User, file: SourceFile | None) -> None:
@@ -144,7 +156,9 @@ def _first_day(session: Session, account: Account, changed: bool) -> None:
     session.add(AccountDay(account_id=account.id, day=today, opening=account.opening_balance, state="given"))
 
 
-APPLY = {"banks": _apply_bank, "aliases": _apply_alias, "accounts": _apply_account}
+APPLY = {"banks": _apply_bank, "aliases": _apply_alias, "accounts": _apply_account,
+         "holidays": lambda s, c: apply_holiday(s, c, real_now()),
+         "payouts": apply_payout, "payments": apply_payment}
 
 
 def _file_feed(session: Session) -> Feed:
@@ -178,7 +192,10 @@ def list_reference(session: Session, user: User) -> dict:
             "aliases": sorted(names.get(p.id, [])), "history": ref.delays_from(p.id) if ref.delays.get(p.id) else None,
             "cases": len(ref.delays.get(p.id, []))} for p in ref.parties.values()],
         "aliases": [_row(clean, LOADED, {"alias": text, "bank": ref.parties[number].name})
-                    for clean, (number, text) in sorted(ref.aliases.items())]}
+                    for clean, (number, text) in sorted(ref.aliases.items())],
+        "payouts": [_row(p.key, LOADED, shown_payout(session, p)) | {
+            "id": p.id, "cleaned": len(p.cleaned), "cleaned_by": p.cleaned_by, "past": matching_past(session, p)}
+            for p in session.scalars(select(RepeatingPayment).order_by(RepeatingPayment.name))]}
     for kind, rows in records.items():
         used = {row["key"] for row in rows}
         rows += [_row(c["key"], LOADED, c["new"], "not approved") for c in shown
@@ -187,9 +204,12 @@ def list_reference(session: Session, user: User) -> dict:
             waiting = any(c["status"] == "pending" for c in shown if (c["kind"], c["key"]) == (kind, row["key"]))
             row["status"] = "change waits" if waiting and row["status"] == "approved" else row["status"]
     calendars = [{"code": c.code, "name": c.name, "time_zone": c.time_zone, "opens": c.opens, "closes": c.closes,
-                  "open_days": c.open_days} for c in session.scalars(select(Calendar).order_by(Calendar.id))]
+                  "open_days": c.open_days,
+                  "years_missing": years_missing(c, business_date(Account(calendar=c), real_now())),
+                  "holidays": [{"date": h.day, "name": h.name, "closes_early": h.closes_early, "counts": h.counts}
+                               for h in c.holidays]} for c in session.scalars(select(Calendar).order_by(Calendar.id))]
     return {**records, "changes": shown, "calendars": calendars, "may_load": may(user, "load_files"),
-            "may_approve": may(user, "approve_reference")}
+            "may_approve": may(user, "approve_reference"), "may_load_holidays": may(user, "load_holidays")}
 
 
 def _row(key: str, source: str, record: dict, status: str = "approved") -> dict:

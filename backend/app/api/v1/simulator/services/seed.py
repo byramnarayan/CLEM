@@ -12,9 +12,11 @@ import numpy as np
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.api.v1.facts.services.entry_check import business_date
 from app.api.v1.facts.services.readers.base import NormalEvent
 from app.api.v1.facts.services.readers.event_ids import load_ids
 from app.api.v1.facts.services.readers.event_store import save_events
+from app.api.v1.facts.services.repeating import payments_for
 from app.api.v1.simulator.services.bank_data import (
     ACCOUNTS,
     FEEDS,
@@ -34,6 +36,7 @@ from app.models import (
     Account,
     AppState,
     Counterparty,
+    ExpectedFlow,
     Feed,
     ReceiptHistory,
     Setting,
@@ -147,6 +150,10 @@ def start_day(session: Session, name: str = "usual") -> None:
     session.add_all(save_events(session, reference, load_ids(session), set(), [
         NormalEvent("treasury plan", f"PLAN-{row['reference']}", "expected_flow", opening, row)
         for row in expected_events(day, name)], opening))
+    ids = load_ids(session)  # after the plan of the day has its numbers
+    for account in reference.accounts.values():
+        session.add_all(payments_for(session, account, business_date(account, opening),
+                                     lambda: ids.next(ExpectedFlow)))
     session.add_all(planned_events(day, today_unscheduled(np.random.default_rng(5)), name))
     session.add(AppState(key="clock", value={"now": opening.isoformat(), "running": False, "speed": 1,
                                              "started": real_now().isoformat()}))

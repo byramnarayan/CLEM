@@ -18,6 +18,7 @@ from app.api.v1.estimates.services.chronos_forecast import chronos
 from app.api.v1.proof.services.agent_cases import CASES
 from app.api.v1.proof.services.agent_score import summary
 from app.api.v1.proof.services.agent_test import run_cases
+from app.api.v1.proof.services.covariate_test import BY_ITSELF, due_again, open_test, run_test, test_failed
 from app.api.v1.proof.services.forecast_test import compare, simple
 from app.core.clock import real_now
 from app.core.database import session_scope
@@ -29,6 +30,7 @@ from app.worker.engine import changing
 log = logging.getLogger(__name__)
 SAVED = Path(__file__).parent / "saved"
 KINDS = ("forecast", "agent")
+COVARIATES = "covariates"
 
 
 def latest(session: Session, kind: str) -> ModelTest | None:
@@ -68,6 +70,38 @@ class ProofJobs:
             self._busy = None
             raise
         self._pool.submit(self._run, kind, test_id)
+
+    def start_covariates(self, account_id: int, by: str) -> None:
+        """More knowledge about the day, for one account, see covariate_test.py."""
+        with self._lock:
+            if self._busy:
+                raise Conflict("A test is already running. Please wait until it is finished.")
+            self._busy = COVARIATES
+        try:
+            test_id = open_test(account_id, by)
+        except BaseException:
+            self._busy = None
+            raise
+        self._pool.submit(self._run_covariates, test_id)
+
+    def _run_covariates(self, test_id: int) -> None:
+        try:
+            run_test(test_id)
+        except Exception as error:
+            log.exception("The covariate test failed")
+            test_failed(test_id, f"The test stopped because of an error: {type(error).__name__}.")
+        finally:
+            self._busy = None
+            live.bump()
+
+    def look_for_work(self) -> None:
+        """An account that uses the extra knowledge is tested again every month."""
+        if self._busy or not chronos.ready:
+            return
+        with session_scope() as session:
+            account_id = due_again(session)
+        if account_id is not None:
+            self.start_covariates(account_id, BY_ITSELF)
 
     def _run(self, kind: str, test_id: int) -> None:
         try:

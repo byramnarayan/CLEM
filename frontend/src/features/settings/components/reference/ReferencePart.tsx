@@ -7,38 +7,39 @@ import Link from "next/link";
 import { useState } from "react";
 import { useReference } from "@/api/settings/hooks";
 import type { ReferenceKind, ReferenceRow, ReferenceView } from "@/api/settings/types";
+import { useMe } from "@/auth/AuthContext";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { historyWords } from "@/components/ui/DataOrigin";
 import { Empty, Loaded } from "@/components/ui/Status";
 import { date, exactMoney } from "@/lib/format";
-import { calendarWords, STATUS } from "../../services/reference";
+import { STATUS } from "../../services/reference";
 import { AddRecord } from "./AddRecord";
 import { History } from "./History";
+import { Holidays, Payouts } from "./PlanParts";
 import { WaitingChanges } from "./WaitingChanges";
 
 export function ReferencePart() {
   const query = useReference();
+  const { live } = useMe();
   const [form, setForm] = useState<{ kind: ReferenceKind; row?: ReferenceRow } | null>(null);
   return (
     <Loaded query={query}>
       {(data) => (
         <div className="stack">
-          <p className="soft">One person adds an account, a bank or another name. CLEM does not use it before a senior, who is not that person, approves it. The demo bank stays, marked as made-up.</p>
+          <p className="soft">One person adds an account, a bank, another name or a payout. CLEM does not use it before a senior, who is not that person, approves it.{!live && " The demo bank stays, marked as made-up."}</p>
           <WaitingChanges changes={data.changes.filter((c) => c.status === "pending")} mayApprove={data.may_approve} />
           {data.may_load && (
             <div className="row">
-              {(["banks", "aliases", "accounts"] as const).map((kind) => <Button key={kind} onClick={() => setForm({ kind })}>{{ banks: "Add a bank", aliases: "Add another name", accounts: "Add an account" }[kind]}</Button>)}
+              {(["banks", "aliases", "accounts", "payouts"] as const).map((kind) => <Button key={kind} onClick={() => setForm({ kind })}>{{ banks: "Add a bank", aliases: "Add another name", accounts: "Add an account", payouts: "Add a repeating payout" }[kind]}</Button>)}
               <Link className="button button-plain" href="/feeds?tab=load">Load a file</Link>
             </div>
           )}
           <Accounts data={data} onChange={data.may_load ? (row) => setForm({ kind: "accounts", row }) : undefined} />
           <Banks data={data} onChange={data.may_load ? (row) => setForm({ kind: "banks", row }) : undefined} />
+          <Payouts data={data} onChange={data.may_load ? (row) => setForm({ kind: "payouts", row }) : undefined} />
+          <Holidays calendars={data.calendars} />
           <History changes={data.changes.filter((c) => c.status !== "pending")} />
-          <details className="small soft">
-            <summary>Business days that an account can have</summary>
-            <ul>{data.calendars.map((c) => <li key={c.code}><strong>{c.code}</strong>. {calendarWords(c)}</li>)}</ul>
-          </details>
           {form && <AddRecord key={form.kind + form.row?.key} kind={form.kind} row={form.row} data={data} onClose={() => setForm(null)} />}
         </div>
       )}

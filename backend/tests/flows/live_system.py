@@ -96,7 +96,7 @@ class Live:
         self.load("banks", bank)
         self.load("accounts", {"code": code, "name": code.title(), "bank": "Kestrel Bank", "currency": "USD",
                                "opening_balance": opening, "opening_balance_date": self.day,
-                               "permitted_use": "any use", **more})
+                               "permitted_use": "any use", "calendar": "IN", **more})
         self.approve()
 
     def plan(self, reference: str, direction: str, amount: int, time: str, day: str | None = None, **more) -> dict:

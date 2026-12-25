@@ -21,3 +21,10 @@ export function caseVerdict(c: AgentCaseResult): { words: string; tone: Tone } {
   if (c.right) return { words: "CLEM corrected the AI", tone: "amber" };
   return { words: c.used_ai ? "Wrong" : "AI answer not used", tone: "red" };
 }
+
+/** "15, 31" is [15, 31]. Anything else than days of a month gives null. An empty text means no payday. */
+export function readDays(text: string): number[] | null {
+  if (!text.trim()) return [];
+  const days = text.split(",").map((part) => Number(part.trim() || "x"));
+  return days.every((d) => Number.isInteger(d) && d >= 1 && d <= 31) ? days : null;
+}

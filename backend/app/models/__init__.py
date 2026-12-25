@@ -12,6 +12,7 @@ from app.models.cases import (
     Proposal,
     ProposalResult,
 )
+from app.models.covariates import CovariateTest, PayDays
 from app.models.estimates import Forecast, ReceiptHistory, UnscheduledDay
 from app.models.facts import (
     BankMessage,
@@ -31,10 +32,12 @@ from app.models.proof import ModelTest
 from app.models.reference import (
     Account,
     Calendar,
+    CalendarHoliday,
     Counterparty,
     CounterpartyAlias,
     Feed,
     ReferenceChange,
+    RepeatingPayment,
     Setting,
     SettingChange,
     User,
@@ -43,14 +46,13 @@ from app.models.stress import StressRun, StressScenario
 from app.models.system import AccountDay, AppState, SimEvent, SystemKind
 
 __all__ = [
-    "Account", "AccountDay", "AppState", "BankMessage", "Calendar", "Case", "CaseEvent", "CasePayment", "Counterparty",
-    "CounterpartyAlias", "DecisionCard", "Event", "ExpectedFlow", "Feed", "Feedback", "FeedbackResult", "Forecast",
-    "Investigation", "LimitSuggestion", "Match", "ModelTest", "ModelVersion", "Movement", "MovementChange", "Outcome",
-    "PaymentInstruction", "Plan", "PlanCase", "Proposal", "ProposalResult",
-    "QuarantineRow", "ReceiptHistory", "ReferenceChange", "Setting", "SettingChange", "SignInEvent",
-    "SignInLink", "SimEvent", "SourceFile",
-    "Statement", "StressRun", "StressScenario", "SystemKind",
-    "UnscheduledDay", "User", "UserChange",
+    "Account", "AccountDay", "AppState", "BankMessage", "Calendar", "CalendarHoliday", "Case", "CaseEvent",
+    "CasePayment", "Counterparty", "CounterpartyAlias", "CovariateTest", "DecisionCard", "Event", "ExpectedFlow",
+    "Feed", "Feedback", "FeedbackResult", "Forecast", "Investigation", "LimitSuggestion", "Match", "ModelTest",
+    "ModelVersion", "Movement", "MovementChange", "Outcome", "PayDays", "PaymentInstruction", "Plan", "PlanCase",
+    "Proposal", "ProposalResult", "QuarantineRow", "ReceiptHistory", "ReferenceChange", "RepeatingPayment",
+    "Setting", "SettingChange", "SignInEvent", "SignInLink", "SimEvent", "SourceFile", "Statement", "StressRun",
+    "StressScenario", "SystemKind", "UnscheduledDay", "User", "UserChange",
 ]
 
 # Links between tables are checked once, when a change is saved. So rows can be written in any order.

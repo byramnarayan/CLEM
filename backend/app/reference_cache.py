@@ -1,19 +1,25 @@
 """Data that rarely changes, kept in memory so the database is asked less often."""
 import threading
 from dataclasses import dataclass, field
+from datetime import date
 from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.v1.estimates.services.covariates import Knowledge
 from app.core.names import clean_name
 from app.models import (
     Account,
     AppState,
+    Calendar,
     Counterparty,
     CounterpartyAlias,
+    CovariateTest,
+    PayDays,
     ReceiptHistory,
     ReferenceChange,
+    RepeatingPayment,
     UnscheduledDay,
     User,
 )
@@ -37,6 +43,9 @@ class Reference:
     real_delays: frozenset[int] = frozenset()  # the counterparties whose past receipts are yours
     real_days: frozenset[int] = frozenset()  # the accounts whose past days are yours
     made_up_delays: dict[int, list[int]] | None = None  # the history of the demo bank
+    dates: dict[int, list[date]] = field(default_factory=dict)  # of the past days above
+    knowledge: Knowledge = field(default_factory=Knowledge)
+    with_covariates: frozenset[int] = frozenset()  # the accounts whose forecast uses it, because two people agreed
 
     def __post_init__(self) -> None:
         self.account_by_code = {a.code: a for a in self.accounts.values()}
@@ -102,14 +111,19 @@ class ReferenceCache:
 
         users, accounts, parties = by_id(User), by_id(Account), by_id(Counterparty)
         delays, made_up, real_delays = _past_delays(session, parties)
-        unscheduled, real_days = _past_days(session)
+        unscheduled, dates, real_days = _past_days(session)
+        calendars = tuple(session.scalars(select(Calendar).order_by(Calendar.id)))
+        pay_days = tuple((p.known_on, tuple(p.days)) for p in session.scalars(select(PayDays).order_by(PayDays.id)))
+        decided = {t.account_id: t.decision for t in session.scalars(select(CovariateTest).where(
+            CovariateTest.decision.in_(("on", "off"))).order_by(CovariateTest.id))}
         aliases = session.scalars(select(CounterpartyAlias))
         waiting = session.execute(select(ReferenceChange.kind, ReferenceChange.key)
                                   .where(ReferenceChange.status == "pending"))
         reference = Reference(
             users, accounts, parties, delays, unscheduled, {a.clean: (a.counterparty_id, a.alias) for a in aliases},
-            frozenset((kind, key) for kind, key in waiting), real_delays, real_days, made_up)
-        for row in {a.calendar for a in accounts.values() if a.calendar}:
+            frozenset((kind, key) for kind, key in waiting), real_delays, real_days, made_up,
+            dates, Knowledge(calendars, pay_days), frozenset(k for k, v in decided.items() if v == "on"))
+        for row in calendars:
             session.expunge(row)
         for group in (users, accounts, parties):
             for row in group.values():
@@ -133,14 +147,33 @@ def _past_delays(session: Session, parties: dict[int, Counterparty]) -> tuple[di
     return made_up | {k: v for k, v in real.items() if v}, made_up, frozenset(k for k, v in real.items() if v)
 
 
-def _past_days(session: Session) -> tuple[dict[int, list[list[float]]], frozenset[int]]:
-    made_up: dict[int, list[list[float]]] = {}
-    real: dict[int, list[list[float]]] = {}
-    for day in session.scalars(select(UnscheduledDay).order_by(UnscheduledDay.day)):
-        slots = [value or 0.0 for value in day.slots]
-        (real if day.source == LOADED else made_up).setdefault(day.account_id, []).append(slots)
+def _planned_now(session: Session) -> dict[tuple[int, str, int], float]:
+    """The parts of the past that a repeating payout has planned since then, see clean_history.py."""
+    found: dict[tuple[int, str, int], float] = {}
+    for account_id, cleaned in session.execute(select(RepeatingPayment.account_id, RepeatingPayment.cleaned)):
+        for part in cleaned:
+            key = (account_id, part["day"], part["slot"])
+            found[key] = found.get(key, 0.0) + part["amount"]
+    return found
+
+
+def _past_days(session: Session) -> tuple[dict[int, list[list[float]]], dict[int, list[date]], frozenset[int]]:
+    made_up: dict[int, list[tuple[date, list[float]]]] = {}
+    real: dict[int, list[tuple[date, list[float]]]] = {}
+    planned = _planned_now(session)
+    rows = list(session.scalars(select(UnscheduledDay).order_by(UnscheduledDay.day)))
+    loaded = {(d.account_id, d.day) for d in rows if d.source == LOADED}
+    for day in rows:
+        if day.source not in (LOADED, MADE_UP) and (day.account_id, day.day) in loaded:
+            continue
+        slots = [(value or 0.0) - planned.get((day.account_id, day.day.isoformat(), n), 0.0)
+                 for n, value in enumerate(day.slots)]
+        # A day that CLEM saw itself is as real as a loaded one. When both exist, the loaded one counts.
+        (made_up if day.source == MADE_UP else real).setdefault(day.account_id, []).append((day.day, slots))
     enough = {number: days for number, days in real.items() if len(days) >= ENOUGH_DAYS or number not in made_up}
-    return made_up | enough, frozenset(enough)
+    found = made_up | enough
+    return ({number: [slots for _, slots in days] for number, days in found.items()},
+            {number: [on for on, _ in days] for number, days in found.items()}, frozenset(enough))
 
 
 reference_cache = ReferenceCache()

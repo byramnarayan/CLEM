@@ -33,6 +33,7 @@ OWNER_ROLE = {
     "feed_silent": "data_owner",
     "unusual_cash": "analyst",
     "opening_differs": "senior",
+    "payout_twice": "analyst",
 }
 
 

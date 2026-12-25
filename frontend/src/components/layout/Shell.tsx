@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { useLiveUpdates } from "@/api/core/useLiveUpdates";
+import { useMe } from "@/auth/AuthContext";
+import { LiveClock, OffNotice } from "@/components/days/LiveClock";
 import { DemoClock } from "@/components/demo/DemoClock";
 import { DemoDrawer } from "@/components/demo/DemoDrawer";
 import { GuidePanel } from "@/components/guide/GuidePanel";
@@ -26,6 +28,7 @@ export function Shell({ children }: { children: ReactNode }) {
     setSide(side === name ? null : name);
     setContent(name);
   };
+  const { live } = useMe();
   useLiveUpdates();
   return (
     <div className="shell">
@@ -33,8 +36,12 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="top-row">
           <div className="brand"><Logo /><span className="soft">Cash and liquidity exceptions</span></div>
           <div className="top-side">
-            <button type="button" className="clock" onClick={() => toggle("guide")} aria-expanded={side === "guide"}>Guided demo</button>
-            <DemoClock open={side === "demo"} onToggle={() => toggle("demo")} />
+            {live ? <LiveClock /> : (
+              <>
+                <button type="button" className="clock" onClick={() => toggle("guide")} aria-expanded={side === "guide"}>Guided demo</button>
+                <DemoClock open={side === "demo"} onToggle={() => toggle("demo")} />
+              </>
+            )}
             <UserMenu />
           </div>
         </div>
@@ -43,12 +50,12 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
       </header>
       <div className={`body${side ? " body-demo" : ""}`}>
-        <main>{children}</main>
-        <div className="side" hidden={side === null}>
+        <main>{live && <OffNotice />}{children}</main>
+        {!live && <div className="side" hidden={side === null}>
           {content === "demo" && <DemoDrawer onClose={() => setSide(null)} />}
           {/* Hidden, not removed, so the guide remembers its step. */}
           <div hidden={content !== "guide"}><GuidePanel onClose={() => setSide(null)} /></div>
-        </div>
+        </div>}
       </div>
     </div>
   );

@@ -24,6 +24,7 @@ SLOTS_PER_DAY = 20  # 08:00 to 18:00
 class FlowForecast:
     model: str
     slots: list[dict]
+    with_marks: bool = False  # it knew more about the day than past cash
 
 
 def slot_start(now: datetime, position: int) -> datetime:
@@ -45,14 +46,18 @@ def sums_by_slot(now: datetime, movements: list[tuple[datetime, float]], slots: 
     return totals
 
 
-def make_forecast(days: list[list[float]], today: list[float], now: datetime) -> FlowForecast:
+def make_forecast(days: list[list[float]], today: list[float], now: datetime,
+                  marks: list[dict] | None = None) -> FlowForecast:
+    """`marks` holds what is known about each past day and about today, for an account where a person turned it on."""
     done = len(today)
     if done >= SLOTS_PER_DAY or len(days) < 5:
         return FlowForecast("none", [])
-    model, rows = baseline.NAME, None
+    model, rows, with_marks = baseline.NAME, None, False
     if get_settings().forecaster in ("auto", "chronos") and chronos.ready:
         try:
-            rows = chronos.forecast(days, today, SLOTS_PER_DAY)
+            rows = _with_marks(days, today, marks) if marks else None
+            with_marks = rows is not None
+            rows = rows or chronos.forecast(days, today, SLOTS_PER_DAY)
             model = chronos.name
         except Exception as error:  # the case must continue without Chronos
             log.warning("Chronos failed, using the simple forecast: %s", error)
@@ -60,7 +65,15 @@ def make_forecast(days: list[list[float]], today: list[float], now: datetime) ->
         rows = baseline.forecast(days, today, SLOTS_PER_DAY)
     slots = [{"start": slot_start(now, done + i).isoformat(), **{k: round(v, 2) for k, v in r.items()}}
              for i, r in enumerate(rows)]
-    return FlowForecast(model, slots)
+    return FlowForecast(model, slots, with_marks)
+
+
+def _with_marks(days: list[list[float]], today: list[float], marks: list[dict]) -> list[dict] | None:
+    try:
+        return chronos.forecast_many([(days, today, marks)], SLOTS_PER_DAY)[0]
+    except Exception as error:  # then Chronos goes on without it, as before
+        log.warning("Chronos failed with the extra knowledge: %s", error)
+        return None
 
 
 def usual_range(days: list[list[float]], position: int) -> tuple[float, float]:

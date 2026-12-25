@@ -31,3 +31,21 @@ export interface ProofView {
   agent: SavedTest<{ cases: AgentCaseResult[]; summary: AgentSummary }> | null;
   learning: { version: number; status: string; metrics: ModelView["metrics"]; trained_at: string } | null;
 }
+
+interface CovariateFigures { loss: number | null; special_loss: number | null; inside: number | null }
+
+export interface CovariateAccount {
+  id: number; name: string; real_days: number; on: boolean; asked_by: string | null; may_ask: boolean; may_answer: boolean;
+  /** It is on, and the newest test does not pass any more. */
+  warning: boolean;
+  test: {
+    status: "running" | "finished" | "failed"; at: string; by: string; passed: boolean; note?: string; lacks?: string[];
+    models?: Record<"simple" | "plain" | "extra", CovariateFigures>;
+  } | null;
+}
+
+/** Does the forecast get better when it knows more about the day? */
+export interface CovariateView {
+  chronos: string | null; problem: string | null; knows: string[]; needs: { days: number; special: number }; pay_days: number[];
+  may_test: boolean; may_set_days: boolean; running: string | null; accounts: CovariateAccount[];
+}

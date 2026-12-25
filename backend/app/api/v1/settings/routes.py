@@ -13,7 +13,8 @@ from app.api.v1.cases.services.case_rows import person
 from app.api.v1.cases.services.roles import need
 from app.api.v1.cases.services.settings_actions import answer_change, ask_change
 from app.api.v1.facts.services.readers.file_upload import load_reference, screen_row
-from app.api.v1.settings.schemas import ReferenceAnswer, ReferenceRow, SettingAsk
+from app.api.v1.settings.schemas import PastDays, ReferenceAnswer, ReferenceRow, SettingAsk
+from app.api.v1.settings.services.clean_history import clean
 from app.api.v1.settings.services.reference_changes import answer_changes, list_reference
 from app.core.database import read_together
 from app.core.errors import ClemError
@@ -79,7 +80,7 @@ def reference(user: CurrentUser) -> dict:
 
 @router.post("/reference")
 def add_reference(body: ReferenceRow, user: CurrentUser) -> dict:
-    """One new or changed account, bank or alias from the screen, with the same checks as a file."""
+    """One new or changed record from the screen, with the same checks as a file."""
     need(user, "load_files")
     answer = load_reference(body.kind, screen_row(body.kind, body.values), "1,234.56", user)
     if not answer["saved"]:
@@ -93,7 +94,20 @@ def add_reference(body: ReferenceRow, user: CurrentUser) -> dict:
 def answer_reference(body: ReferenceAnswer, user: CurrentUser) -> dict:
     def save(pipeline: Pipeline) -> int:
         count = answer_changes(pipeline.session, user, body.ids, body.approve, body.reason)
+        pipeline.day.add([])  # a changed payment can have another place in the order
         pipeline.day.reference_changed()  # a new account or name can change today's cash at once
         return count
 
     return {"answered": change_now(save)}
+
+
+@router.post("/payouts/{payout_id}/clean")
+def clean_past(payout_id: int, body: PastDays, user: CurrentUser) -> dict:
+    """These past entries were this payout. It is planned now, so the forecast leaves them out."""
+    def save(pipeline: Pipeline) -> int:
+        count = clean(pipeline.session, user, payout_id, body.days)
+        pipeline.day.forecasts.clear()  # a new one is made in this step
+        pipeline.day.reference_changed()
+        return count
+
+    return {"cleaned": change_now(save)}

@@ -20,6 +20,7 @@ from app.api.v1.decision.services.inputs import amount_inputs, funding_inputs, i
 from app.api.v1.decision.services.planner.saved_plans import case_inputs, save_plans
 from app.api.v1.estimates.learning.services.features import case_features
 from app.api.v1.estimates.learning.services.small_model import mark, probability
+from app.api.v1.estimates.services.covariates import used
 from app.api.v1.estimates.services.forecaster import (
     SLOT,
     make_forecast,
@@ -42,6 +43,7 @@ from app.api.v1.facts.services.matching.feed_monitor import check_feeds
 from app.api.v1.facts.services.matching.matcher import Share, match_movements
 from app.api.v1.facts.services.openings import compare_openings
 from app.api.v1.facts.services.reversals import link_reversals
+from app.api.v1.facts.services.same_payout import end_cancelled, find_twice
 from app.core.clock import show_time
 from app.core.money import show_money
 from app.models import Case, ExpectedFlow, Forecast, Match, Movement, ReceiptHistory
@@ -63,6 +65,8 @@ class Pipeline:
         self._feeds(now)
         self._held(now)
         compare_openings(self)
+        end_cancelled(self.day, now)
+        find_twice(self, now)
         self._match(now)
         link_reversals(self, now)
         self._late_receipts(now)
@@ -343,15 +347,22 @@ class Pipeline:
                       for m in day.movements
                       if m.account_id == account.id and m.status == "unscheduled"]
             today = sums_by_slot(now, signed, done)
-            view = make_forecast(history, today, now)
+            marks = self._marks(account, now) if account.id in day.reference.with_covariates else None
+            view = make_forecast(history, today, now, marks)
             slots = view.slots
             if not account.has_unscheduled:  # an unplanned credit needs a person here, so never plan with one
                 slots = [{**s, **{k: min(s[k], 0.0) for k in ("low", "middle", "high")}} for s in slots]
-            made = Forecast(account_id=account.id, made_at=now, model=view.model, slots=slots)
+            made = Forecast(account_id=account.id, made_at=now, model=view.model, slots=slots,
+                            covariates=used(marks) if view.with_marks else None)
             self.session.add(made)
             day.forecasts[account.id] = made
             if done and day.feed_ok(account.id):
                 self._unusual(account, history, today[-1], done - 1, now)
+
+    def _marks(self, account, now: datetime) -> list[dict]:
+        """What was known this morning about every past day, and about today."""
+        today, reference = business_date(account, now), self.day.reference
+        return [reference.knowledge.marks(account.calendar, on, today) for on in (*reference.dates[account.id], today)]
 
     def _unusual(self, account, history: list, actual: float, slot: int, now: datetime) -> None:
         low, high = usual_range(history, slot)

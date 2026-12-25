@@ -8,6 +8,8 @@ export const settingsApi = {
   answerChange: (id: number, approve: boolean) => post(`/settings/changes/${id}/answer`, { approve }),
   reference: () => get<ReferenceView>("/settings/reference"),
   addReference: (kind: ReferenceKind, values: Record<string, string>) => post<UploadAnswer>("/settings/reference", { kind, values }),
+  /** These past entries were this payout, so the forecast leaves them out. */
+  cleanPast: (payout: number, days: string[]) => post<{ cleaned: number }>(`/settings/payouts/${payout}/clean`, { days }),
   answerReference: (ids: number[], approve: boolean, reason: string) =>
     post<{ answered: number }>("/settings/reference/answer", { ids, approve, reason }),
 };

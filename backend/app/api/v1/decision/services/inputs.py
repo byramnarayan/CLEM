@@ -124,6 +124,8 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
     failed, missing, old = day.statement_failed(account_id), day.missing_rows(account_id), day.old_opening(account_id)
     bank_differs = failed.reason if failed else day.opening_problem(account_id)
     unscheduled, model = _unscheduled(day, account_id, now, until) if payment else ([], "none")
+    forecast = day.forecasts.get(account_id)
+    knows = forecast.covariates if forecast else None
     return {
         "kind": "funding",
         "now": now.isoformat(),
@@ -164,6 +166,7 @@ def _for_payment(day: Day, account_id: int, payment: ExpectedFlow | None, now: d
         **({"old_opening": old.isoformat()} if old else {}),
         **({"forecast_history": {"source": day.reference.days_from(account_id),
                                  "days": len(day.reference.unscheduled.get(account_id, []))}} if unscheduled else {}),
+        **({"forecast_knows": knows} if unscheduled and knows else {}),
     }
 
 

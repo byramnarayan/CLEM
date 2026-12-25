@@ -6,23 +6,36 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { usePosition } from "@/api/position/hooks";
 import type { AccountView, Flow } from "@/api/position/types";
+import { useMe } from "@/auth/AuthContext";
 import { BalanceChart } from "@/components/charts/BalanceChart";
+import { DayPicker, useDay } from "@/components/days/DayPicker";
 import { Badge, type Tone } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { historyWords, OriginBadge } from "@/components/ui/DataOrigin";
 import { Panel } from "@/components/ui/Panel";
-import { Loaded, Notice } from "@/components/ui/Status";
-import { date, exactMoney, money, time } from "@/lib/format";
+import { Empty, Loaded, Notice } from "@/components/ui/Status";
+import { date, dateTime, exactMoney, money, time } from "@/lib/format";
+import { OPENING } from "../services/opening";
+import { ChangePayment } from "./ChangePayment";
+import { EarlierDay } from "./EarlierDay";
 import "./position.css";
 
 export function PositionPage() {
+  const day = useDay();
+  return day ? <EarlierDay day={day} /> : <Today />;
+}
+
+function Today() {
   const query = usePosition();
   return (
     <Loaded query={query}>
       {({ accounts, now }) => (
         <div className="stack">
-          <h1>Cash position at {time(now)}</h1>
+          <div className="row between"><h1>Cash position at {time(now)}</h1><DayPicker /></div>
+          {accounts.length === 0 && <Panel><Empty>There is no account yet. Load your banks and accounts under Bank feeds, and a senior approves them in Settings.</Empty></Panel>}
           {accounts.map((a) => <Account key={a.id} account={a} now={now} />)}
         </div>
       )}
@@ -41,6 +54,8 @@ function Account({ account: a, now }: { account: AccountView; now: string }) {
         <OriginBadge origin={a.origin} />
       </div>
       <Figures account={a} />
+      <Opening account={a} />
+      {a.holidays_missing.length > 0 && <Notice tone="amber">No holidays are loaded for {a.holidays_missing.join(" and ")}, so a closed day would look like an open one.</Notice>}
       {a.statement?.state === "failed" && !a.statement.answered_by && (
         <Notice tone="red">Statement {a.statement.number} does not agree. {a.statement.reason} <Link href="/feeds?tab=statements">Open the statement check</Link></Notice>
       )}
@@ -61,8 +76,22 @@ function Account({ account: a, now }: { account: AccountView; now: string }) {
           </table>
         </div>
       </div>
-      {a.forecast && <p className="small soft">The plan includes normal unscheduled cash, forecast with {a.forecast.model} at {time(a.forecast.made_at)}, from {historyWords(a.forecast.history, a.forecast.history_days, "day")}.{a.forecast.only_out && " Only money that leaves is planned, because money that nobody expected must be checked on this account."}</p>}
+      {a.forecast && <p className="small soft">The plan includes normal unscheduled cash, forecast with {a.forecast.model}{a.forecast.knows.length > 0 && ` (it also knows the ${a.forecast.knows.join(", ").replaceAll("_", " ")})`} at {time(a.forecast.made_at)}, from {historyWords(a.forecast.history, a.forecast.history_days, "day")}.{a.forecast.only_out && " Only money that leaves is planned, because money that nobody expected must be checked on this account."}</p>}
     </Panel>
+  );
+}
+
+/** Only in a live system: every day opens with a balance that CLEM worked out, until the bank confirms it. */
+function Opening({ account: a }: { account: AccountView }) {
+  if (!a.opening || !a.file) return null;
+  const [words, tone] = OPENING[a.opening.state];
+  return (
+    <>
+      <p className="small">Opening balance of {date(a.opening.day)}: {exactMoney(a.opening.balance, a.currency)} <Badge tone={tone}>{words}</Badge>{" "}
+        <span className="soft">{a.file.last ? `Last bank file: ${dateTime(a.file.last)}.` : "No bank file came yet."}</span></p>
+      {a.opening.state === "differs" && a.opening.bank_figure !== null && <Notice tone="red">The bank opened with {exactMoney(a.opening.bank_figure, a.currency)}. The on-call senior must decide. See <Link href="/">Exceptions</Link>.</Notice>}
+      {a.file.late && <Notice tone="amber">The bank file of today is late. It was due by {a.file.due_by}.</Notice>}
+    </>
   );
 }
 
@@ -93,18 +122,22 @@ function state(f: Flow): [string, Tone] {
   if (f.status === "settled") return [`${f.direction === "in" ? "Arrived" : "Paid"} ${time(f.settled_at)}`, "green"];
   if (f.status === "failed") return ["Failed", "red"];
   if (f.status === "cancelled") return ["Cancelled", "grey"];
+  if (f.status === "doubt") return ["Planned twice? Not counted", "amber"];
   if (f.late) return [f.settled > 0 ? "Short" : "Late", "red"];
   return [f.hard_deadline ? "Fixed deadline" : "Waiting", f.hard_deadline ? "amber" : "grey"];
 }
 
 function Row({ flow: f, currency }: { flow: Flow; currency: string }) {
   const [words, tone] = state(f);
+  const [changing, setChanging] = useState(false);
+  const may = useMe().may.includes("load_files") && f.status === "open" && f.settled === 0 && f.kind !== "funding";
   return (
     <tr>
       <td>{time(f.due_at)}</td>
-      <td>{f.direction === "in" ? "From" : "To"} {f.party}<div className="small soft">{f.kind === "funding" ? "Funding" : f.kind}, {f.reference}</div></td>
+      <td>{f.direction === "in" ? "From" : "To"} {f.party}<div className="small soft">{f.kind === "funding" ? "Funding" : f.kind}, {f.reference}{f.carried_from && `, due since ${date(f.carried_from)}`}</div></td>
       <td className="number">{f.direction === "in" ? "+" : "−"}{money(f.amount, currency)}</td>
-      <td><Badge tone={tone}>{words}</Badge></td>
+      <td><Badge tone={tone}>{words}</Badge>{may && <div><Button kind="link" onClick={() => setChanging(true)}>Change</Button></div>}
+        {changing && <ChangePayment flow={f} currency={currency} onClose={() => setChanging(false)} />}</td>
     </tr>
   );
 }

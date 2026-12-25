@@ -14,8 +14,17 @@ from app.api.v1.facts.services.entry_check import business_date
 from app.api.v1.facts.services.readers.upload.check import OUR_OWN
 from app.api.v1.facts.services.readers.upload.columns import GROUPS, USES
 from app.api.v1.facts.services.readers.upload.fields import RowReader
+from app.api.v1.facts.services.readers.upload.plan_rows import (
+    holiday,
+    holiday_key,
+    holiday_record,
+    payment,
+    payout,
+    taken_away,
+)
 from app.api.v1.facts.services.readers.upload.problems import RowProblem
 from app.api.v1.facts.services.readers.upload.read_file import Row
+from app.core.kind import is_live
 from app.core.names import clean_name
 from app.models import Account, Calendar, Counterparty
 from app.reference_cache import Reference
@@ -33,6 +42,8 @@ class Known:
     reference: Reference
     calendars: dict[str, Calendar]
     waiting: dict[tuple[str, str], dict]  # by kind and key
+    payouts: dict[str, dict] = field(default_factory=dict)  # by key
+    payments: dict[str, dict] = field(default_factory=dict)  # by reference: what is still open in the plan
 
     def current(self, kind: str, key: str) -> dict | None:
         ref = self.reference
@@ -40,6 +51,13 @@ class Known:
             return account_record(found) if (found := ref.account_by_code.get(key)) else None
         if kind == "banks":
             return bank_record(found) if (found := ref.party(key)) and clean_name(found.name) == key else None
+        if kind == "payouts":
+            return self.payouts.get(key)
+        if kind == "payments":
+            return self.payments.get(key)
+        if kind == "holidays":
+            return next((holiday_record(c, h) for c in self.calendars.values() for h in c.holidays
+                         if holiday_key(c.code, h.day) == key), None)
         found = ref.aliases.get(key)
         return {"alias": found[1], "bank": ref.parties[found[0]].name} if found else None
 
@@ -71,8 +89,10 @@ def bank_record(p: Counterparty) -> dict:
             "tolerance_minutes": p.tolerance_minutes}
 
 
-def check_reference(kind: str, rows: list[Row], number_format: str, known: Known, now: datetime) -> Records:
-    """Every mistake in the whole file is listed. One mistake stops the file."""
+def check_reference(kind: str, rows: list[Row], number_format: str, known: Known, now: datetime,
+                    whole: bool = True) -> Records:
+    """Every mistake in the whole file is listed. One mistake stops the file. `whole` is False for a row of the
+    screen."""
     result, first_row = Records(len(rows)), {}
     for row in rows:
         reader = RowReader(row, known.reference, now, number_format)
@@ -90,6 +110,10 @@ def check_reference(kind: str, rows: list[Row], number_format: str, known: Known
             result.already_known += 1
         else:
             result.new[key] = record
+    if kind == "holidays" and whole and not result.problems:
+        seen = {key: known.current(kind, key) or result.new.get(key) for key in first_row if key}
+        gone = taken_away(known.calendars, {k: r for k, r in seen.items() if r}, now)
+        result.new |= {key: r for key, r in gone.items() if known.waiting.get((kind, key)) != r}
     return result
 
 
@@ -153,6 +177,8 @@ def _account(r: RowReader, known: Known) -> tuple[str, str, dict]:
     place = known.calendars.get(str(r.raw("calendar") or "").upper())
     if r.raw("calendar") and place is None:
         r.wrong("calendar", f"Use one of: {', '.join(sorted(known.calendars))}. Or leave it empty.")
+    if is_live() and not r.raw("calendar"):
+        r.wrong("calendar", f"Every account needs a business day. Use one of: {', '.join(sorted(known.calendars))}.")
     due_by = r.clock("file_due_by") if r.raw("file_due_by") else ""
     day = r.day("opening_balance_date")
     today = business_date(Account(calendar=place), r.now)
@@ -166,4 +192,5 @@ def _account(r: RowReader, known: Known) -> tuple[str, str, dict]:
 
 
 READERS: dict[str, Callable[[RowReader, Known], tuple[str, str, dict]]] = {
-    "banks": _bank, "aliases": _alias, "accounts": _account}
+    "banks": _bank, "aliases": _alias, "accounts": _account, "holidays": holiday, "payouts": payout,
+    "payments": payment}
