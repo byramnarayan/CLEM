@@ -69,9 +69,11 @@ def test_what_if_changes_nothing(client):
     assert client.get("/api/cases/1").json()["card"]["version"] == version
 
 
-def test_bank_file_is_counted_once(client):
+def test_bank_file_is_counted_once(client, demo):
     from tests.unit.test_adapters import MT940
-    text = MT940.replace("C1500000,00NTRFALD-10221", "C10,00NTRFNEW-1")
+    today = demo.at("12:00")
+    text = MT940.replace("C1500000,00NTRFALD-10221", "C10,00NTRFNEW-1").replace(
+        "2601050105", f"{today:%y%m%d%m%d}").replace("260105", f"{today:%y%m%d}")
     sign_in(client, "treasurer")
     body = {"format": "mt940", "source": "Meridian Bank", "text": text}
     assert client.post("/api/bank-files", json=body).status_code == 403
@@ -81,6 +83,13 @@ def test_bank_file_is_counted_once(client):
     text = text.replace("NOSTRO-USD-1", "NOPE").replace("STMT1", "S2")
     bad = client.post("/api/bank-files", json={**body, "text": text})
     assert bad.status_code == 400 and "Unknown account" in bad.json()["message"]
+
+
+def test_a_bank_file_of_5_january_2026_is_held(client):
+    from tests.unit.test_adapters import MT940
+    sign_in(client, "dataowner")
+    answer = client.post("/api/bank-files", json={"format": "mt940", "source": "Meridian Bank", "text": MT940}).json()
+    assert [h["reason"] for h in answer.get("held", [])] == ["HELD_PRIOR_DAY", "HELD_PRIOR_DAY"]
 
 
 @pytest.mark.parametrize("path", ["position", "feeds", "learning", "settings", "demo"])
