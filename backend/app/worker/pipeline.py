@@ -37,6 +37,7 @@ from app.api.v1.facts.services.entry_check import (
 from app.api.v1.facts.services.held_entries import HELD, change_status
 from app.api.v1.facts.services.matching.feed_monitor import check_feeds
 from app.api.v1.facts.services.matching.matcher import match_movements
+from app.api.v1.facts.services.reversals import link_reversals
 from app.core.clock import show_time
 from app.core.money import show_money
 from app.models import Case, ExpectedFlow, Forecast, Match, Movement, ReceiptHistory
@@ -57,6 +58,7 @@ class Pipeline:
         self._feeds(now)
         self._held(now)
         self._match(now)
+        link_reversals(self, now)
         self._late_receipts(now)
         self._outgoing_amounts(now)
         self._unscheduled(now)
@@ -105,7 +107,7 @@ class Pipeline:
 
     def _match(self, now: datetime) -> None:
         day = self.day
-        new = [m for m in day.movements if m.status == "new"]
+        new = [m for m in day.movements if m.status == "new" and not m.is_reversal]
         if not new:
             return
         earlier = [m for m in day.movements if m.status == "matched"]

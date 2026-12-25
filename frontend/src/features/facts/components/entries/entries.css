@@ -1,0 +1,12 @@
+.entry-filters { align-items: end; }
+.entry-filters input[type="number"] { width: 130px; }
+.button[aria-pressed="true"] { background: var(--sand); border-color: var(--deep); }
+.entry-link { text-transform: none; letter-spacing: 0; text-align: left; }
+.entry-amount { font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.entry-answer { border: 1px solid var(--line-strong); padding: 16px; }
+.entry-answer fieldset { border: 0; padding: 0; margin: 0; }
+.entry-answer legend { font-weight: 600; margin-bottom: 8px; }
+.entry-choice { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.entry-choice input { width: auto; }
+.entry-list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.entry-raw { max-height: 320px; overflow: auto; padding: 12px; background: var(--sand); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }

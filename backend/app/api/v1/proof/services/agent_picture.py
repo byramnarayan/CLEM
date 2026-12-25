@@ -48,6 +48,7 @@ class PictureDay(Day):
         self.movements, self.matches, self.failures, self.proposals = [], [], [], []
         self.results, self.case_payments = {}, []
         self.cases, self.cards, self.forecasts, self.held = {}, {}, {}, {}
+        self.statements = []
 
 
 def _reference() -> tuple[Reference, dict[str, int]]:

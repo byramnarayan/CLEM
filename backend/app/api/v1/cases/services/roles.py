@@ -21,6 +21,7 @@ MAY: dict[str, tuple[str, ...]] = {
     "approve": ("checker", "senior"),
     "confirm_funding": ("senior",),  # what the lender said about money that nobody can see
     "review": ("analyst", "treasurer", "senior"),  # confirm, dismiss, correct a mark
+    "check_statement": ("senior",),  # the bank confirmed a statement that does not add up
     "match": ("analyst", "treasurer", "senior"),
     "give_feedback": tuple(ROLE_NAMES),
     "change_setting": ("treasurer", "checker", "senior"),

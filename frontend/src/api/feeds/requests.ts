@@ -1,5 +1,5 @@
 import { get, post } from "@/api/core/client";
-import type { BankFileAnswer, FeedsView, UploadAnswer } from "./types";
+import type { BankFileAnswer, EntryAnswer, EntryDetail, EntryPage, FeedsView, StatementsView, UploadAnswer } from "./types";
 
 interface UploadChoices { kind: string; number_format: string }
 
@@ -8,7 +8,12 @@ const upload = (step: "check" | "load", file: File, choices: UploadChoices) =>
 
 export const feedsApi = {
   view: () => get<FeedsView>("/feeds"),
-  sendBankFile: (file: { format: string; source: string; text: string }) => post<BankFileAnswer>("/bank-files", file),
+  sendBankFile: (file: { format: string; source: string; text: string }) => post<BankFileAnswer>("/bank-files?details=true", file),
+  entries: (filters: string) => get<EntryPage>(`/entries?${filters}`),
+  entry: (id: number) => get<EntryDetail>(`/entries/${id}`),
+  answerEntry: (id: number, answer: EntryAnswer) => post<EntryDetail>(`/entries/${id}/answer`, answer),
+  statements: () => get<StatementsView>("/statements"),
+  answerStatement: (id: number, reason: string) => post<StatementsView>(`/statements/${id}/answer`, { reason }),
   /** Checks every row. Nothing is saved. */
   checkUpload: (file: File, choices: UploadChoices) => upload("check", file, choices),
   loadUpload: (file: File, choices: UploadChoices) => upload("load", file, choices),

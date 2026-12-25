@@ -10,6 +10,7 @@ from app.api.v1.facts.services.readers.upload.check import SOURCE, Checked, chec
 from app.api.v1.facts.services.readers.upload.columns import KINDS
 from app.api.v1.facts.services.readers.upload.numbers import FORMATS
 from app.api.v1.facts.services.readers.upload.read_file import Row, read_rows
+from app.api.v1.facts.services.source_files import save_file
 from app.api.v1.simulator.services.uploads import will_settle
 from app.core.database import read_together
 from app.core.errors import ClemError
@@ -29,7 +30,7 @@ def check_file(kind: str, name: str, data: bytes, number_format: str) -> dict:
     return _answer(check_rows(kind, rows, number_format, day, loaded), loaded)
 
 
-def load_file(kind: str, name: str, data: bytes, number_format: str) -> dict:
+def load_file(kind: str, name: str, data: bytes, number_format: str, by: str = "CLEM") -> dict:
     """All rows or none. The checks run again here, because the day may have moved since the first check."""
     rows = _open(kind, name, data, number_format)
 
@@ -38,10 +39,12 @@ def load_file(kind: str, name: str, data: bytes, number_format: str) -> dict:
         checked = check_rows(kind, rows, number_format, pipeline.day, loaded)
         if checked.problems:
             return _answer(checked, loaded)
-        pipeline.day.save_events(checked.events)
+        file, _ = save_file(pipeline.session, data, name, f"csv {kind}", by, pipeline.day.now)
+        new = pipeline.day.save_events(checked.events, file.id)
         will_settle(pipeline.session, [e.payload for e in checked.events
                                        if e.type == "expected_flow" and e.message_id not in loaded])
-        return _answer(checked, loaded) | {"saved": True}
+        # A bank message may have brought a row before, so only the saved rows are new.
+        return _answer(checked, loaded) | {"new": new, "already_known": len(checked.events) - new, "saved": True}
 
     return change_now(save)
 

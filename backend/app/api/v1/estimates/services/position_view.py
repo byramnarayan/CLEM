@@ -27,6 +27,8 @@ def _account(day: Day, account_id: int) -> dict:
         # The balance may be too high by the first amount. The others are from other days, so they need only a note.
         "held_debits": float(held["too_high"]), "earlier_debits": float(held["earlier_day"]),
         "later_debits": float(held["later_day"]),
+        "figures": {name: float(value) for name, value in day.figures(account_id).items()},
+        "statement": _statement(day, account_id),
         "feed_ok": day.feed_ok(account_id), "past": _past(day, account_id), "planned": _planned(day, account_id),
         "forecast": _forecast(day, account_id),
         "flows": [{
@@ -40,20 +42,22 @@ def _account(day: Day, account_id: int) -> dict:
     }
 
 
+def _statement(day: Day, account_id: int) -> dict | None:
+    found = day.statement_result(account_id)
+    return found and {"number": found.number, "state": found.state, "reason": found.reason,
+                      "answered_by": found.answered_by}
+
+
 def _past(day: Day, account_id: int) -> list[dict]:
     """The real balance after each movement today."""
     balance = float(day.reference.accounts[account_id].opening_balance)
-    points = [{"at": at_local(day.now.astimezone(zone()).date(), "08:00"), "balance": balance}]
+    opening = at_local(day.now.astimezone(zone()).date(), "08:00")
+    points = [{"at": opening, "balance": balance}]
     for m in day.movements:
-        if m.account_id != account_id:
+        if m.account_id != account_id or not day.counts(m):
             continue
-        if m.direction == "out":
-            balance -= float(m.amount)
-        elif m.status in ("matched", "unscheduled", "accepted"):
-            balance += float(m.amount)
-        else:
-            continue
-        points.append({"at": m.seen_at, "balance": round(balance, 2)})
+        balance += float(m.amount if m.direction == "in" else -m.amount)
+        points.append({"at": max(m.seen_at, opening), "balance": round(balance, 2)})
     points.append({"at": day.now, "balance": round(balance, 2)})
     return points
 

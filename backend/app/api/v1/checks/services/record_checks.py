@@ -14,7 +14,6 @@ from decimal import Decimal
 from app.api.v1.checks.services.check_facts import CheckFacts, bank_balances
 from app.core.clock import show_time
 from app.core.money import show_money
-from app.worker.day import USABLE_IN
 
 
 @dataclass
@@ -60,7 +59,7 @@ def two_people(facts: CheckFacts) -> Found:
 
 def counted_once(facts: CheckFacts) -> Found:
     """The same bank message, or the same money, must not add to a balance twice."""
-    used = [m for m in facts.day.movements if m.direction == "out" or m.status in USABLE_IN]
+    used = [m for m in facts.day.movements if facts.day.counts(m)]
     found, by_message, matched = Found(f"movements that count in a balance: {len(used)}"), defaultdict(list), \
         defaultdict(Decimal)
     for m in used:

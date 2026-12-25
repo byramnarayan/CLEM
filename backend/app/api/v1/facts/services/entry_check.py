@@ -1,7 +1,7 @@
 """
 File:    app/api/v1/facts/services/entry_check.py
 Feature: Read bank data and match feeds (1, 2)
-Purpose: The one date check for every bank entry, whatever file it came from. It answers: does this entry count today,
+Purpose: The one check for every bank entry, whatever file it came from. It answers: does this entry count today,
          or is it held, and why? Only entries that count reach matching, balances and cases.
 """
 from dataclasses import dataclass
@@ -15,12 +15,22 @@ HELD_PRIOR_DAY = "HELD_PRIOR_DAY"
 HELD_FUTURE = "HELD_FUTURE"
 HELD_VALUE_DATE = "HELD_VALUE_DATE"
 HELD_UNCLEAR = "HELD_UNCLEAR"
+HELD_PENDING = "HELD_PENDING"
+HELD_INFO = "HELD_INFO"
+HELD_CONFLICT = "HELD_CONFLICT"
+HELD_POSSIBLE_COPY = "HELD_POSSIBLE_COPY"
+HELD_REVERSAL = "HELD_REVERSAL"
 
 WHY = {
     HELD_PRIOR_DAY: "The booking date is before today, so this may already be in the opening balance",
     HELD_FUTURE: "The booking date or time is in the future",
     HELD_VALUE_DATE: "The money can only be used from its value date, which is later than today",
-    HELD_UNCLEAR: "The booking date is not known",
+    HELD_UNCLEAR: "The booking date or the status is not known",
+    HELD_PENDING: "The bank has not booked it yet",
+    HELD_INFO: "The bank sent it for information only, so it never counts",
+    HELD_CONFLICT: "It does not agree with an entry that already counts",
+    HELD_POSSIBLE_COPY: "It may be a copy of an entry that came in another message",
+    HELD_REVERSAL: "The bank gives money back, but CLEM cannot find the first entry",
 }
 NO_VALUE_DATE = "value date not given"
 
@@ -58,11 +68,20 @@ def is_reached(booked_at: datetime | None, booking_date: date, account: Account 
     return booked_at <= now if booked_at else booking_date <= business_date(account, now)
 
 
-def check_entry(account: Account | None, dates: EntryDates, now: datetime) -> DateResult:
+def check_entry(account: Account | None, dates: EntryDates, now: datetime, status: str | None = None) -> DateResult:
+    """First the status of the bank, then the dates. A format without a status sends only booked entries."""
     today = business_date(account, now)
     booked = business_date(account, dates.booked_at) if dates.booked_at else dates.booked_on
     value = business_date(account, dates.value_at) if dates.value_at else dates.value_on
-    if booked is None:
+    notes = list(dates.notes)
+    if status == "PDNG":
+        state = HELD_PENDING
+    elif status == "INFO":
+        state = HELD_INFO
+    elif status not in (None, "BOOK"):
+        state = HELD_UNCLEAR
+        notes.append(f"unknown status {status}")
+    elif booked is None:
         state = HELD_UNCLEAR
     elif not is_reached(dates.booked_at, booked, account, now):
         state = HELD_FUTURE
@@ -72,4 +91,4 @@ def check_entry(account: Account | None, dates: EntryDates, now: datetime) -> Da
         state = HELD_VALUE_DATE
     else:
         state = COUNTS_TODAY
-    return DateResult(state, booked, value, [*dates.notes, *([] if value else [NO_VALUE_DATE])])
+    return DateResult(state, booked, value, [*notes, *([] if value else [NO_VALUE_DATE])])

@@ -71,7 +71,7 @@ class SimulatedBank:
     def _send_cash(self, day: Day, message_id: str, data: dict, at: datetime) -> None:
         account = day.reference.account_by_code[data["account"]]
         xml = camt054(message_id, data["account"], account.currency, data["direction"], data["amount"],
-                      data["reference"], data["party"], at, data["unscheduled"])
+                      data["reference"], data["party"], at, data["unscheduled"], servicer_ref=message_id)
         day.save_events(read_message("camt.054", xml, account.correspondent))
 
     def _instruction(self, day: Day, event: SimEvent, now: datetime) -> None:

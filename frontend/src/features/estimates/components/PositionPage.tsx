@@ -5,13 +5,14 @@
  */
 "use client";
 
+import Link from "next/link";
 import { usePosition } from "@/api/position/hooks";
 import type { AccountView, Flow } from "@/api/position/types";
 import { BalanceChart } from "@/components/charts/BalanceChart";
 import { Badge, type Tone } from "@/components/ui/Badge";
 import { Panel } from "@/components/ui/Panel";
 import { Loaded, Notice } from "@/components/ui/Status";
-import { money, time } from "@/lib/format";
+import { exactMoney, money, time } from "@/lib/format";
 import "./position.css";
 
 export function PositionPage() {
@@ -36,10 +37,13 @@ function Account({ account: a, now }: { account: AccountView; now: string }) {
           <h2>{a.name}</h2>
           <p className="small soft">{a.bank}, {a.code}</p>
         </div>
-        <div className="balance"><span className="small soft">Confirmed balance</span><strong>{money(a.balance, a.currency)}</strong></div>
       </div>
+      <Figures account={a} />
+      {a.statement?.state === "failed" && !a.statement.answered_by && (
+        <Notice tone="red">Statement {a.statement.number} does not agree. {a.statement.reason} <Link href="/feeds?tab=statements">Open the statement check</Link></Notice>
+      )}
       {!a.feed_ok && <Notice tone="red">The bank feed is silent. This balance may be out of date.</Notice>}
-      {a.held_debits > 0 && <Notice tone="amber">Cash may be too high by {money(a.held_debits, a.currency)}. Held debits are not in this balance. See Bank feeds.</Notice>}
+      {a.held_debits > 0 && <Notice tone="amber">Cash may be too high by {money(a.held_debits, a.currency)}. Held debits are not in this balance. <Link href={`/feeds?tab=entries&state=held&direction=out&account=${a.code}`}>See them</Link></Notice>}
       {a.later_debits > 0 && <Notice tone="blue">Debits of {money(a.later_debits, a.currency)} are dated tomorrow or later. They are not in today's balance.</Notice>}
       {a.earlier_debits > 0 && <Notice tone="blue">Debits of {money(a.earlier_debits, a.currency)} from an earlier day are held. They may already be in the opening balance.</Notice>}
       <div className="position-split">
@@ -53,6 +57,29 @@ function Account({ account: a, now }: { account: AccountView; now: string }) {
       </div>
       {a.forecast && <p className="small soft">The plan includes normal unscheduled cash, forecast with {a.forecast.model} at {time(a.forecast.made_at)}.</p>}
     </Panel>
+  );
+}
+
+/** Three figures that are never mixed. Decisions use only the usable cash. */
+function Figures({ account: a }: { account: AccountView }) {
+  const { bank_balance: bank, usable, under_review: review, held_debits: debits, committed } = a.figures;
+  return (
+    <>
+      <dl className="figures">
+        <div><dt>Bank balance</dt><dd>{money(bank, a.currency)}</dd></div>
+        <div className="figure-main"><dt>Usable cash</dt><dd>{money(usable, a.currency)}</dd></div>
+        <div><dt>Committed funding</dt><dd>{money(committed, a.currency)}</dd></div>
+      </dl>
+      <details className="small soft">
+        <summary>How is this calculated?</summary>
+        <p>
+          Bank balance {exactMoney(bank, a.currency)} = usable cash {exactMoney(usable, a.currency)} +{" "}
+          <Link href={`/feeds?tab=entries&state=under_review&account=${a.code}`}>under review {exactMoney(review, a.currency)}</Link>{" "}
+          − held debits {exactMoney(debits, a.currency)}.
+        </p>
+        <p>CLEM decides with the usable cash. Committed funding is approved but not confirmed by the bank, so it is in neither of the other two.</p>
+      </details>
+    </>
   );
 }
 

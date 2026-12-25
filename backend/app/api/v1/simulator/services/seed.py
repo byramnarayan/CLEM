@@ -45,6 +45,7 @@ from app.reference_cache import reference_cache
 DAY_TABLES = ("investigation", "outcome", "case_event", "case_payment",
               "proposal_result", "proposal", "decision_card", "case", "match",
               "bank_message", "payment_instruction", "movement_change", "movement", "expected_flow", "event",
+              "statement", "source_file",
               "forecast", "sim_event", "app_state")
 
 
@@ -99,10 +100,13 @@ def start_day(session: Session) -> None:
     for party in session.scalars(select(Counterparty)):
         party.tolerance_minutes = usual.get(party.name, party.tolerance_minutes)
     session.flush()
+    day = local_today()
+    for account in session.scalars(select(Account)):
+        account.opening_balance_date = day
+    session.flush()
     reference_cache.changed(session)
     reference = reference_cache.get(session)
 
-    day = local_today()
     opening = at_local(day, "08:00")
     for feed in session.scalars(select(Feed)):
         feed.last_heartbeat, feed.state = opening, "healthy"

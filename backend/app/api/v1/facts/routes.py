@@ -4,20 +4,25 @@ Feature: Read bank data and match feeds (1, 2)
 Purpose: Load your own data from a CSV or Excel file.
 Moved:   from app/api/routes/uploads.py. Only the imports changed.
 """
+from typing import Annotated
+
 from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
 from app.api.deps import CurrentUser
-from app.api.v1.cases.services.roles import need
-from app.api.v1.facts.schemas import BankFile
-from app.api.v1.facts.services.readers.base import BadMessage, NormalEvent
+from app.api.v1.cases.services.opening_question import answer_entry
+from app.api.v1.cases.services.roles import may, need
+from app.api.v1.facts.schemas import BankFile, EntryAnswer, EntryFilters, StatementAnswer
+from app.api.v1.facts.services.bank_file import file_details, load_bank_file
+from app.api.v1.facts.services.entry_list import list_entries, show_entry
+from app.api.v1.facts.services.readers.base import BadMessage
 from app.api.v1.facts.services.readers.file_upload import check_file, load_file
-from app.api.v1.facts.services.readers.message_reader import read_message
 from app.api.v1.facts.services.readers.upload.columns import KINDS
 from app.api.v1.facts.services.readers.upload.problems import BadFile
 from app.api.v1.facts.services.readers.upload.read_file import MOST_BYTES
 from app.api.v1.facts.services.readers.upload.samples import sample
+from app.api.v1.facts.services.statement_check import answer_statement, list_statements
 from app.core.database import read_together
 from app.core.errors import ClemError, NotFound
 from app.worker.day import Day
@@ -52,7 +57,7 @@ async def check(request: Request, user: CurrentUser, kind: str, number_format: s
 async def load(request: Request, user: CurrentUser, kind: str, number_format: str, name: str = Name) -> dict:
     """Saves every row, or no row when one has a problem. Loading the same file twice is safe."""
     need(user, "load_files")
-    return await run_in_threadpool(load_file, kind, name, await _body(request), number_format)
+    return await run_in_threadpool(load_file, kind, name, await _body(request), number_format, user.name)
 
 
 async def _body(request: Request) -> bytes:
@@ -87,20 +92,46 @@ def feeds(user: CurrentUser) -> dict:
 
 
 @feeds_router.post("/bank-files")
-def bank_file(body: BankFile, user: CurrentUser) -> dict:
+def bank_file(body: BankFile, user: CurrentUser, details: bool = False) -> dict:
     """Read a real bank file: camt.052, camt.053, camt.054, MT940 or MT950. Reading it twice is safe.
-    Entries that do not count today are saved and listed in `held`, with the reason."""
+    Entries that do not count today are saved and listed in `held`, with the reason. `details` adds what happened to
+    the other entries, and the result of the statement check."""
     need(user, "load_files")
     try:
-        events = read_message(body.format, body.text, body.source)
-        new, held = change_now(lambda pipeline: _save(pipeline.day, events))
+        found = load_bank_file(user, body.format, body.text, body.source)
     except BadMessage as error:
         raise ClemError(str(error), "bad_message") from error
-    return {"entries": len(events), "new": new, "already_known": len(events) - new,
-            **({"held": held} if held else {})}
+    day = _today()
+    held = [row for row in _held(day) if row["id"] in found.movement_ids]
+    answer = {"entries": found.entries, "new": found.new, "already_known": found.entries - found.new,
+              **({"held": held} if held else {})}
+    return answer | file_details(day, found) if details else answer
 
 
-def _save(day: Day, events: list[NormalEvent]) -> tuple[int, list[dict]]:
-    before = {h.movement.id for h in day.held.values()}
-    new = day.save_events(events)
-    return new, [h for h in _held(day) if h["id"] not in before]
+@feeds_router.get("/entries")
+def entries(filters: Annotated[EntryFilters, Query()], user: CurrentUser) -> dict:
+    clock, page = read_together(read_clock, lambda session: list_entries(session, filters))
+    return {"now": clock["now"], **page}
+
+
+@feeds_router.get("/entries/{entry_id}")
+def entry(entry_id: int, user: CurrentUser) -> dict:
+    return show_entry(_today(), user, entry_id)
+
+
+@feeds_router.post("/entries/{entry_id}/answer")
+def answer(entry_id: int, body: EntryAnswer, user: CurrentUser) -> dict:
+    change_now(lambda p: answer_entry(p, user, entry_id, body.answer, body.reason, body.version, body.booking_date))
+    return show_entry(_today(), user, entry_id)
+
+
+@feeds_router.get("/statements")
+def statements(user: CurrentUser) -> dict:
+    day = _today()
+    return {"now": day.now, "may_answer": may(user, "check_statement"), "statements": list_statements(day)}
+
+
+@feeds_router.post("/statements/{statement_id}/answer")
+def statement_answer(statement_id: int, body: StatementAnswer, user: CurrentUser) -> dict:
+    change_now(lambda p: answer_statement(p.day, user, statement_id, body.reason))
+    return statements(user)

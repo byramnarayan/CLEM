@@ -80,14 +80,16 @@ def decide_funding(inputs: dict) -> dict:
 
     break_even = best["cost_if_needed"] / fail if best and fail > 0 else None
     check_first = inputs.get("held_debits", {}).get("check_first", 0)
+    bad_statement = "statement_failed" in inputs
     options.append({
         "id": "wait",
         "label": "Wait and accept the risk",
         "cost_if_needed": fail,
         "cost_if_not_needed": 0.0,
-        "available": not check_first,
+        "available": not check_first and not bad_statement,
         "why_not": (f"A held debit of {show_money(check_first, currency)} must be checked first"
-                    if check_first else None),
+                    if check_first else "The bank statement does not agree with the balance" if bad_statement
+                    else None),
     })
     figures |= {
         "options": [{**o, "cost_if_needed": round(o["cost_if_needed"], 2),
@@ -105,8 +107,8 @@ def decide_funding(inputs: dict) -> dict:
         return _card(NO_ADVICE, f"{show_money(amount, currency)} short at {show_time(due)}. "
                                 "No funding option is available.", **figures)
 
-    # With an unchecked debit, the balance may be too high, so accepting the risk is not offered.
-    worth_acting = check_first or view.chance > break_even
+    # The balance may be too high with an unchecked debit or a wrong statement, so accepting the risk is not offered.
+    worth_acting = check_first or bad_statement or view.chance > break_even
     can_wait = inputs["feed_ok"] and settings["funding_confirmed"] >= 1 and now < decide_by
     if not worth_acting:
         return _card(ACCEPT, "Wait and accept the risk", option="wait", amount=amount, **figures)
@@ -193,6 +195,8 @@ def _notes(inputs: dict) -> list[str]:
     if inputs.get("not_confirmed"):
         notes.append(f"Approved funding of {show_money(inputs['not_confirmed'], currency)} is not confirmed. No bank "
                      "record shows it. It is not in the balance, and it cannot be borrowed again.")
+    if "statement_failed" in inputs:
+        notes.append(f"The statement check failed. {inputs['statement_failed']} A senior can check it with the bank.")
     if held.get("too_high"):
         notes.append(f"Cash may be too high by {show_money(held['too_high'], currency)}. "
                      "Held debits are not in the balance.")

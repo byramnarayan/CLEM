@@ -59,6 +59,7 @@
   .dialog[open], .dialog[open]::backdrop { opacity: 0; }
   .dialog[open] { transform: scale(0.96); }
 }
+.dialog-side { width: min(620px, 100vw); height: 100dvh; max-height: none; margin: 0 0 0 auto; border-width: 0 0 0 1px; overflow-y: auto; }
 @media (prefers-reduced-motion: reduce) { .dialog, .dialog[open] { transform: none; } }
 
 .problem { color: var(--red); background: var(--red-soft); border-left: 3px solid var(--exception); padding: 9px 13px; font-size: 14px; }

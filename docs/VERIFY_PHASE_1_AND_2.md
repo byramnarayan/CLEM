@@ -45,8 +45,8 @@ Open <http://localhost:3000> and sign in. **Do not use Demo controls and do not 
 | Step | Do this | PASS | If you do not see it |
 |---|---|---|---|
 | **A1** | Open **Exceptions**, then a case with "is late" | The panel **Payments in this case** has the columns Payment, Amount, Decision, Proposed by, Approved by and Result | There may be no case, or no payment at risk in it. This is not a FAIL. Use Part B |
-| **A2** | Open **Bank feeds** | The page opens and lists three feeds. **Held entries** shows only when an entry is held | No held entry today is normal |
-| **A3** | Open **Cash position** | Three accounts, each with a confirmed balance | FAIL if the page shows an error |
+| **A2** | Open **Bank feeds** | The page opens and lists three feeds. The tab **Entries** shows a number only when an entry needs an answer. Its button **Held** lists the held entries | No held entry today is normal |
+| **A3** | Open **Cash position** | Three accounts, each with **Bank balance**, **Usable cash** and **Committed funding**. In this guide, the cash of an account is its usable cash | FAIL if the page shows an error |
 | **A4** | Click **Demo controls**, only to look. Scroll to the end | With demo mode off: "Start the day again" works only in demo mode, and there is no button "The lender does not pay" | With demo mode on, both are there |
 | **A5** | Press **F12**, open **Console**, press **F5** | No warning with the words "hydrated" or "hydration" about the `<html>` tag | Other messages, such as "React DevTools", are normal |
 
@@ -90,10 +90,10 @@ cd G:\Virtusa\CLEM-phase-2\frontend; $env:BACKEND_URL="http://127.0.0.1:8100"; n
 Several steps say **"new day"**. It means:
 
 1. Open **Demo controls** and click **Start the day again**, at the end. It works at once and does not ask again. The clock shows 12:30.
-2. Only if the step says "with the plan": as **Sunita**, open **Bank feeds**. Under **Load your own data from CSV or Excel**, choose the file `1-plan.csv`, click
+2. Only if the step says "with the plan": as **Sunita**, open **Bank feeds**, tab **Load a file**. Under **Load your own data from CSV or Excel**, choose the file `1-plan.csv`, click
    **Check the file**, then **Load 4 new rows**. You see "Loaded. 4 new rows."
 
-"Load a bank file" means: **Bank feeds**, the panel **Load a bank file**, choose the file, click **Read the file**. Leave "Format" and "Sent by" as they are.
+"Load a bank file" means: **Bank feeds**, the tab **Load a file**, the panel **Load a bank file**, choose the file, click **Read the file**. Leave "Format" and "Sent by" as they are.
 
 All test files are in `G:\Virtusa\CLEM-check-files`.
 
@@ -103,9 +103,9 @@ All test files are in `G:\Virtusa\CLEM-check-files`.
 
 | Step | Do this | PASS |
 |---|---|---|
-| **B1. Money dated yesterday** | Load the bank file `2-credit-yesterday.xml` | "1 entry is held and not counted". **Held entries (1)** shows `EXT-1001`, +$5M, "The booking date is before today, so this may already be in the opening balance". On **Cash position**, USD Custody is still **$12M** and `EXT-1001` says **Waiting** |
+| **B1. Money dated yesterday** | Load the bank file `2-credit-yesterday.xml` | "1 held". Click it. The list shows `EXT-1001`, +$5M, "The booking date is before today, so this may already be in the opening balance". On **Cash position**, USD Custody is still **$12M** and `EXT-1001` says **Waiting** |
 | **B2. The corrected entry** | Load `3-credit-today.xml`. It is the same bank message, with today's date | The held entry is gone. USD Custody is **$17M** and `EXT-1001` says **Arrived 12:20**. The $5M counts once |
-| **B3. Money for tomorrow** | Load `4-value-tomorrow.xml`, then `8-value-tomorrow-2.xml` | **Held entries (2)**: "The money can only be used from its value date, which is later than today". USD Custody is still **$17M** |
+| **B3. Money for tomorrow** | Load `4-value-tomorrow.xml`, then `8-value-tomorrow-2.xml` | The tab **Entries**, button **Held**, shows two entries: "The money can only be used from its value date, which is later than today". USD Custody is still **$17M** |
 | **B4. A CSV file with an old row** | Under **Load your own data**, choose **Bank movements that happened** and `6-old-row.csv`. Click **Check the file** | "1 mistake found. Nothing was loaded." It names row 3 and the column `date`. There is no button to load it |
 
 **B5. "Is this money already in the opening balance?"** This continues the same day, so do not start a new day.
@@ -119,7 +119,7 @@ All test files are in `G:\Virtusa\CLEM-check-files`.
 
 **B6. A payment out with no date.** New day with the plan.
 
-1. Load `5-debit-no-date.xml`. **PASS:** Held entries shows `CHECK-DEBIT`, −$400,000, "The booking date is not known".
+1. Load `5-debit-no-date.xml`. **PASS:** the tab **Entries**, button **Held**, shows `CHECK-DEBIT`, −$400,000, "The booking date or the status is not known".
 2. Open **Cash position**. **PASS:** USD Custody says "Cash may be too high by $400,000".
 3. In **Demo controls**, click **13:30**. Open the case "$5M from Marlow Savings is late". **PASS:** on the card, "Wait and accept the risk" says "Not available. A held debit of $400,000 must be checked first."
 

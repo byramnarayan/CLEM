@@ -48,7 +48,7 @@ def _what_changed(last: DecisionCard, card: DecisionCard) -> str:
     """The reason in plain words, for the owner of the case."""
     if _may_wait(last.result) and not _may_wait(card.result):
         why = next(o["why_not"] for o in card.result["options"] if o["id"] == "wait")
-        return f"{why}, because it is not in the balance"
+        return why if "statement_failed" in card.inputs else f"{why}, because it is not in the balance"
     return f'The advice was "{last.headline.rstrip(".")}" and is now "{card.headline.rstrip(".")}"'
 
 

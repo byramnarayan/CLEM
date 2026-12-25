@@ -8,11 +8,19 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.api.v1.cases.services.lifecycle import OPEN_STEPS
-from app.api.v1.facts.services.entry_check import COUNTS_TODAY, business_date
-from app.api.v1.facts.services.held_entries import HeldEntry, change_status, held_debits, read_held
+from app.api.v1.facts.services.entry_check import COUNTS_TODAY, HELD_REVERSAL, HELD_VALUE_DATE, business_date
+from app.api.v1.facts.services.held_entries import (
+    HELD,
+    NOT_COUNTED,
+    REVERSAL,
+    HeldEntry,
+    change_status,
+    held_debits,
+    read_held,
+)
 from app.api.v1.facts.services.readers.base import NormalEvent
 from app.api.v1.facts.services.readers.event_ids import load_ids
-from app.api.v1.facts.services.readers.event_store import counted_status, save_events
+from app.api.v1.facts.services.readers.event_store import counted_status, read_known, save_events
 from app.core.clock import at_local, zone
 from app.core.database import read_together
 from app.core.settings_store import current_settings, setting_values, value_or_default
@@ -31,12 +39,14 @@ from app.models import (
     PaymentInstruction,
     Proposal,
     ProposalResult,
+    Statement,
 )
 from app.reference_cache import reference_cache
 
 # Money in counts only when it is matched to something we expected, or is normal unscheduled cash.
 USABLE_IN = ("matched", "unscheduled", "accepted")
 # The results that end a decision, the strongest first, and the word that people see.
+BOOKED_BUT_HELD = (HELD_VALUE_DATE, HELD_REVERSAL)  # the bank has booked these. We do not use them yet
 ENDED = {"failed": "failed", "out_of_date": "stale", "replaced": "replaced"}
 BORROW_TODAY = "borrow_today"  # what the lender offers today, when that is less than our limit
 
@@ -65,7 +75,8 @@ class Day:
             DecisionCard.case_id, DecisionCard.version.desc())
         (self.reference, settings, feeds, flows, movements, instructions, cases, cards, proposals,
          forecasts, self.matches, self.failures, self.ids, self.known_messages, self.with_outcome,
-         lender_limit, self.held, self.case_payments, results) = read_together(
+         lender_limit, self.held, self.case_payments, results, self.entries,
+         self.statements) = read_together(
             reference_cache.get,
             current_settings,
             _all(select(Feed).order_by(Feed.id)),
@@ -87,11 +98,13 @@ class Day:
             read_held,  # entries that do not count. Only the list of held entries may show them
             _all(select(CasePayment).order_by(CasePayment.linked_at, CasePayment.id)),
             _all(select(ProposalResult).order_by(ProposalResult.id)),
+            read_known,
+            _all(select(Statement).order_by(Statement.id)),
         )
         movements.sort(key=_in_order)
         if session is not None:
             for rows in (feeds, flows, movements, [h.movement for h in self.held.values()], instructions, cases, cards,
-                         proposals, self.case_payments):
+                         proposals, self.case_payments, self.statements):
                 session.add_all(rows)
         self.results: dict[int, list[ProposalResult]] = {}
         for row in results:
@@ -126,9 +139,10 @@ class Day:
         self.flows = dict(sorted(self.flows.items(), key=lambda item: (item[1].due_at, item[0])))
         self.movements.sort(key=_in_order)
 
-    def save_events(self, events: list[NormalEvent]) -> int:
+    def save_events(self, events: list[NormalEvent], file_id: int | None = None) -> int:
         """Keep new bank events. Returns how many were new. Entries that are held do not join today's movements."""
-        facts = save_events(self.session, self.reference, self.ids, self.known_messages, events, self.now, self.held)
+        facts = save_events(self.session, self.reference, self.ids, self.known_messages, events, self.now, self.held,
+                            self.entries, file_id)
         waiting = {h.movement.id for h in self.held.values()}
         self.session.add_all(f for f in facts if isinstance(f, Movement) and f.id in waiting)
         self.add(f for f in facts if not (isinstance(f, Movement) and f.id in waiting))
@@ -137,13 +151,34 @@ class Day:
     def count_held(self, entry: HeldEntry, by: str, reason: str, status: str | None = None) -> None:
         """A held entry counts from now on."""
         movement = entry.movement
-        self.stop_holding(entry, status or counted_status(entry.payload), by, reason)
+        account = self.reference.accounts[movement.account_id]
+        self.stop_holding(entry, status or counted_status(entry.payload, account, movement), by, reason)
         movement.date_state, movement.counted_on = COUNTS_TODAY, business_date(None, self.now)
         self.add([movement])
 
     def stop_holding(self, entry: HeldEntry, status: str, by: str, reason: str) -> None:
-        change_status(self.session, entry.movement, status, by, self.now, reason)
+        self.set_status(entry.movement, status, by, reason)
         self.held = {key: h for key, h in self.held.items() if h is not entry}
+
+    def set_status(self, movement: Movement, status: str, by: str, reason: str) -> None:
+        change_status(self.session, movement, status, by, self.now, reason)
+        if seen := self.entries.of(movement.id):
+            seen.status = status
+
+    def leave_out(self, movement: Movement, by: str, reason: str) -> None:
+        """This entry of today is not part of any figure any more."""
+        self.set_status(movement, NOT_COUNTED, by, reason)
+        movement.counted_on = None
+        self.movements = [m for m in self.movements if m is not movement]
+
+    def hold(self, movement: Movement, state: str, reason: str) -> None:
+        """An entry that passed the date check, but a person must look at it before it counts."""
+        self.set_status(movement, HELD, "CLEM", reason)
+        movement.date_state, movement.counted_on = state, None
+        if seen := self.entries.of(movement.id):
+            seen.date_state = state
+        self.movements = [m for m in self.movements if m is not movement]
+        self.held[movement.id] = HeldEntry(movement, seen.source if seen else "", {})
 
     def held_entry(self, movement_id: int | None) -> HeldEntry | None:
         return next((h for h in self.held.values() if h.movement.id == movement_id), None)
@@ -176,13 +211,49 @@ class Day:
         """Confirmed balance. Duplicates and unmatched credits are not counted as cash we can use."""
         total = self.reference.accounts[account_id].opening_balance
         for m in self.movements:
-            if m.account_id != account_id:
-                continue
-            if m.direction == "out":
-                total -= m.amount
-            elif m.status in USABLE_IN:
-                total += m.amount
+            if m.account_id == account_id and self.counts(m):
+                total += m.amount if m.direction == "in" else -m.amount
         return total
+
+    def counts(self, m: Movement) -> bool:
+        """Does this movement of today change the cash we can use?"""
+        if m.status == NOT_COUNTED:
+            return False
+        if m.status == REVERSAL:  # taking back money that never counted must not lower the balance
+            if first := next((o for o in self.movements if o.id == m.reverses_id), None):
+                return self.counts(first)
+            waiting = self.held_entry(m.reverses_id)
+            # Money of an earlier day may be in the opening balance, so taking it back lowers the cash of today.
+            return waiting is None or self.is_earlier_day(waiting.movement)
+        return m.direction == "out" or m.status in USABLE_IN
+
+    def is_earlier_day(self, m: Movement) -> bool:
+        return m.booking_date is not None and m.booking_date < business_date(None, self.now)
+
+    def figures(self, account_id: int) -> dict[str, Decimal]:
+        """The three figures that are never mixed. Always: bank balance = usable + under review - held debits."""
+        today, review, debits = business_date(None, self.now), Decimal(0), Decimal(0)
+        for m in self.movements:
+            if m.account_id == account_id and not self.counts(m):
+                review += m.amount if m.direction == "in" else -m.amount
+        for m in (h.movement for h in self.held.values()):
+            if m.account_id == account_id and m.date_state in BOOKED_BUT_HELD and m.booking_date == today:
+                review += m.amount if m.direction == "in" else 0
+                debits += m.amount if m.direction == "out" else 0
+        usable = self.balance(account_id)
+        return {"bank_balance": usable + review - debits, "usable": usable, "under_review": review,
+                "held_debits": debits,
+                "committed": sum((f.remaining for f in self.open_flows(account_id, "in") if f.kind == "funding"),
+                                 Decimal(0))}
+
+    def statement_result(self, account_id: int) -> Statement | None:
+        """The newest statement that could be checked. One without a result does not clear an earlier failure."""
+        return next((s for s in reversed(self.statements) if s.account_id == account_id and s.state != "not_checked"),
+                    None)
+
+    def statement_failed(self, account_id: int) -> Statement | None:
+        found = self.statement_result(account_id)
+        return found if found and found.state == "failed" and not found.answered_by else None
 
     def open_flows(self, account_id: int, direction: str) -> list[ExpectedFlow]:
         return [f for f in self.flows.values()

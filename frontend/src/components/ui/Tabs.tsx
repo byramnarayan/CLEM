@@ -4,9 +4,13 @@ import "./ui.css";
 export interface Tab { id: string; name: string; /** A few words when something in this tab waits for a person. */ alert?: string; content: ReactNode }
 
 /** Shows one part at a time. The other parts stay on the page, hidden, so typed text is not lost. */
-export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
+export function Tabs({ label, tabs, chosen: given, onChoose }: {
+  label: string; tabs: Tab[]; /** Only when the page keeps the open tab itself, for example in the web address. */ chosen?: string; onChoose?: (id: string) => void;
+}) {
   const base = useId();
-  const [chosen, setChosen] = useState(tabs[0]?.id);
+  const [own, setOwn] = useState(tabs[0]?.id);
+  const chosen = given ?? own;
+  const setChosen = onChoose ?? setOwn;
   const open = tabs.some((t) => t.id === chosen) ? chosen : tabs[0]?.id;
 
   function move(event: KeyboardEvent) {

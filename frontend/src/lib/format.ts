@@ -12,6 +12,11 @@ export function time(value: string | null | undefined): string {
   );
 }
 
+/** The calendar day of a moment, such as 2026-01-05. */
+export function businessDay(value: string): string {
+  return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: timezone }).format(new Date(value));
+}
+
 export function dateTime(value: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: timezone,

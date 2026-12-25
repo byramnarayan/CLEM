@@ -2,12 +2,24 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
 from app.models.reference import Account, Counterparty, Moment, Money
+
+
+class SourceFile(Base):
+    """One file that a person loaded. The fingerprint finds it again under any name."""
+
+    __tablename__ = "source_file"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    format: Mapped[str] = mapped_column(String(20))
+    loaded_by: Mapped[str] = mapped_column(String(80))
+    loaded_at: Mapped[datetime] = mapped_column(Moment)
 
 
 class Event(Base):
@@ -24,6 +36,9 @@ class Event(Base):
     payload: Mapped[dict] = mapped_column(JSONB)
     raw: Mapped[str | None] = mapped_column(Text)
     corrects_id: Mapped[int | None] = mapped_column(ForeignKey("clem.event.id"))
+    file_id: Mapped[int | None] = mapped_column(ForeignKey(SourceFile.id))
+    # The entry was already known from this event, so this message has no movement of its own.
+    copy_of_id: Mapped[int | None] = mapped_column(ForeignKey("clem.event.id"))
 
 
 class ExpectedFlow(Base):
@@ -51,10 +66,39 @@ class ExpectedFlow(Base):
         return max(self.amount - self.settled_amount, Decimal(0))
 
 
+class Statement(Base):
+    """One page of a bank statement, and what the check of the whole statement said."""
+
+    __tablename__ = "statement"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey(Account.id), index=True)
+    file_id: Mapped[int | None] = mapped_column(ForeignKey(SourceFile.id))
+    number: Mapped[str] = mapped_column(String(80))
+    page: Mapped[int]
+    last_page: Mapped[bool]
+    intraday: Mapped[bool]  # a report during the day may hold only a part of the entries
+    opens_day: Mapped[bool]  # its opening balance is the one of the day, not of a page
+    opening: Mapped[Decimal | None] = mapped_column(Money)
+    closing: Mapped[Decimal | None] = mapped_column(Money)
+    entries_total: Mapped[Decimal] = mapped_column(Money)
+    business_date: Mapped[date]
+    state: Mapped[str] = mapped_column(String(20))  # proven, failed, not_checked
+    reason: Mapped[str] = mapped_column(Text)
+    answered_by: Mapped[str | None] = mapped_column(String(80))
+    answered_at: Mapped[datetime | None] = mapped_column(Moment)
+    answer_reason: Mapped[str | None] = mapped_column(Text)
+
+
+# One live movement for each bank entry. An older version and an entry that waits as a conflict may share its key.
+LIVE_ENTRY = text("entry_key IS NOT NULL AND status NOT IN ('replaced', 'not_counted') "
+                  "AND date_state IS DISTINCT FROM 'HELD_CONFLICT'")
+
+
 class Movement(Base):
     """Cash that actually moved on an account."""
 
     __tablename__ = "movement"
+    __table_args__ = (Index("uq_movement_live_entry", "entry_key", unique=True, postgresql_where=LIVE_ENTRY),)
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)  # see events/ids.py
     event_id: Mapped[int] = mapped_column(ForeignKey(Event.id))
     account_id: Mapped[int] = mapped_column(ForeignKey(Account.id))
@@ -69,8 +113,17 @@ class Movement(Base):
     date_state: Mapped[str | None] = mapped_column(String(20))  # see facts/services/entry_check.py. None for old rows
     date_notes: Mapped[list] = mapped_column(JSONB, default=list)
     counted_on: Mapped[date | None]  # the CLEM day on which it counts. Empty while it is held
-    # new, matched, suggested, duplicate, unexpected, unscheduled, accepted, held, replaced, not_counted
+    # new, matched, suggested, duplicate, unexpected, unscheduled, accepted, held, replaced, not_counted, reversed,
+    # reversal (it counts when the entry that it cancels counts)
     status: Mapped[str] = mapped_column(String(20), default="new")
+    bank_status: Mapped[str | None] = mapped_column(String(10))  # as the bank wrote it. Old rows have none
+    servicer_ref: Mapped[str | None] = mapped_column(String(80))  # the bank's own number. The same in every message
+    uetr: Mapped[str | None] = mapped_column(String(40))
+    end_to_end_id: Mapped[str | None] = mapped_column(String(80))  # empty when the bank wrote "no reference"
+    entry_key: Mapped[str | None] = mapped_column(String(200))
+    is_reversal: Mapped[bool] = mapped_column(default=False)
+    reverses_id: Mapped[int | None] = mapped_column(ForeignKey("clem.movement.id"))
+    statement_id: Mapped[int | None] = mapped_column(ForeignKey(Statement.id))
 
     @property
     def seen_at(self) -> datetime:

@@ -1,5 +1,5 @@
 """Things that change rarely: people, accounts, banks, feeds and settings."""
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, String, UniqueConstraint
@@ -38,6 +38,7 @@ class Account(Base):
     correspondent: Mapped[str] = mapped_column(String(80))
     currency: Mapped[str] = mapped_column(String(3))
     opening_balance: Mapped[Decimal] = mapped_column(Money)
+    opening_balance_date: Mapped[date | None]  # the day this balance belongs to. Empty means the CLEM day
     has_unscheduled: Mapped[bool] = mapped_column(default=False)
     feed_id: Mapped[int] = mapped_column(ForeignKey(Feed.id))
 

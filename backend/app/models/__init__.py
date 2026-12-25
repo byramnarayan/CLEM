@@ -19,6 +19,8 @@ from app.models.facts import (
     Movement,
     MovementChange,
     PaymentInstruction,
+    SourceFile,
+    Statement,
 )
 from app.models.learning import Feedback, FeedbackResult, LimitSuggestion, ModelVersion
 from app.models.proof import ModelTest
@@ -31,7 +33,7 @@ __all__ = [
     "Event", "ExpectedFlow", "Feed", "Feedback", "FeedbackResult", "Forecast", "Investigation",
     "LimitSuggestion", "Match", "ModelTest", "ModelVersion", "Movement", "MovementChange", "Outcome",
     "PaymentInstruction", "Proposal", "ProposalResult",
-    "ReceiptHistory", "Setting", "SettingChange", "SimEvent", "StressRun",
+    "ReceiptHistory", "Setting", "SettingChange", "SimEvent", "SourceFile", "Statement", "StressRun",
     "StressScenario", "UnscheduledDay", "User",
 ]
 

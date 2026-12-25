@@ -6,6 +6,7 @@ Purpose: Reads ISO 20022 cash messages: camt.052 (intraday), camt.053 (statement
 Moved:   from app/facts/adapters/camt.py. Only the imports changed.
 """
 import re
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from xml.etree.ElementTree import Element, ParseError
@@ -14,7 +15,13 @@ from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 
 from app.api.v1.facts.services.entry_check import EntryDates
-from app.api.v1.facts.services.readers.base import BadMessage, NormalEvent
+from app.api.v1.facts.services.readers.base import (
+    BadMessage,
+    EntryRefs,
+    NormalEvent,
+    StatementPage,
+    real_reference,
+)
 
 CONTAINERS = ("Rpt", "Stmt", "Ntfctn")
 DAY_ZONE = re.compile(r"(Z|[+-]\d{2}:\d{2})$")  # XML allows a zone after a date
@@ -68,11 +75,47 @@ def parse_camt(xml: str, source: str) -> list[NormalEvent]:
         if not account or not container_id:
             raise BadMessage("The account or the message id is missing.")
         entries = [child for child in body if _name(child) == "Ntry"]
-        for position, entry in enumerate(entries, start=1):
-            events.append(_entry(entry, source, container_id, position, account, xml))
+        found = [_entry(entry, source, container_id, position, account, xml)
+                 for position, entry in enumerate(entries, start=1)]
+        page = _page(body, container_id, found)
+        events += [replace(event, statement=page) for event in found] if page else found
     if not events:
         raise BadMessage("No cash entries were found.")
     return events
+
+
+def _balances(body: Element) -> list[tuple[str, Decimal, date | None]]:
+    found = []
+    for node in [child for child in body if _name(child) == "Bal"]:
+        try:
+            amount = Decimal(_text(node, "Amt") or "")
+        except InvalidOperation as error:
+            raise BadMessage("A balance is not a number.") from error
+        moment, day, _ = _when(_find(node, "Dt"), "balance")
+        signed = -amount if _text(node, "CdtDbtInd") == "DBIT" else amount
+        found.append((_text(node, "Tp", "CdOrPrtry", "Cd") or "", signed, moment.date() if moment else day))
+    return found
+
+
+def _page(body: Element, container_id: str, events: list[NormalEvent]) -> StatementPage | None:
+    """Opening is OPBD, or PRCD, which is the closing balance of the day before. ITBD is a balance during the day."""
+    if not (balances := _balances(body)):
+        return None
+
+    def of(*codes: str):
+        return next((b for code in codes for b in balances if b[0] == code), None)
+    during = [b for b in balances if b[0] == "ITBD"]
+    start, end = of("OPBD", "PRCD"), of("CLBD")
+    opening = start or (during[0] if len(during) > 1 or during and end else None)
+    closing = end or (during[-1] if during and during[-1] is not opening else None)
+    place = next((found for name in ("StmtPgntn", "RptPgntn") if (found := _find(body, name)) is not None), None)
+    number, last = _text(place, "PgNb") or "1", (_text(place, "LastPgInd") or "true").lower() in ("true", "1")
+    return StatementPage(
+        number=(_text(body, "ElctrncSeqNb") or container_id)[:80], page=int(number) if number.isdecimal() else 1,
+        last_page=last, intraday=end is None, opens_day=start is not None, opening=opening and opening[1],
+        closing=closing and closing[1], business_date=(closing or opening or (None,) * 3)[2],
+        total=sum((Decimal(e.payload["amount"]) * (1 if e.payload["direction"] == "in" else -1) for e in events
+                   if e.refs.status in (None, "BOOK")), Decimal(0)))
 
 
 def _entry(entry: Element, source: str, container_id: str, position: int, account: str,
@@ -97,6 +140,14 @@ def _entry(entry: Element, source: str, container_id: str, position: int, accoun
     reference = (
         _text(details, "Refs", "EndToEndId") or _text(entry, "NtryRef") or f"{container_id}-{position}"
     )
+    status = (_text(entry, "Sts", "Cd") or _text(entry, "Sts") or "").upper()[:10] or None
+    if status is None:
+        notes.append("status not given")
+    refs = EntryRefs(
+        status, real_reference(_text(entry, "AcctSvcrRef") or _text(details, "Refs", "AcctSvcrRef")),
+        (_text(details, "Refs", "UETR") or "").lower()[:40] or None,
+        real_reference(_text(details, "Refs", "EndToEndId") or _text(entry, "NtryRef")),
+        (_text(entry, "RvslInd") or "").lower() in ("true", "1"))
     return NormalEvent(
         source=source,
         message_id=f"{container_id}/{position}",
@@ -115,4 +166,5 @@ def _entry(entry: Element, source: str, container_id: str, position: int, accoun
         },
         raw=xml,
         dates=EntryDates(booked_at, booked_on, value_at, value_on, (*notes, *more)),
+        refs=refs,
     )

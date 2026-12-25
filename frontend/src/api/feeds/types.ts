@@ -13,7 +13,40 @@ export interface HeldEntry {
 export interface FeedsView { now: string; feeds: FeedView[]; held: HeldEntry[] }
 
 /** `held` is only there when something is held. */
-export interface BankFileAnswer { entries: number; new: number; already_known: number; held?: HeldEntry[] }
+export interface BankFileAnswer {
+  entries: number; new: number; already_known: number; held?: HeldEntry[]; file_known: boolean; counted: number;
+  under_review: number; reversed: number; statements: StatementRow[];
+}
+
+export interface EntryRow {
+  id: number; time: string; account: string; account_code: string; currency: string; bank: string | null;
+  direction: "in" | "out"; amount: number; reference: string; servicer_ref: string | null; status: string;
+  is_reversal: boolean; reason: string | null; why: string | null; source: string;
+}
+
+export interface EntryPage { now: string; entries: EntryRow[]; total: number; page: number; page_size: number }
+
+export interface EntryChoice { id: "ignore" | "count" | "date" | "not_sure"; label: string; usable_after: number | null }
+
+export interface EntryDetail extends EntryRow {
+  booked_at: string | null; booking_date: string | null; value_date: string | null; received_at: string;
+  counted_on: string | null; notes: string[]; bank_status: string | null; uetr: string | null;
+  end_to_end_id: string | null; message_id: string; versions: EntryRow[]; reverses: EntryRow | null;
+  reversed_by: EntryRow[]; copies: { source: string; message_id: string; learned_at: string }[];
+  history: { at: string; by: string; from: string; to: string; reason: string }[];
+  raw: string; raw_is_cut: boolean; version: number; usable_now: number; answers: EntryChoice[]; may_answer: boolean;
+}
+
+export interface EntryAnswer { answer: EntryChoice["id"]; reason: string; version: number; booking_date?: string }
+
+export interface StatementRow {
+  id: number; account: string; currency: string; number: string; pages: number; business_date: string;
+  state: "proven" | "failed" | "not_checked"; reason: string; opening: number | null; entries_total: number;
+  closing: number | null; difference: number | null; answered_by: string | null; answered_at: string | null;
+  answer_reason: string | null;
+}
+
+export interface StatementsView { now: string; may_answer: boolean; statements: StatementRow[] }
 
 export interface UploadProblem { row: number; column: string; value: string; fix: string }
 

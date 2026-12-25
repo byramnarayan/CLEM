@@ -3,8 +3,13 @@
  * Feature: estimates
  * Moved:   from src/features/position/position.css. Only the folder changed.
  */
-.balance { text-align: right; display: grid; }
-.balance strong { font-size: 30px; font-weight: 500; font-variation-settings: "FLAR" 100; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 14px 0 10px; border: 1px solid var(--line-strong); }
+.figures > div { padding: 12px 16px; }
+.figures > div + div { border-left: 1px solid var(--line-strong); }
+.figures dt { font-size: 13px; color: var(--ink-soft); }
+.figures dd { margin: 0; font-size: 28px; font-weight: 500; font-variation-settings: "FLAR" 100; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.figure-main { background: var(--sand); }
+@media (max-width: 640px) { .figures { grid-template-columns: minmax(0, 1fr); } .figures > div + div { border-left: 0; border-top: 1px solid var(--line-strong); } }
 .position-split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; margin-top: 14px; align-items: start; }
 .position-split td, .position-split th { padding: 7px 8px; }
 .position-split td { font-size: 14px; }

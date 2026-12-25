@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from app.api.v1.facts.services.entry_check import WHY, EntryDates, business_date, check_entry
-from app.api.v1.facts.services.readers.base import NormalEvent
+from app.api.v1.facts.services.readers.base import EntryRefs, NormalEvent, real_reference
 from app.api.v1.facts.services.readers.event_store import same_values
 from app.api.v1.facts.services.readers.upload.fields import RowReader
 from app.api.v1.facts.services.readers.upload.problems import RowProblem
@@ -85,7 +85,8 @@ def _movement(r: RowReader) -> tuple[str, NormalEvent]:
     return "bank_reference", NormalEvent(SOURCE, f"move:{code}:{number}", "cash_movement", booked or r.now, {
         "bank_reference": number, "reference": reference, "account": code, "currency": currency,
         "counterparty": party, "direction": direction, "amount": _plain(amount),
-        "booked_at": booked and booked.isoformat()}, dates=dates)
+        "booked_at": booked and booked.isoformat()}, dates=dates,
+        refs=EntryRefs(servicer_ref=real_reference(number), end_to_end_id=real_reference(reference)))
 
 
 def _plain(amount) -> str | None:

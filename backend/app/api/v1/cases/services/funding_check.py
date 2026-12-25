@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 from app.api.v1.cases.services.common import find_open_case, need_reason
 from app.api.v1.cases.services.history import SYSTEM, move_case, record
-from app.api.v1.cases.services.lifecycle import ACCEPTING, RESOLVING
+from app.api.v1.cases.services.lifecycle import ACCEPTING, CLOSED, RESOLVING
 from app.api.v1.cases.services.roles import need
 from app.core.errors import ClemError, Conflict
 from app.core.money import show_money
@@ -62,6 +62,25 @@ def _fail(day: Day, case: Case, lost: list[ExpectedFlow], now: datetime) -> None
                "Choose again for the cash that is still missing."
     _send_back(day, case, now, SYSTEM, text, evidence)
     _give_to_senior(day, case, now, f"The funding {names} is overdue.", evidence)
+
+
+def funding_taken_back(day: Day, flow: ExpectedFlow, now: datetime, why: str, evidence: list[str]) -> None:
+    """The bank reversed a loan that had arrived. The gap is back, and a new loan needs two people again."""
+    flow.status, proposal = "failed", day.proposal_of(flow)
+    if proposal is None:
+        return
+    day.add_result(proposal, "failed", SYSTEM, why, flow)
+    case = next((c for c in day.cases.values() if c.id == proposal.case_id), None)
+    if case is None:
+        return
+    text = f"{why} The funding {flow.reference} is gone. Choose again."
+    if case.step == CLOSED:
+        case.confirming_event_id = None
+        move_case(day.session, case, RESOLVING, SYSTEM, now, text, evidence)
+    else:
+        case.confirming_event_id = None
+        _send_back(day, case, now, SYSTEM, text, evidence)
+    _give_to_senior(day, case, now, f"The bank took back the funding {flow.reference}.", evidence)
 
 
 def _send_back(day: Day, case: Case, now: datetime, by: str, text: str, evidence: list[str]) -> None:

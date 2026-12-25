@@ -10,13 +10,24 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.v1.facts.services.entry_check import HELD_FUTURE, HELD_PRIOR_DAY, HELD_UNCLEAR, HELD_VALUE_DATE, WHY
+from app.api.v1.facts.services.entry_check import (
+    HELD_CONFLICT,
+    HELD_FUTURE,
+    HELD_POSSIBLE_COPY,
+    HELD_PRIOR_DAY,
+    HELD_UNCLEAR,
+    HELD_VALUE_DATE,
+    WHY,
+)
 from app.models import Account, Event, Movement, MovementChange
 
 HELD = "held"
 REPLACED = "replaced"  # a corrected version came. This one is never checked or counted again
 NOT_COUNTED = "not_counted"  # a person decided that this money must not be added
-CHECK_FIRST = (HELD_UNCLEAR, HELD_VALUE_DATE)  # a debit like this blocks "Wait and accept the risk"
+REVERSAL = "reversal"  # the bank cancelled an earlier entry. It counts when that entry counts
+REVERSED = "reversed"  # it was cancelled before it ever counted
+# A debit like this blocks "Wait and accept the risk".
+CHECK_FIRST = (HELD_UNCLEAR, HELD_VALUE_DATE, HELD_CONFLICT, HELD_POSSIBLE_COPY)
 
 
 @dataclass
@@ -33,13 +44,11 @@ class HeldEntry:
                 "notes": m.date_notes, "source": self.source}
 
 
-def read_held(session: Session) -> dict[tuple[str, str], HeldEntry]:
-    """Held entries by the first message id of the entry. A corrected version keeps that id."""
-    rows = session.execute(
-        select(Movement, Event.source, Event.message_id, Event.payload).join(Event, Event.id == Movement.event_id)
-        .where(Movement.status == HELD).order_by(Movement.id))
-    return {(source, payload.get("version_of", message)): HeldEntry(m, source, payload)
-            for m, source, message, payload in rows}
+def read_held(session: Session) -> dict[int, HeldEntry]:
+    """Held entries by the number of the movement."""
+    rows = session.execute(select(Movement, Event.source, Event.payload).join(Event, Event.id == Movement.event_id)
+                           .where(Movement.status == HELD).order_by(Movement.id))
+    return {m.id: HeldEntry(m, source, payload) for m, source, payload in rows}
 
 
 def change_status(session: Session, movement: Movement, new: str, by: str, at: datetime, reason: str) -> None:

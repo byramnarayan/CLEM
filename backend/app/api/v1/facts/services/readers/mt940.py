@@ -5,17 +5,25 @@ Purpose: Reads older SWIFT statements: MT940 and MT950.
 Moved:   from app/facts/adapters/mt940.py. Only the imports changed.
 """
 import re
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 
 from app.api.v1.facts.services.entry_check import EntryDates
-from app.api.v1.facts.services.readers.base import BadMessage, NormalEvent
+from app.api.v1.facts.services.readers.base import (
+    BadMessage,
+    EntryRefs,
+    NormalEvent,
+    StatementPage,
+    real_reference,
+)
 
 # :61: value date, optional entry date (month and day), credit or debit, amount, type, reference
 LINE_61 = re.compile(
     r"^(?P<date>\d{6})(?P<entry>\d{4})?(?P<side>RC|RD|C|D)[A-Z]?(?P<amount>\d+,\d{0,2})"
-    r"[A-Z][A-Z0-9]{3}(?P<reference>[^/\n]{1,16})"
+    r"[A-Z][A-Z0-9]{3}(?P<reference>[^/\n]{1,16})(?://(?P<servicer>[^\n]{1,16}))?"
 )
+BALANCE = re.compile(r"^([CD])(\d{6})[A-Z]{3}(\d+,\d{0,2})")
 
 
 def _fields(text: str) -> list[tuple[str, str]]:
@@ -49,6 +57,27 @@ def _dates(found: re.Match, closing: str) -> EntryDates:
         booked = _day(closing[1:7])
         notes.append("booking date taken from the closing balance date")
     return EntryDates(booked_on=booked, value_on=value, notes=tuple(notes))
+
+
+def _balance(text: str) -> tuple[Decimal, date] | None:
+    found = BALANCE.match(text)
+    if not found:
+        return None
+    return Decimal(found[3].replace(",", ".")) * (1 if found[1] == "C" else -1), _day(found[2])
+
+
+def _page(fields: dict, events: list[NormalEvent]) -> StatementPage | None:
+    """60F and 62F are balances of the statement. 60M and 62M are balances between two pages."""
+    opening = _balance(fields.get("60F") or fields.get("60M") or "")
+    closing = _balance(fields.get("62F") or fields.get("62M") or "")
+    if not closing:
+        return None  # without a closing balance there is nothing to check
+    number, _, page = fields.get("28C", fields["20"]).partition("/")
+    return StatementPage(
+        number=number[:80], page=int(page) if page.isdecimal() else 1, last_page="62F" in fields, intraday=False,
+        opens_day="60F" in fields, opening=opening and opening[0], closing=closing[0], business_date=closing[1],
+        total=sum((Decimal(e.payload["amount"]) * (1 if e.payload["direction"] == "in" else -1) for e in events),
+                  Decimal(0)))
 
 
 def parse_mt(text: str, source: str) -> list[NormalEvent]:
@@ -94,8 +123,12 @@ def parse_mt(text: str, source: str) -> list[NormalEvent]:
                     },
                     raw=text,
                     dates=dates,
+                    refs=EntryRefs(servicer_ref=real_reference(found["servicer"]),
+                                   end_to_end_id=real_reference(found["reference"]),
+                                   reversal=found["side"] in ("RC", "RD")),
                 )
             )
     if not events:
         raise BadMessage("No cash entries were found.")
-    return events
+    page_of_all = _page(single, events)
+    return [replace(event, statement=page_of_all) for event in events]
