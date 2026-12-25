@@ -13,7 +13,8 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={fontClasses}>
+    // Browser extensions add attributes to <html> before React loads. This ignores those, on this tag only.
+    <html lang="en" className={fontClasses} suppressHydrationWarning>
       <body><Providers>{children}</Providers></body>
     </html>
   );
