@@ -1,6 +1,6 @@
 /** The second guided story: two late receipts, one plan, one decision. It also runs without the AI. */
 import type { AccountPlan, PlansView } from "@/api/plans/types";
-import { firstRisk, lateTotal } from "@/features/decision/services/ranking";
+import { firstRisk, largestLate } from "@/features/decision/services/ranking";
 import { money, time } from "@/lib/format";
 import { decideWithTwoPeople, findCase, moveClockTo, type Tools } from "./actions";
 import type { Step } from "./steps";
@@ -25,9 +25,9 @@ export function twoAreLate(plan: AccountPlan): string {
 
 export function riskBeforeSize(view: PlansView): string {
   const [first] = view.plans;
-  const largest = [...view.plans].sort((a, b) => lateTotal(b) - lateTotal(a))[0];
+  const largest = [...view.plans].sort((a, b) => largestLate(b) - largestLate(a))[0];
   if (!first || !firstRisk(first) || largest === first) return "CLEM puts the payment at risk first.";
-  return `The most late money, ${money(lateTotal(largest), largest.currency)}, is on ${largest.account}. No payment needs it today, ` +
+  return `The largest late receipt, ${money(largestLate(largest), largest.currency)}, is on ${largest.account}. No payment needs it today, ` +
     `so CLEM puts ${first.account} first.`;
 }
 

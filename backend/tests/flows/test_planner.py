@@ -70,6 +70,7 @@ def test_32_two_late_receipts_are_one_plan_with_two_cases(desk):
     first = plan["payments"][0]
     assert (first["reference"], first["shortfall"], first["groups"]) == ("PAY-14", 2 * M, [["A-3", "B-4"]])
     assert [c["title"] for c in plan["cases"]] == ["$3M from Marlow Savings is late", "$4M from Oakhurst Bank is late"]
+    assert first["amount"] == 14 * M  # what the payment needs, not what the fix brings
     assert plan["on"] and plan["version"] == 1
     cards = [c["card"] for c in desk.cases()]
     assert [c["headline"] for c in cards] == ["Wait. Decide by 13:30"] * 2

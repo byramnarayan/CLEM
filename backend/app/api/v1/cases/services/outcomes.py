@@ -63,7 +63,8 @@ def _payment_result(day: Day, case: Case, link: CasePayment, now: datetime) -> b
     if payment is None or payment.status not in ("settled", "failed"):
         return False
     short = payment.status == "failed"
-    funded = any(p.option in FUNDING for p in _decisions(day, case, link.payment_id))
+    # One decision covers every case about this payment, so the funding may be on another case.
+    funded = any(p.option in FUNDING for c in day.cases.values() for p in _decisions(day, c, link.payment_id))
     link.result, link.finished_at, link.event_id = payment.status, now, _event_for(day, payment)
     link.shortfall_happened = short or funded and not _receipt_in_time(day, case, payment)
     link.cost, link.note = _cost(day, case, link, short)

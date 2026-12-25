@@ -12,7 +12,8 @@ from app.api.v1.decision.services.planner.saved_plans import funding_cases, head
 from app.core.errors import NotFound
 from app.worker.day import Day
 
-SHOWN = ("advice", "headline", "option", "amount", "shortfall", "chance", "chance_used", "groups", "break_even",
+# "amount" of the advice is not here: on this screen, "amount" is what the payment itself needs.
+SHOWN = ("advice", "headline", "option", "shortfall", "chance", "chance_used", "groups", "break_even",
          "cost_of_failing", "expected_loss", "avoidable_loss", "decide_by", "options", "notes", "committed_funding",
          "not_confirmed", "missing")
 

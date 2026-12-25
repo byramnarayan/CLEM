@@ -9,10 +9,13 @@ export type Order = "risk" | "amount";
 
 export const lateTotal = (plan: AccountPlan) => plan.late.reduce((sum, r) => sum + r.amount, 0);
 
+/** "Largest first" looks at one receipt at a time, as people do with a list. */
+export const largestLate = (plan: AccountPlan) => Math.max(0, ...plan.late.map((r) => r.amount));
+
 /** Accounts where something is late or at risk. */
 export function ranked(plans: AccountPlan[], order: Order): AccountPlan[] {
   const shown = plans.filter((p) => p.late.length > 0 || firstRisk(p));
-  return order === "risk" ? shown : [...shown].sort((a, b) => lateTotal(b) - lateTotal(a));
+  return order === "risk" ? shown : [...shown].sort((a, b) => largestLate(b) - largestLate(a));
 }
 
 export const firstRisk = (plan: AccountPlan): PlanPayment | undefined => plan.payments.find((p) => p.rank === 1);

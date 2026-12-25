@@ -20,7 +20,8 @@ def states():
     return {key: c["state"] for key, c in answers().items()}
 
 
-ALL_PASS = {"balances": "pass", "owners": "pass", "two_people": "pass", "counted_once": "pass", "feeds": "pass"}
+ALL_PASS = {"balances": "pass", "owners": "pass", "two_people": "pass", "counted_once": "pass", "plans": "pass",
+            "feeds": "pass"}
 
 
 def test_a_healthy_day_passes(demo):

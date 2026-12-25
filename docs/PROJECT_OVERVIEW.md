@@ -559,7 +559,7 @@ All paths start at `frontend/src/`. A page file in `app/(screens)/` is small. It
 | Address | File | What the user sees | What the user can do | Endpoints used |
 |---|---|---|---|---|
 | any, when not signed in | `features/auth/components/LoginPage.tsx` | The six people and a password box | Choose a person, sign in | `/api/auth/me`, `/api/auth/people`, `/api/auth/login` |
-| `/` | `app/(screens)/page.tsx`, `features/cases/components/ExceptionsPage.tsx` | How many cases are critical, open and closed. "What matters first" by risk or by amount. A table with owner, step and clock | Open a case or a plan | `/api/cases`, `/api/plans` |
+| `/` | `app/(screens)/page.tsx`, `features/cases/components/ExceptionsPage.tsx` | How many cases are critical, open and closed. "What matters first" by risk or largest first. A table with owner, step and clock | Open a case or a plan | `/api/cases`, `/api/plans` |
 | `/cases/[id]` | `app/(screens)/cases/[id]/page.tsx`, `features/cases/components/CasePage.tsx` | Title, steps, clock, result. Payments in this case. The decision card with costs, notes and parts of a plan. The proposals. Funding that is not confirmed. The critical mark. Tabs: why it happened, the missing money, history | Propose, approve, reject, close. Record the lender's answer. Answer the opening balance question. Accept a weak match. Dismiss, finish, agree or disagree. Try other numbers. Check the card. Start the agent. Download the report | All `/api/cases/{case_id}...` endpoints |
 | `/plans/[accountId]` | `app/(screens)/plans/[accountId]/page.tsx`, `features/decision/components/planner/PlanPage.tsx` | One account: late money, each payment in time order with its gap and choices, the balance through the day, and the difference to the cards | Try "it arrives" or "it does not come". Open a case to decide | `/api/plans/...` |
 | `/position` | `app/(screens)/position/page.tsx`, `features/estimates/components/PositionPage.tsx` | For each account: bank balance, usable cash and committed funding, chart, plan, forecast. Warnings for a silent feed, held debits and a wrong statement | Read only | `/api/position` |
@@ -1006,7 +1006,7 @@ the demo payments).
 |---|---|
 | `components/guide/guide.test.ts` | The steps and words of the guided demo |
 | `components/guide/twoLate.test.ts` | The second story of the guide |
-| `features/decision/services/ranking.test.ts` | By risk and by amount |
+| `features/decision/services/ranking.test.ts` | By risk and largest first |
 | `features/agent/services/words.test.ts` | Names of records and fields |
 | `features/facts/services/filters.test.ts` | The filters in the web address, and the effect of an answer in words |
 | `features/proof/services/words.test.ts` | Weak results are called weak |

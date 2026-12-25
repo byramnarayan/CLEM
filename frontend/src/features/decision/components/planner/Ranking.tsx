@@ -13,7 +13,7 @@ import { Panel } from "@/components/ui/Panel";
 import { Problem } from "@/components/ui/Status";
 import { ADVICE_TONE } from "@/components/ui/words";
 import { money, time } from "@/lib/format";
-import { firstRisk, lateTotal, type Order, ranked } from "../../services/ranking";
+import { firstRisk, largestLate, lateTotal, type Order, ranked } from "../../services/ranking";
 
 export function Ranking() {
   const { data, error } = usePlans();
@@ -24,7 +24,7 @@ export function Ranking() {
   const switcher = (
     <div className="row" role="group" aria-label="Order">
       <Button aria-pressed={order === "risk"} onClick={() => setOrder("risk")}>By risk</Button>
-      <Button aria-pressed={order === "amount"} onClick={() => setOrder("amount")}>By amount</Button>
+      <Button aria-pressed={order === "amount"} onClick={() => setOrder("amount")}>Largest first</Button>
     </div>
   );
   return (
@@ -44,7 +44,7 @@ function Row({ plan: p }: { plan: AccountPlan }) {
   return (
     <tr>
       <td><Link href={`/plans/${p.account_id}`} className="case-link">{p.account}</Link></td>
-      <td className="number">{money(lateTotal(p), p.currency)}</td>
+      <td className="number">{money(lateTotal(p), p.currency)}{p.late.length > 1 && <div className="small soft">largest {money(largestLate(p), p.currency)}</div>}</td>
       <td>{risk ? <>{risk.reference}, {money(risk.amount, p.currency)} at {time(risk.due_at)}</> : <span className="soft">None. No payment needs this money today.</span>}</td>
       <td className="number">{risk ? money(risk.shortfall, p.currency) : ""}</td>
       <td>{risk?.decide_by && time(risk.decide_by)}</td>

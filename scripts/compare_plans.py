@@ -1,4 +1,4 @@
-"""The cards beside the account plans, over the usual demo day. It lists every difference and saves nothing in CLEM.
+"""The cards beside the account plans, over both demo days. It lists every difference and saves nothing in CLEM.
 
 It starts new demo days, so it CLEARS THE DAY in the database it uses. Point DATABASE_URL at a local test database.
 Run it from the backend folder:  uv run python ../scripts/compare_plans.py > ../docs/plan-comparison.md
@@ -29,9 +29,9 @@ def now():
         return read_clock(session)["now"]
 
 
-def one_day(button: str | None) -> list[tuple]:
+def one_day(button: str | None, day: str = "usual") -> list[tuple]:
     """The differences at each time. A button is pressed at 13:05."""
-    new_demo_day()
+    new_demo_day(day)
     today, rows = now().astimezone(zone()).date(), []
     if button:
         move_clock(at_local(today, "13:05"))
@@ -44,25 +44,30 @@ def one_day(button: str | None) -> list[tuple]:
     return rows
 
 
+def show(rows: list[tuple]) -> None:
+    if not rows:
+        print("No difference.\n")
+        return
+    print("| Time | Account | Payment | What | Card | Plan |\n|---|---|---|---|---|---|")
+    print("\n".join("| " + " | ".join(row) + " |" for row in rows) + "\n")
+
+
 def main() -> None:
     if urlsplit(get_settings().database_url).hostname not in ("127.0.0.1", "localhost"):
         sys.exit("This script clears the day. Use a local database.")
     prepare()
     print("# The cards beside the account plan\n")
     print(f"Every difference on the usual demo day at {', '.join(TIMES)}, once without a button and once for each demo")
-    print("button, pressed at 13:05. Made-up data. Made by `scripts/compare_plans.py`.\n")
+    print("button, pressed at 13:05. The day with two late receipts is at the end.")
+    print("Made-up data. Made by `scripts/compare_plans.py`.\n")
     for button in (None, *SCENARIOS):
         print(f"## {SCENARIOS[button][0] if button else 'The usual day'}\n")
         try:
-            rows = one_day(button)
+            show(one_day(button))
         except ClemError as error:
             print(f"Not possible at 13:05: {error.message}\n")
-            continue
-        if not rows:
-            print("No difference.\n")
-            continue
-        print("| Time | Account | Payment | What | Card | Plan |\n|---|---|---|---|---|---|")
-        print("\n".join("| " + " | ".join(row) + " |" for row in rows) + "\n")
+    print("## The day with two late receipts\n")
+    show(one_day(None, "two_late"))
 
 
 if __name__ == "__main__":

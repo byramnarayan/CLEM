@@ -30,15 +30,16 @@ export function ValueCases({ rows, only, onClear }: Props) {
               <th className="number">Cost of the fix</th><th className="number">Cost avoided</th><th className="number">Time to decide</th>
             </tr>
           </thead>
-          <tbody>{shown.map((r) => <Row key={r.id} row={r} />)}</tbody>
+          <tbody>{shown.map((r) => <Row key={`${r.id}-${r.payment}`} row={r} main={rows.find((x) => x.id === r.counted_with && x.payment === r.payment)} />)}</tbody>
         </table>
       </div>
     </Panel>
   );
 }
 
-function Row({ row: r }: { row: ValueCase }) {
-  const [words, tone] = RESULTS[r.result];
+/** A case that shares its payment with another case shows the result of that payment. */
+function Row({ row: r, main }: { row: ValueCase; main?: ValueCase }) {
+  const [words, tone] = RESULTS[(main ?? r).result];
   const amount = (value: number) => exactMoney(value, r.currency);
   if (r.counted_with !== null) {
     return (

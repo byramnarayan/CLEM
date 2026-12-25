@@ -7,11 +7,11 @@ const plan = (account: string, late: number[], rank: number | null) => ({
 }) as unknown as AccountPlan;
 
 describe("the ranking", () => {
-  const plans = [plan("Custody", [3e6, 4e6], 1), plan("Operations", [9e6], null), plan("Quiet", [], null)];
+  const plans = [plan("Custody", [5e6, 4e6], 1), plan("Operations", [9e6], null), plan("Quiet", [], null)];
   it("keeps the order of the backend for risk, and leaves out quiet accounts", () => {
     expect(ranked(plans, "risk").map((p) => p.account)).toEqual(["Custody", "Operations"]);
   });
-  it("puts the most late money first for amount", () => {
+  it("puts the largest single receipt first for amount, also when the totals are equal", () => {
     expect(ranked(plans, "amount").map((p) => p.account)).toEqual(["Operations", "Custody"]);
   });
 });

@@ -45,6 +45,7 @@ def test_93_the_whole_story_without_ai(demo, client):  # noqa: F811
         assert client.post(f"/api/cases/{found['id']}/accept", json={}).is_success
         shown = client.get(f"/api/cases/{found['id']}").json()
         assert shown["step"] == "closed" and all(p["result"] != "waiting" for p in shown["payments"])
+        assert shown["outcome"]["shortfall_happened"] is True  # one decision covered both, so both were really short
 
     # 5. $50M arrives for a $5M receipt. $5M is matched and $45M is held.
     today, before = demo.at("12:00").date(), custody(client)["usable"]
